@@ -2,8 +2,17 @@ import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import User from "../models/User.model";
 import { AppError } from "../utils/AppError";
-import { generateToken } from "../utils/generateToken";
-import { authCookieOptions } from "../utils/cookieOptions";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from "../utils/generateToken";
+import {
+  accessTokenCookieOptions,
+  clearAuthCookieOptions,
+  refreshTokenCookieOptions,
+} from "../utils/cookieOptions";
 import {
   validateLoginInput,
   validateRegisterInput,
@@ -20,6 +29,27 @@ const toPublicUser = (user: {
   email: user.email,
   role: user.role,
 });
+
+const setAuthCookies = (res: Response, user: { id: string; role: string }) => {
+  const payload = { id: user.id, role: user.role as "USER" | "ADMIN" };
+
+  res.cookie(
+    "accessToken",
+    generateAccessToken(payload),
+    accessTokenCookieOptions,
+  );
+  res.cookie(
+    "refreshToken",
+    generateRefreshToken(payload),
+    refreshTokenCookieOptions,
+  );
+};
+
+const clearAuthCookies = (res: Response) => {
+  res.clearCookie("token", clearAuthCookieOptions);
+  res.clearCookie("accessToken", clearAuthCookieOptions);
+  res.clearCookie("refreshToken", clearAuthCookieOptions);
+};
 
 // @route  POST /api/auth/register
 // @access Public
@@ -38,8 +68,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 
   const user = await User.create({ name, email, password });
 
-  const token = generateToken({ id: user.id, role: user.role });
-  res.cookie("token", token, authCookieOptions);
+  setAuthCookies(res, user);
 
   res.status(201).json({ user: toPublicUser(user) });
 });
@@ -65,20 +94,86 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw new AppError(401, "Invalid email or password");
   }
 
-  const token = generateToken({ id: user.id, role: user.role });
-  res.cookie("token", token, authCookieOptions);
+  setAuthCookies(res, user);
 
   res.status(200).json({ user: toPublicUser(user) });
 });
 
+// @route  POST /api/auth/refresh
+// @access Public, requires a valid refresh token cookie
+export const refresh = asyncHandler(async (req: Request, res: Response) => {
+  const token = req.cookies?.refreshToken;
+
+  if (!token) {
+    throw new AppError(401, "Not authorized, no refresh token provided");
+  }
+
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(token);
+  } catch {
+    clearAuthCookies(res);
+    throw new AppError(401, "Not authorized, invalid or expired refresh token");
+  }
+
+  const user = await User.findById(decoded.id);
+  if (!user) {
+    clearAuthCookies(res);
+    throw new AppError(401, "Not authorized, user no longer exists");
+  }
+
+  setAuthCookies(res, user);
+  res.status(200).json({ user: toPublicUser(user) });
+});
+
+// @route  GET /api/auth/session
+// @access Public
+export const getSession = asyncHandler(async (req: Request, res: Response) => {
+  const accessToken = req.cookies?.accessToken;
+
+  if (accessToken) {
+    try {
+      const decoded = verifyAccessToken(accessToken);
+      const user = await User.findById(decoded.id);
+
+      if (user) {
+        res.status(200).json({ user: toPublicUser(user) });
+        return;
+      }
+    } catch {
+      // Fall through to refresh token handling below.
+    }
+  }
+
+  const refreshToken = req.cookies?.refreshToken;
+
+  if (!refreshToken) {
+    res.status(200).json({ user: null });
+    return;
+  }
+
+  try {
+    const decoded = verifyRefreshToken(refreshToken);
+    const user = await User.findById(decoded.id);
+
+    if (!user) {
+      clearAuthCookies(res);
+      res.status(200).json({ user: null });
+      return;
+    }
+
+    setAuthCookies(res, user);
+    res.status(200).json({ user: toPublicUser(user) });
+  } catch {
+    clearAuthCookies(res);
+    res.status(200).json({ user: null });
+  }
+});
+
 // @route  POST /api/auth/logout
-// @access Private
+// @access Public
 export const logout = asyncHandler(async (_req: Request, res: Response) => {
-  res.clearCookie("token", {
-    httpOnly: authCookieOptions.httpOnly,
-    secure: authCookieOptions.secure,
-    sameSite: authCookieOptions.sameSite,
-  });
+  clearAuthCookies(res);
   res.status(200).json({ message: "Logged out successfully" });
 });
 

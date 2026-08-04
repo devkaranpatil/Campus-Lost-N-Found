@@ -6,20 +6,51 @@ export interface JwtPayload {
   role: UserRole;
 }
 
+const getJwtSecret = (envName: 'JWT_SECRET' | 'JWT_REFRESH_SECRET'): string => {
+  const secret = process.env[envName];
+
+  if (secret) {
+    return secret;
+  }
+
+  if (envName === 'JWT_REFRESH_SECRET' && process.env.JWT_SECRET) {
+    return process.env.JWT_SECRET;
+  }
+
+  throw new Error(`${envName} is not defined in environment variables`);
+};
+
 /**
  * Signs a JWT containing the user's id and role.
  * Keeping the payload minimal (no email/name) reduces what leaks
  * if a token is ever decoded outside the app.
  */
-export const generateToken = (payload: JwtPayload): string => {
-  const secret = process.env.JWT_SECRET;
+const generateToken = (
+  payload: JwtPayload,
+  secret: string,
+  expiresIn: SignOptions['expiresIn']
+): string => {
+  return jwt.sign(payload, secret, { expiresIn });
+};
 
-  if (!secret) {
-    throw new Error('JWT_SECRET is not defined in environment variables');
-  }
+export const generateAccessToken = (payload: JwtPayload): string => {
+  const expiresIn = (process.env.JWT_ACCESS_EXPIRES_IN ||
+    '15m') as SignOptions['expiresIn'];
 
-  const expiresIn = (process.env.JWT_EXPIRES_IN ||
+  return generateToken(payload, getJwtSecret('JWT_SECRET'), expiresIn);
+};
+
+export const generateRefreshToken = (payload: JwtPayload): string => {
+  const expiresIn = (process.env.JWT_REFRESH_EXPIRES_IN ||
     '7d') as SignOptions['expiresIn'];
 
-  return jwt.sign(payload, secret, { expiresIn });
+  return generateToken(payload, getJwtSecret('JWT_REFRESH_SECRET'), expiresIn);
+};
+
+export const verifyAccessToken = (token: string): JwtPayload => {
+  return jwt.verify(token, getJwtSecret('JWT_SECRET')) as JwtPayload;
+};
+
+export const verifyRefreshToken = (token: string): JwtPayload => {
+  return jwt.verify(token, getJwtSecret('JWT_REFRESH_SECRET')) as JwtPayload;
 };

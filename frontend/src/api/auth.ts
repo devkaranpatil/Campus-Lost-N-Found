@@ -5,6 +5,10 @@ interface AuthResponse {
   user: User;
 }
 
+interface SessionResponse {
+  user: User | null;
+}
+
 export const registerRequest = async (payload: {
   name: string;
   email: string;
@@ -24,6 +28,16 @@ export const loginRequest = async (payload: {
 
 export const logoutRequest = async (): Promise<void> => {
   await api.post('/auth/logout');
+};
+
+export const refreshRequest = async (): Promise<User> => {
+  const { data } = await api.post<AuthResponse>('/auth/refresh');
+  return data.user;
+};
+
+export const getSessionRequest = async (): Promise<User | null> => {
+  const { data } = await api.get<SessionResponse>('/auth/session');
+  return data.user;
 };
 
 export const getMeRequest = async (): Promise<User> => {

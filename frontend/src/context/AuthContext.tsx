@@ -1,12 +1,13 @@
 import {
   createContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import type { User } from '../types/user';
 import {
-  getMeRequest,
+  getSessionRequest,
   loginRequest,
   logoutRequest,
   registerRequest,
@@ -28,11 +29,17 @@ export const AuthContext = createContext<AuthContextValue | undefined>(
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const checkedInitialSession = useRef(false);
 
   // On first load, check whether the auth cookie from a previous
   // session is still valid, so refreshing the page doesn't log you out.
   useEffect(() => {
-    getMeRequest()
+    if (checkedInitialSession.current) {
+      return;
+    }
+
+    checkedInitialSession.current = true;
+    getSessionRequest()
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoading(false));

@@ -1,29 +1,28 @@
 import { Request, Response, NextFunction } from 'express';
 import asyncHandler from 'express-async-handler';
-import jwt from 'jsonwebtoken';
 import User, { UserRole } from '../models/User.model';
 import { AppError } from '../utils/AppError';
-import { JwtPayload } from '../utils/generateToken';
+import { JwtPayload, verifyAccessToken } from '../utils/generateToken';
 
 /**
- * Verifies the JWT from the HTTP-only cookie and attaches the
+ * Verifies the access token from the HTTP-only cookie and attaches the
  * corresponding user (minus password) to req.user. Blocks the
  * request with 401 if the token is missing, invalid, expired, or
  * the user no longer exists.
  */
 export const protect = asyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {
-    const token = req.cookies?.token;
+    const token = req.cookies?.accessToken;
 
     if (!token) {
-      throw new AppError(401, 'Not authorized, no token provided');
+      throw new AppError(401, 'Not authorized, no access token provided');
     }
 
     let decoded: JwtPayload;
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET as string) as JwtPayload;
+      decoded = verifyAccessToken(token);
     } catch {
-      throw new AppError(401, 'Not authorized, invalid or expired token');
+      throw new AppError(401, 'Not authorized, invalid or expired access token');
     }
 
     const user = await User.findById(decoded.id);

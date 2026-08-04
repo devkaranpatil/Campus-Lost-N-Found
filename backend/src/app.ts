@@ -1,7 +1,9 @@
-import express, { Application, Request, Response, NextFunction } from 'express';
+import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
+import authRoutes from './routes/auth.routes';
+import { notFound, errorHandler } from './middleware/error.middleware';
 
 const app: Application = express();
 
@@ -42,23 +44,15 @@ app.get('/api/health', (_req: Request, res: Response) => {
   });
 });
 
+app.use('/api/auth', authRoutes);
 // Route mounting will grow here in later phases:
-// app.use('/api/auth', authRoutes);
 // app.use('/api/items', itemRoutes);
 // app.use('/api/users', userRoutes);
 // app.use('/api/claims', claimRoutes);
 // app.use('/api/notifications', notificationRoutes);
 // app.use('/api/admin', adminRoutes);
 
-// 404 handler
-app.use((req: Request, res: Response) => {
-  res.status(404).json({ message: `Route not found: ${req.originalUrl}` });
-});
-
-// Centralized error handler (expanded in later phases)
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err.stack);
-  res.status(500).json({ message: 'Internal server error' });
-});
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;

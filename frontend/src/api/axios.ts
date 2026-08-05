@@ -61,7 +61,11 @@ api.interceptors.response.use(
     originalRequest._retry = true;
 
     try {
-      await refreshClient.post('/auth/refresh');
+      await refreshClient.post('/auth/refresh', undefined, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
       return api(originalRequest);
     } catch (refreshError) {
       return Promise.reject(refreshError);

@@ -6,15 +6,13 @@ export interface JwtPayload {
   role: UserRole;
 }
 
-const getJwtSecret = (envName: 'JWT_SECRET' | 'JWT_REFRESH_SECRET'): string => {
+const getJwtSecret = (
+  envName: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET'
+): string => {
   const secret = process.env[envName];
 
   if (secret) {
     return secret;
-  }
-
-  if (envName === 'JWT_REFRESH_SECRET' && process.env.JWT_SECRET) {
-    return process.env.JWT_SECRET;
   }
 
   throw new Error(`${envName} is not defined in environment variables`);
@@ -37,7 +35,7 @@ export const generateAccessToken = (payload: JwtPayload): string => {
   const expiresIn = (process.env.JWT_ACCESS_EXPIRES_IN ||
     '15m') as SignOptions['expiresIn'];
 
-  return generateToken(payload, getJwtSecret('JWT_SECRET'), expiresIn);
+  return generateToken(payload, getJwtSecret('JWT_ACCESS_SECRET'), expiresIn);
 };
 
 export const generateRefreshToken = (payload: JwtPayload): string => {
@@ -48,7 +46,7 @@ export const generateRefreshToken = (payload: JwtPayload): string => {
 };
 
 export const verifyAccessToken = (token: string): JwtPayload => {
-  return jwt.verify(token, getJwtSecret('JWT_SECRET')) as JwtPayload;
+  return jwt.verify(token, getJwtSecret('JWT_ACCESS_SECRET')) as JwtPayload;
 };
 
 export const verifyRefreshToken = (token: string): JwtPayload => {

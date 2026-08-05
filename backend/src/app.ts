@@ -3,6 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import authRoutes from './routes/auth.routes';
+import itemRoutes from './routes/item.routes';
 import { notFound, errorHandler } from './middleware/error.middleware';
 
 const app: Application = express();
@@ -45,8 +46,8 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/items', itemRoutes);
 // Route mounting will grow here in later phases:
-// app.use('/api/items', itemRoutes);
 // app.use('/api/users', userRoutes);
 // app.use('/api/claims', claimRoutes);
 // app.use('/api/notifications', notificationRoutes);

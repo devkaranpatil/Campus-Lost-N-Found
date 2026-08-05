@@ -19,8 +19,20 @@ const Navbar = () => {
         </Link>
 
         <div className="flex items-center gap-3">
+          <Link
+            to="/browse"
+            className="text-sm font-medium text-slate-600 hover:text-slate-900"
+          >
+            Browse
+          </Link>
           {loading ? null : user ? (
             <>
+              <Link
+                to="/report/found"
+                className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:inline"
+              >
+                Report
+              </Link>
               <Link
                 to="/dashboard"
                 className="text-sm font-medium text-slate-600 hover:text-slate-900"

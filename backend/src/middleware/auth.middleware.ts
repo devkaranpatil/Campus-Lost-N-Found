@@ -3,6 +3,7 @@ import asyncHandler from 'express-async-handler';
 import User, { UserRole } from '../models/User.model';
 import { AppError } from '../utils/AppError';
 import { JwtPayload, verifyAccessToken } from '../utils/generateToken';
+import { ACCESS_TOKEN_COOKIE } from '../utils/cookieOptions';
 
 /**
  * Verifies the access token from the HTTP-only cookie and attaches the
@@ -12,7 +13,7 @@ import { JwtPayload, verifyAccessToken } from '../utils/generateToken';
  */
 export const protect = asyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {
-    const token = req.cookies?.accessToken;
+    const token = req.cookies?.[ACCESS_TOKEN_COOKIE];
 
     if (!token) {
       throw new AppError(401, 'Not authorized, no access token provided');

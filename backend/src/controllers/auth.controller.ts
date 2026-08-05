@@ -9,6 +9,8 @@ import {
   verifyRefreshToken,
 } from "../utils/generateToken";
 import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
   accessTokenCookieOptions,
   clearAuthCookieOptions,
   refreshTokenCookieOptions,
@@ -24,7 +26,7 @@ const toPublicUser = (user: {
   email: string;
   role: string;
 }) => ({
-  id: user._id,
+  id: String(user._id),
   name: user.name,
   email: user.email,
   role: user.role,
@@ -34,21 +36,20 @@ const setAuthCookies = (res: Response, user: { id: string; role: string }) => {
   const payload = { id: user.id, role: user.role as "USER" | "ADMIN" };
 
   res.cookie(
-    "accessToken",
+    ACCESS_TOKEN_COOKIE,
     generateAccessToken(payload),
     accessTokenCookieOptions,
   );
   res.cookie(
-    "refreshToken",
+    REFRESH_TOKEN_COOKIE,
     generateRefreshToken(payload),
     refreshTokenCookieOptions,
   );
 };
 
 const clearAuthCookies = (res: Response) => {
-  res.clearCookie("token", clearAuthCookieOptions);
-  res.clearCookie("accessToken", clearAuthCookieOptions);
-  res.clearCookie("refreshToken", clearAuthCookieOptions);
+  res.clearCookie(ACCESS_TOKEN_COOKIE, clearAuthCookieOptions);
+  res.clearCookie(REFRESH_TOKEN_COOKIE, clearAuthCookieOptions);
 };
 
 // @route  POST /api/auth/register
@@ -102,7 +103,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 // @route  POST /api/auth/refresh
 // @access Public, requires a valid refresh token cookie
 export const refresh = asyncHandler(async (req: Request, res: Response) => {
-  const token = req.cookies?.refreshToken;
+  const token = req.cookies?.[REFRESH_TOKEN_COOKIE];
 
   if (!token) {
     throw new AppError(401, "Not authorized, no refresh token provided");
@@ -129,7 +130,7 @@ export const refresh = asyncHandler(async (req: Request, res: Response) => {
 // @route  GET /api/auth/session
 // @access Public
 export const getSession = asyncHandler(async (req: Request, res: Response) => {
-  const accessToken = req.cookies?.accessToken;
+  const accessToken = req.cookies?.[ACCESS_TOKEN_COOKIE];
 
   if (accessToken) {
     try {
@@ -145,7 +146,7 @@ export const getSession = asyncHandler(async (req: Request, res: Response) => {
     }
   }
 
-  const refreshToken = req.cookies?.refreshToken;
+  const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
 
   if (!refreshToken) {
     res.status(200).json({ user: null });

@@ -5,6 +5,8 @@ declare global {
     interface Request {
       /** Populated by the `protect` middleware after verifying the JWT. */
       user?: IUser;
+      /** Populated by Multer on item image upload routes. */
+      file?: Multer.File;
     }
   }
 }

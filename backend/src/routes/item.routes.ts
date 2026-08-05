@@ -1,0 +1,32 @@
+import { Router } from 'express';
+import {
+  claimItem,
+  createItem,
+  deleteItem,
+  getItemById,
+  getItems,
+  getMyItems,
+  getRecentItems,
+  markItemReturned,
+  searchItems,
+  updateItem,
+  updateItemStatus,
+} from '../controllers/item.controller';
+import { protect } from '../middleware/auth.middleware';
+import { uploadItemImage } from '../middleware/upload.middleware';
+
+const router = Router();
+
+router.get('/', getItems);
+router.get('/recent', getRecentItems);
+router.get('/search', searchItems);
+router.get('/my', protect, getMyItems);
+router.post('/', protect, uploadItemImage.single('image'), createItem);
+router.get('/:id', getItemById);
+router.patch('/:id', protect, uploadItemImage.single('image'), updateItem);
+router.patch('/:id/status', protect, updateItemStatus);
+router.patch('/:id/claim', protect, claimItem);
+router.patch('/:id/return', protect, markItemReturned);
+router.delete('/:id', protect, deleteItem);
+
+export default router;

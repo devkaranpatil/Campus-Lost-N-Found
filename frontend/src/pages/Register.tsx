@@ -12,15 +12,20 @@ const Register = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
     setSubmitting(true);
     try {
-      await register(name, email, password);
+      await register(name, email, password, confirmPassword);
       navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Registration failed'));
@@ -67,6 +72,16 @@ const Register = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 8 characters"
+          />
+          <FormInput
+            id="confirmPassword"
+            label="Confirm password"
+            type="password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Re-enter your password"
           />
 
           {error && <p className="text-sm text-red-600">{error}</p>}

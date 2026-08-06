@@ -7,7 +7,7 @@ import ModerationReport, {
 } from '../models/ModerationReport.model';
 import Item from '../models/Item.model';
 import { AppError } from '../utils/AppError';
-import { deleteCloudinaryImage } from './item.controller';
+import { deleteLocalImage } from './item.controller';
 
 const reportedBySelect = 'name email role';
 const itemSummarySelect = 'title type category location status image reporter';
@@ -113,7 +113,7 @@ export const resolveModerationReport = asyncHandler(
       const item = await Item.findById(report.item);
       if (item) {
         await item.deleteOne();
-        await deleteCloudinaryImage(item.image?.publicId);
+        await deleteLocalImage(item.image?.publicId);
         itemDeleted = true;
 
         // Any other pending reports against the now-deleted item are moot.

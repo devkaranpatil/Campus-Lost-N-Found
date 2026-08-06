@@ -14,8 +14,13 @@ interface AuthContextValue {
   user: User | null;
   /** true only during the initial "am I already logged in" check on load */
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, guardLogin?: boolean) => Promise<User>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    confirmPassword: string
+  ) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -50,14 +55,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return onSessionExpired(() => setUser(null));
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const loggedInUser = await loginRequest({ email, password });
+  const login = async (email: string, password: string, guardLogin = false) => {
+    const loggedInUser = await loginRequest({ email, password, guardLogin });
     setUser(loggedInUser);
+    return loggedInUser;
   };
 
-  const register = async (name: string, email: string, password: string) => {
-    const newUser = await registerRequest({ name, email, password });
+  const register = async (
+    name: string,
+    email: string,
+    password: string,
+    confirmPassword: string
+  ) => {
+    const newUser = await registerRequest({
+      name,
+      email,
+      password,
+      confirmPassword,
+    });
     setUser(newUser);
+    return newUser;
   };
 
   const logout = async () => {

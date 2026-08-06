@@ -18,6 +18,7 @@ export const registerRequest = async (payload: {
   name: string;
   email: string;
   password: string;
+  confirmPassword: string;
 }): Promise<User> => {
   const { data } = await api.post<AuthResponse>('/auth/register', payload);
   return applyTokens(data);
@@ -26,6 +27,7 @@ export const registerRequest = async (payload: {
 export const loginRequest = async (payload: {
   email: string;
   password: string;
+  guardLogin?: boolean;
 }): Promise<User> => {
   const { data } = await api.post<AuthResponse>('/auth/login', payload);
   return applyTokens(data);

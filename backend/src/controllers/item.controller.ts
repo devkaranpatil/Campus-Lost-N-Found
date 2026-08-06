@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
+import { mkdir, unlink, writeFile } from 'fs/promises';
+import path from 'path';
+import { randomUUID } from 'crypto';
 import Item, { IItem } from '../models/Item.model';
-import cloudinary, { assertCloudinaryConfigured } from '../config/cloudinary';
 import { AppError } from '../utils/AppError';
 import { validateItemInput } from '../validators/item.validator';
 
@@ -14,61 +16,36 @@ type ItemFilter = Record<string, unknown> & {
   itemDate?: { $gte?: Date; $lte?: Date };
 };
 
-type CloudinaryUploadResult = {
-  secure_url: string;
-  public_id: string;
+type LocalUploadResult = {
+  url: string;
+  publicId: string;
 };
 
 const isOwnerOrAdmin = (item: IItem, userId: string, role: string) => {
   return role === 'ADMIN' || item.reporter.toString() === userId;
 };
 
-const uploadImageBuffer = async (file: Express.Multer.File) => {
-  assertCloudinaryConfigured();
+const uploadImageBuffer = async (file: Express.Multer.File): Promise<LocalUploadResult> => {
+  const extension = path.extname(file.originalname).toLowerCase() || '.jpg';
+  const publicId = `${randomUUID()}${extension}`;
+  const uploadsDir = path.join(process.cwd(), 'uploads', 'items');
 
-  return new Promise<CloudinaryUploadResult>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        folder: process.env.CLOUDINARY_ITEM_FOLDER || 'campus_lost_found/items',
-        resource_type: 'image',
-      },
-      (error, result) => {
-        if (error || !result) {
-          // Cloudinary SDK errors are plain objects/Errors, not AppError,
-          // so wrap them here or they'd hit errorHandler's generic 500
-          // branch and show only "Internal server error" to the client.
-          console.error('Cloudinary upload failed:', error);
-          reject(
-            new AppError(
-              502,
-              `Image upload failed: ${error?.message || 'could not reach Cloudinary'}`
-            )
-          );
-          return;
-        }
+  await mkdir(uploadsDir, { recursive: true });
+  await writeFile(path.join(uploadsDir, publicId), file.buffer);
 
-        resolve({
-          secure_url: result.secure_url,
-          public_id: result.public_id,
-        });
-      }
-    );
-
-    stream.end(file.buffer);
-  });
+  const imageBaseUrl = process.env.IMAGE_BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
+  return { url: `${imageBaseUrl}/uploads/items/${publicId}`, publicId };
 };
 
-export const deleteCloudinaryImage = async (publicId?: string) => {
+export const deleteLocalImage = async (publicId?: string) => {
   if (!publicId) return;
 
   try {
-    assertCloudinaryConfigured();
-    await cloudinary.uploader.destroy(publicId);
+    await unlink(path.join(process.cwd(), 'uploads', 'items', path.basename(publicId)));
   } catch (error) {
-    console.error(
-      'Failed to delete Cloudinary image:',
-      (error as Error).message
-    );
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.error('Failed to delete local image:', (error as Error).message);
+    }
   }
 };
 
@@ -189,8 +166,8 @@ export const createItem = asyncHandler(async (req: Request, res: Response) => {
   if (req.file) {
     const uploaded = await uploadImageBuffer(req.file);
     image = {
-      url: uploaded.secure_url,
-      publicId: uploaded.public_id,
+      url: uploaded.url,
+      publicId: uploaded.publicId,
     };
   }
 
@@ -235,10 +212,10 @@ export const updateItem = asyncHandler(async (req: Request, res: Response) => {
     const previousPublicId = item.image?.publicId;
     const uploaded = await uploadImageBuffer(req.file);
     item.image = {
-      url: uploaded.secure_url,
-      publicId: uploaded.public_id,
+      url: uploaded.url,
+      publicId: uploaded.publicId,
     };
-    await deleteCloudinaryImage(previousPublicId);
+    await deleteLocalImage(previousPublicId);
   }
 
   await item.save();
@@ -266,7 +243,7 @@ export const deleteItem = asyncHandler(async (req: Request, res: Response) => {
   }
 
   await item.deleteOne();
-  await deleteCloudinaryImage(item.image?.publicId);
+  await deleteLocalImage(item.image?.publicId);
   res.status(200).json({ message: 'Item report deleted successfully' });
 });
 

@@ -1,6 +1,7 @@
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
+import path from 'path';
 import authRoutes from './routes/auth.routes';
 import itemRoutes from './routes/item.routes';
 import claimRoutes from './routes/claim.routes';
@@ -34,6 +35,7 @@ app.use(
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));

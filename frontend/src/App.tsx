@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/layout/Navbar';
 import ProtectedRoute from './routes/ProtectedRoute';
+import AdminRoute from './routes/AdminRoute';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -34,7 +35,7 @@ function App() {
             <Route path="/items/:id/manage" element={<ManageReport />} />
           </Route>
 
-          <Route element={<ProtectedRoute role="ADMIN" />}>
+          <Route element={<AdminRoute />}>
             <Route path="/admin" element={<GuardDashboard />} />
           </Route>
         </Routes>

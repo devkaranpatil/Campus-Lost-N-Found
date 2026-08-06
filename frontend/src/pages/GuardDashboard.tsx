@@ -218,7 +218,7 @@ const GuardDashboard = () => {
               Guard desk
             </p>
             <h1 className="mt-2 text-3xl font-semibold text-slate-950">
-              Admin panel
+              Guard dashboard
             </h1>
             <p className="mt-2 text-sm text-slate-600">
               Review campus reports, handle claimed items, and moderate flagged posts.

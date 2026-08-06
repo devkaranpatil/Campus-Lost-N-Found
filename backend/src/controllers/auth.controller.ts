@@ -79,7 +79,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw new AppError(400, errors.join(", "));
   }
 
-  const { email, password } = req.body;
+  const { email, password, guardLogin } = req.body;
 
   // password has `select: false` on the schema, so it must be explicitly requested
   const user = await User.findOne({ email: email.toLowerCase() }).select(
@@ -90,6 +90,10 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
   // it was, so an attacker can't use this endpoint to enumerate emails.
   if (!user || !(await user.comparePassword(password))) {
     throw new AppError(401, "Invalid email or password");
+  }
+
+  if (guardLogin && user.role !== 'ADMIN') {
+    throw new AppError(403, 'This account is not authorised for guard access');
   }
 
   const publicUser = toPublicUser(user);

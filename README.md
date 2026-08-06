@@ -34,25 +34,30 @@ npm run dev
 
 Runs on `http://localhost:5173`.
 
-## Two-Laptop Demo Setup
+## Local development services
 
-1. Both laptops on the same Wi-Fi network.
-2. On the laptop running the backend, find its LAN IP:
-   - Windows: `ipconfig`
-   - Mac/Linux: `ifconfig` or `ip addr`
-3. On **both** laptops' frontend `.env`, set:
-   ```
-   VITE_API_BASE_URL=http://<backend-laptop-LAN-IP>:5000/api
-   ```
-4. In the backend `.env`, set `FRONTEND_URL` to include both frontend origins, comma-separated, e.g.:
-   ```
-   FRONTEND_URL=http://192.168.1.42:5173,http://192.168.1.55:5173
-   ```
-5. Restart both dev servers after changing `.env` files (Vite/tsx don't hot-reload env changes).
+The frontend calls `http://localhost:5000/api`, MongoDB uses
+`mongodb://127.0.0.1:27017/campus-lost-found`, and uploaded images are stored
+locally in `backend/uploads`. Start a local MongoDB server before starting the
+backend. Restart both dev servers after changing `.env` files.
 
-Auth uses a header (`Authorization: Bearer <token>`), not cookies - the access token is kept in memory and the refresh token in `localStorage`. This is what makes the LAN setup above actually work: cookies scoped with `SameSite=Lax` (the safe default for same-origin `localhost` dev) are silently dropped by the browser on cross-origin requests, which is exactly what two different LAN IPs look like. Bearer tokens don't have that restriction, so no HTTPS/cert setup is needed for the demo.
+## Guard access
 
-For reliability, consider deploying the backend to Render/Railway and the DB to MongoDB Atlas ahead of the actual demo, so networking isn't a live variable.
+Every new account is a `USER`. Guard accounts use the protected `ADMIN` role
+internally. To grant local guard access, register the account first, then run
+this from `backend`:
+
+```bash
+npm run make-admin -- your-email@example.com
+```
+
+Sign out and back in after the role is changed. On the login page, select
+**Are you a guard?** to use Guard Login. Guard users can access
+`http://localhost:5173/admin`; the client route and every `/api/admin/*`
+endpoint reject non-admin users.
+
+For local development, the backend creates a demo guard account on startup:
+`guard@pict.edu` / `pict123`. This account is never created in production.
 
 ## Phase 1 Verification Checklist
 

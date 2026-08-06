@@ -1,69 +1,69 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getMyClaimsRequest, withdrawClaimRequest } from '../api/claims';
-import { deleteItemRequest, getMyItemsRequest } from '../api/items';
-import Button from '../components/common/Button';
-import EmptyState from '../components/common/EmptyState';
-import ItemCard from '../components/items/ItemCard';
-import StatusBadge from '../components/items/StatusBadge';
-import { useAuth } from '../hooks/useAuth';
-import type { Claim, ClaimStatus } from '../types/claim';
-import type { Item, ItemStatus } from '../types/item';
-import { getErrorMessage } from '../utils/getErrorMessage';
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { getMyClaimsRequest, withdrawClaimRequest } from "../api/claims";
+import { deleteItemRequest, getMyItemsRequest } from "../api/items";
+import Button from "../components/common/Button";
+import EmptyState from "../components/common/EmptyState";
+import ItemCard from "../components/items/ItemCard";
+import StatusBadge from "../components/items/StatusBadge";
+import { useAuth } from "../hooks/useAuth";
+import type { Claim, ClaimStatus } from "../types/claim";
+import type { Item, ItemStatus } from "../types/item";
+import { getErrorMessage } from "../utils/getErrorMessage";
 
-const STATUS_TABS: { label: string; value: ItemStatus | 'ALL' }[] = [
-  { label: 'All', value: 'ALL' },
-  { label: 'Open', value: 'OPEN' },
-  { label: 'Claimed', value: 'CLAIMED' },
-  { label: 'Returned', value: 'RETURNED' },
+const STATUS_TABS: { label: string; value: ItemStatus | "ALL" }[] = [
+  { label: "All", value: "ALL" },
+  { label: "Open", value: "OPEN" },
+  { label: "Claimed", value: "CLAIMED" },
+  { label: "Returned", value: "RETURNED" },
 ];
 
 const claimBadgeStatus = (status: ClaimStatus): ItemStatus =>
-  status === 'PENDING'
-    ? 'OPEN'
-    : status === 'ACCEPTED'
-      ? 'CLAIMED'
-      : 'RETURNED'; // REJECTED / WITHDRAWN both read as a closed-out claim
+  status === "PENDING"
+    ? "OPEN"
+    : status === "ACCEPTED"
+      ? "CLAIMED"
+      : "RETURNED";
 
 const formatDate = (value: string) =>
-  new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
+  new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   }).format(new Date(value));
 
 const Dashboard = () => {
   const { user } = useAuth();
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ItemStatus | 'ALL'>('ALL');
+  const [error, setError] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ItemStatus | "ALL">("ALL");
   const loadedInitialItems = useRef(false);
 
   const [myClaims, setMyClaims] = useState<Claim[]>([]);
   const [claimsLoading, setClaimsLoading] = useState(true);
-  const [claimsError, setClaimsError] = useState('');
-  const [withdrawingId, setWithdrawingId] = useState('');
+  const [claimsError, setClaimsError] = useState("");
+  const [withdrawingId, setWithdrawingId] = useState("");
 
   const loadItems = async () => {
-    setError('');
+    setError("");
     setLoading(true);
     try {
       setItems(await getMyItemsRequest());
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not load your reports'));
+      setError(getErrorMessage(err, "Could not load your reports"));
     } finally {
       setLoading(false);
     }
   };
 
   const loadMyClaims = async () => {
-    setClaimsError('');
+    setClaimsError("");
     setClaimsLoading(true);
     try {
       setMyClaims(await getMyClaimsRequest());
     } catch (err) {
-      setClaimsError(getErrorMessage(err, 'Could not load your claims'));
+      setClaimsError(getErrorMessage(err, "Could not load your claims"));
     } finally {
       setClaimsLoading(false);
     }
@@ -82,30 +82,36 @@ const Dashboard = () => {
 
     try {
       await deleteItemRequest(item._id);
-      setItems((current) => current.filter((currentItem) => currentItem._id !== item._id));
+      setItems((current) =>
+        current.filter((currentItem) => currentItem._id !== item._id),
+      );
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not delete report'));
+      setError(getErrorMessage(err, "Could not delete report"));
     }
   };
 
   const handleWithdraw = async (claim: Claim) => {
-    if (!window.confirm('Withdraw this claim?')) return;
+    if (!window.confirm("Withdraw this claim?")) return;
 
     setWithdrawingId(claim._id);
     try {
       await withdrawClaimRequest(claim._id);
       setMyClaims((current) =>
-        current.map((c) => (c._id === claim._id ? { ...c, status: 'WITHDRAWN' } : c))
+        current.map((c) =>
+          c._id === claim._id ? { ...c, status: "WITHDRAWN" } : c,
+        ),
       );
     } catch (err) {
-      setClaimsError(getErrorMessage(err, 'Could not withdraw claim'));
+      setClaimsError(getErrorMessage(err, "Could not withdraw claim"));
     } finally {
-      setWithdrawingId('');
+      setWithdrawingId("");
     }
   };
 
   const visibleItems =
-    statusFilter === 'ALL' ? items : items.filter((item) => item.status === statusFilter);
+    statusFilter === "ALL"
+      ? items
+      : items.filter((item) => item.status === statusFilter);
 
   const statusCounts = items.reduce<Record<string, number>>((counts, item) => {
     counts[item.status] = (counts[item.status] || 0) + 1;
@@ -113,10 +119,10 @@ const Dashboard = () => {
   }, {});
 
   const activeClaims = myClaims.filter((claim) =>
-    ['PENDING', 'ACCEPTED'].includes(claim.status)
+    ["PENDING", "ACCEPTED"].includes(claim.status),
   );
   const pastClaims = myClaims.filter((claim) =>
-    ['REJECTED', 'WITHDRAWN'].includes(claim.status)
+    ["REJECTED", "WITHDRAWN"].includes(claim.status),
   );
 
   return (
@@ -150,7 +156,7 @@ const Dashboard = () => {
         <div className="mt-8 flex flex-wrap gap-2">
           {STATUS_TABS.map((tab) => {
             const count =
-              tab.value === 'ALL' ? items.length : statusCounts[tab.value] || 0;
+              tab.value === "ALL" ? items.length : statusCounts[tab.value] || 0;
             const active = statusFilter === tab.value;
             return (
               <button
@@ -159,8 +165,8 @@ const Dashboard = () => {
                 onClick={() => setStatusFilter(tab.value)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-inset transition ${
                   active
-                    ? 'bg-slate-900 text-white ring-slate-900'
-                    : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'
+                    ? "bg-slate-900 text-white ring-slate-900"
+                    : "bg-white text-slate-600 ring-slate-300 hover:bg-slate-50"
                 }`}
               >
                 {tab.label} ({count})
@@ -227,7 +233,8 @@ const Dashboard = () => {
                 Claims you've submitted
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Track items you've asked to claim, and withdraw a request while it's still pending.
+                Track items you've asked to claim, and withdraw a request while
+                it's still pending.
               </p>
             </div>
             <Link to="/claims">
@@ -235,7 +242,9 @@ const Dashboard = () => {
             </Link>
           </div>
 
-          {claimsError && <p className="mt-4 text-sm text-red-600">{claimsError}</p>}
+          {claimsError && (
+            <p className="mt-4 text-sm text-red-600">{claimsError}</p>
+          )}
 
           {claimsLoading ? (
             <div className="mt-5 h-24 animate-pulse rounded-lg border border-slate-200 bg-white" />
@@ -249,7 +258,8 @@ const Dashboard = () => {
           ) : (
             <div className="mt-5 space-y-3">
               {[...activeClaims, ...pastClaims].map((claim) => {
-                const claimItem = typeof claim.item === 'string' ? null : claim.item;
+                const claimItem =
+                  typeof claim.item === "string" ? null : claim.item;
                 return (
                   <div
                     key={claim._id}
@@ -263,12 +273,12 @@ const Dashboard = () => {
                         </span>
                       </div>
                       <p className="mt-1.5 truncate text-sm font-semibold text-slate-900">
-                        {claimItem?.title || 'Report'}
+                        {claimItem?.title || "Report"}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
                         Submitted {formatDate(claim.createdAt)}
                       </p>
-                      {claim.status === 'REJECTED' && claim.decisionNote && (
+                      {claim.status === "REJECTED" && claim.decisionNote && (
                         <p className="mt-1.5 text-xs text-rose-600">
                           {claim.decisionNote}
                         </p>
@@ -283,7 +293,7 @@ const Dashboard = () => {
                           </Button>
                         </Link>
                       )}
-                      {claim.status === 'PENDING' && (
+                      {claim.status === "PENDING" && (
                         <Button
                           type="button"
                           variant="secondary"

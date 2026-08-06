@@ -50,7 +50,7 @@ const Navbar = () => {
                   to="/admin"
                   className="text-sm font-medium text-slate-600 hover:text-slate-900"
                 >
-                  Admin
+                  Guard Desk
                 </Link>
               )}
               <span className="text-sm text-slate-400">

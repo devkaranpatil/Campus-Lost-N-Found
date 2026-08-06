@@ -6,12 +6,9 @@ import {
   type ReactNode,
 } from 'react';
 import type { User } from '../types/user';
-import {
-  getSessionRequest,
-  loginRequest,
-  logoutRequest,
-  registerRequest,
-} from '../api/auth';
+import { bootstrapSession } from '../api/axios';
+import { onSessionExpired } from '../api/tokenStore';
+import { loginRequest, logoutRequest, registerRequest } from '../api/auth';
 
 interface AuthContextValue {
   user: User | null;
@@ -31,18 +28,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const checkedInitialSession = useRef(false);
 
-  // On first load, check whether the auth cookie from a previous
-  // session is still valid, so refreshing the page doesn't log you out.
+  // On first load, exchange a stored refresh token (if any) for a fresh
+  // access token, so refreshing the page doesn't log you out even though
+  // the access token itself only lives in memory.
   useEffect(() => {
     if (checkedInitialSession.current) {
       return;
     }
 
     checkedInitialSession.current = true;
-    getSessionRequest()
+    bootstrapSession()
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
+  }, []);
+
+  // If a request fails auth and the refresh token turns out to be
+  // invalid/expired too, reflect that in the UI immediately rather than
+  // leaving a stale "logged in" state around.
+  useEffect(() => {
+    return onSessionExpired(() => setUser(null));
   }, []);
 
   const login = async (email: string, password: string) => {

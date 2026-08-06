@@ -39,6 +39,20 @@ const Navbar = () => {
               >
                 Dashboard
               </Link>
+              <Link
+                to="/claims"
+                className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:inline"
+              >
+                My Claims
+              </Link>
+              {user.role === 'ADMIN' && (
+                <Link
+                  to="/admin"
+                  className="text-sm font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Admin
+                </Link>
+              )}
               <span className="text-sm text-slate-400">
                 Hi, {user.name.split(' ')[0]}
               </span>

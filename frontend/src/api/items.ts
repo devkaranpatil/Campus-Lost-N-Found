@@ -91,21 +91,6 @@ export const updateItemStatusRequest = async (
   return data.item;
 };
 
-export const claimItemRequest = async (
-  id: string,
-  payload: {
-    studentName: string;
-    contactNumber: string;
-    rollNumber?: string;
-    studentId?: string;
-    studyYear?: string;
-    studentYear?: string;
-  }
-): Promise<Item> => {
-  const { data } = await api.patch<ItemResponse>(`/items/${id}/claim`, payload);
-  return data.item;
-};
-
 export const markItemReturnedRequest = async (
   id: string,
   payload: {

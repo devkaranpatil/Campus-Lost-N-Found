@@ -1,20 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  claimItemRequest,
-  deleteItemRequest,
+  createClaimRequest,
+  getMyClaimsRequest,
+  withdrawClaimRequest,
+} from '../api/claims';
+import {
   getItemRequest,
-  markItemReturnedRequest,
-  updateItemStatusRequest,
 } from '../api/items';
+import { createReportRequest } from '../api/moderation';
 import Button from '../components/common/Button';
 import StatusBadge from '../components/items/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
-import type { Item, ItemStatus } from '../types/item';
+import type { Claim } from '../types/claim';
+import type { Item } from '../types/item';
+import { REPORT_REASONS, REPORT_REASON_LABELS, type ReportReason } from '../types/moderation';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import {
   canManageItem,
   getReporterEmail,
+  getReporterId,
   getReporterName,
 } from '../utils/itemOwner';
 
@@ -25,26 +30,36 @@ const formatDate = (value: string) =>
     year: 'numeric',
   }).format(new Date(value));
 
+const emptyClaimForm = {
+  studentName: '',
+  contactNumber: '',
+  rollNumber: '',
+  studyYear: '',
+  message: '',
+};
+
 const ItemDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+
   const [item, setItem] = useState<Item | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [mutating, setMutating] = useState(false);
-  const [claimForm, setClaimForm] = useState({
-    studentName: '',
-    contactNumber: '',
-    rollNumber: '',
-    studyYear: '',
-  });
-  const [returnForm, setReturnForm] = useState({
-    name: '',
-    email: '',
-    studentId: '',
-    phone: '',
-  });
+
+  // The current user's own claims on this item (usually 0 or 1 relevant one).
+  const [myClaims, setMyClaims] = useState<Claim[]>([]);
+  const [claimForm, setClaimForm] = useState(emptyClaimForm);
+  const [claimSubmitting, setClaimSubmitting] = useState(false);
+  const [claimError, setClaimError] = useState('');
+
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<ReportReason>('SPAM');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [reportSubmitted, setReportSubmitted] = useState(false);
+  const [reportError, setReportError] = useState('');
+
   const loadedItemId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -57,34 +72,29 @@ const ItemDetails = () => {
       .finally(() => setLoading(false));
   }, [id]);
 
-  const handleDelete = async () => {
-    if (!item || !window.confirm('Delete this report?')) return;
+  const canManage = item ? canManageItem(item, user) : false;
 
-    setMutating(true);
-    try {
-      await deleteItemRequest(item._id);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(getErrorMessage(err, 'Could not delete report'));
-    } finally {
-      setMutating(false);
-    }
-  };
+  // Load the current user's claims for this item (to know if they already
+  // have one pending/rejected) - only relevant when they might claim it.
+  useEffect(() => {
+    if (!item || !user || canManage) return;
 
-  const handleStatusChange = async (status: ItemStatus) => {
-    if (!item) return;
+    getMyClaimsRequest()
+      .then((claims) =>
+        setMyClaims(
+          claims.filter((claim) => {
+            const claimItemId =
+              typeof claim.item === 'string' ? claim.item : claim.item._id;
+            return claimItemId === item._id;
+          })
+        )
+      )
+      .catch(() => {
+        // Non-critical - the claim form will just show without prior context.
+      });
+  }, [item, user, canManage]);
 
-    setMutating(true);
-    try {
-      setItem(await updateItemStatusRequest(item._id, status));
-    } catch (err) {
-      setError(getErrorMessage(err, 'Could not update status'));
-    } finally {
-      setMutating(false);
-    }
-  };
-
-  const handleClaim = async () => {
+  const handleClaimSubmit = async () => {
     if (!item) return;
 
     if (!user) {
@@ -92,42 +102,61 @@ const ItemDetails = () => {
       return;
     }
 
-    setMutating(true);
-    setError('');
+    setClaimSubmitting(true);
+    setClaimError('');
     try {
-      setItem(
-        await claimItemRequest(item._id, {
-          studentName: claimForm.studentName || user.name,
-          contactNumber: claimForm.contactNumber,
-          rollNumber: claimForm.rollNumber,
-          studyYear: claimForm.studyYear,
-        })
-      );
+      const claim = await createClaimRequest({
+        itemId: item._id,
+        studentName: claimForm.studentName || user.name,
+        contactNumber: claimForm.contactNumber,
+        rollNumber: claimForm.rollNumber || undefined,
+        studyYear: claimForm.studyYear || undefined,
+        message: claimForm.message || undefined,
+      });
+      setMyClaims((current) => [claim, ...current]);
+      setClaimForm(emptyClaimForm);
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not claim item'));
+      setClaimError(getErrorMessage(err, 'Could not submit claim'));
     } finally {
-      setMutating(false);
+      setClaimSubmitting(false);
     }
   };
 
-  const handleReturn = async () => {
-    if (!item) return;
+  const handleWithdraw = async (claim: Claim) => {
+    if (!window.confirm('Withdraw your claim?')) return;
 
-    setMutating(true);
-    setError('');
+    setClaimSubmitting(true);
+    setClaimError('');
     try {
-      setItem(
-        await markItemReturnedRequest(item._id, {
-          name: returnForm.name || item.claimedBy?.studentName || '',
-          email: returnForm.email || undefined,
-          studentId: returnForm.studentId || item.claimedBy?.rollNumber,
-          phone: returnForm.phone || item.claimedBy?.contactNumber,
-        })
+      await withdrawClaimRequest(claim._id);
+      setMyClaims((current) =>
+        current.map((c) =>
+          c._id === claim._id ? { ...c, status: 'WITHDRAWN' } : c
+        )
       );
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not mark item returned'));
+      setClaimError(getErrorMessage(err, 'Could not withdraw claim'));
     } finally {
-      setMutating(false);
+      setClaimSubmitting(false);
+    }
+  };
+
+  const handleReportSubmit = async () => {
+    if (!item) return;
+
+    setReportSubmitting(true);
+    setReportError('');
+    try {
+      await createReportRequest(item._id, {
+        reason: reportReason,
+        details: reportDetails || undefined,
+      });
+      setReportSubmitted(true);
+      setReportOpen(false);
+    } catch (err) {
+      setReportError(getErrorMessage(err, 'Could not submit report'));
+    } finally {
+      setReportSubmitting(false);
     }
   };
 
@@ -152,8 +181,9 @@ const ItemDetails = () => {
     );
   }
 
-  const canManage = canManageItem(item, user);
-
+  const isReporter = user ? getReporterId(item) === user.id : false;
+  const myActiveClaim = myClaims.find((claim) => claim.status === 'PENDING');
+  const myLatestClaim = myClaims[0];
   return (
     <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-10">
       <section className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_320px]">
@@ -252,65 +282,176 @@ const ItemDetails = () => {
             </div>
           </div>
 
-          {item.status === 'OPEN' && (
+          {/* Report inappropriate/fake post - any signed-in non-owner viewer */}
+          {user && !isReporter && (
+            <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+              {reportSubmitted ? (
+                <p className="text-sm text-emerald-700">
+                  Thanks - this post has been reported and our moderators will
+                  take a look.
+                </p>
+              ) : reportOpen ? (
+                <div className="space-y-3">
+                  <h2 className="text-base font-semibold text-slate-950">
+                    Report this post
+                  </h2>
+                  <select
+                    value={reportReason}
+                    onChange={(event) =>
+                      setReportReason(event.target.value as ReportReason)
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {REPORT_REASONS.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {REPORT_REASON_LABELS[reason]}
+                      </option>
+                    ))}
+                  </select>
+                  <textarea
+                    value={reportDetails}
+                    onChange={(event) => setReportDetails(event.target.value)}
+                    placeholder="Anything else moderators should know? (optional)"
+                    rows={3}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  {reportError && (
+                    <p className="text-sm text-red-600">{reportError}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setReportOpen(false)}
+                      className="flex-1"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      loading={reportSubmitting}
+                      onClick={() => void handleReportSubmit()}
+                      className="flex-1 border-red-200 text-red-700 hover:bg-red-50"
+                    >
+                      Submit report
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="text-sm font-medium text-slate-500 hover:text-red-600"
+                >
+                  Report inappropriate or fake post
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Claim this item - visible to non-owners while the report is open */}
+          {item.status === 'OPEN' && !canManage && !isReporter && (
             <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="text-base font-semibold text-slate-950">
                 Claim item
               </h2>
-              <div className="mt-4 space-y-3">
-                <input
-                  value={claimForm.studentName}
-                  onChange={(event) =>
-                    setClaimForm((current) => ({
-                      ...current,
-                      studentName: event.target.value,
-                    }))
-                  }
-                  placeholder={user?.name || 'Student name'}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  value={claimForm.contactNumber}
-                  onChange={(event) =>
-                    setClaimForm((current) => ({
-                      ...current,
-                      contactNumber: event.target.value,
-                    }))
-                  }
-                  placeholder="Contact number"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  value={claimForm.rollNumber}
-                  onChange={(event) =>
-                    setClaimForm((current) => ({
-                      ...current,
-                      rollNumber: event.target.value,
-                    }))
-                  }
-                  placeholder="Roll number"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  value={claimForm.studyYear}
-                  onChange={(event) =>
-                    setClaimForm((current) => ({
-                      ...current,
-                      studyYear: event.target.value,
-                    }))
-                  }
-                  placeholder="Study year"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                <Button
-                  type="button"
-                  loading={mutating}
-                  onClick={() => void handleClaim()}
-                  className="w-full"
-                >
-                  Submit claim
-                </Button>
-              </div>
+
+              {myActiveClaim ? (
+                <div className="mt-4 space-y-3">
+                  <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                    Your claim is pending review by the reporter.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={claimSubmitting}
+                    onClick={() => void handleWithdraw(myActiveClaim)}
+                    className="w-full"
+                  >
+                    Withdraw claim
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {myLatestClaim?.status === 'REJECTED' && (
+                    <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200">
+                      Your previous claim wasn't accepted
+                      {myLatestClaim.decisionNote
+                        ? `: ${myLatestClaim.decisionNote}`
+                        : '.'}{' '}
+                      You can submit a new one below.
+                    </p>
+                  )}
+                  <input
+                    value={claimForm.studentName}
+                    onChange={(event) =>
+                      setClaimForm((current) => ({
+                        ...current,
+                        studentName: event.target.value,
+                      }))
+                    }
+                    placeholder={user?.name || 'Your name'}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <input
+                    value={claimForm.contactNumber}
+                    onChange={(event) =>
+                      setClaimForm((current) => ({
+                        ...current,
+                        contactNumber: event.target.value,
+                      }))
+                    }
+                    placeholder="Contact number"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <input
+                    value={claimForm.rollNumber}
+                    onChange={(event) =>
+                      setClaimForm((current) => ({
+                        ...current,
+                        rollNumber: event.target.value,
+                      }))
+                    }
+                    placeholder="Roll number"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <input
+                    value={claimForm.studyYear}
+                    onChange={(event) =>
+                      setClaimForm((current) => ({
+                        ...current,
+                        studyYear: event.target.value,
+                      }))
+                    }
+                    placeholder="Study year"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <textarea
+                    value={claimForm.message}
+                    onChange={(event) =>
+                      setClaimForm((current) => ({
+                        ...current,
+                        message: event.target.value,
+                      }))
+                    }
+                    placeholder="How can you describe/identify this item? (optional but helps the reporter verify you)"
+                    rows={3}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  {claimError && (
+                    <p className="text-sm text-red-600">{claimError}</p>
+                  )}
+                  <Button
+                    type="button"
+                    loading={claimSubmitting}
+                    onClick={() => void handleClaimSubmit()}
+                    className="w-full"
+                  >
+                    Submit claim
+                  </Button>
+                </div>
+              )}
             </div>
           )}
 
@@ -319,74 +460,12 @@ const ItemDetails = () => {
               <h2 className="text-base font-semibold text-slate-950">
                 Manage report
               </h2>
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                {(['OPEN', 'CLAIMED', 'RETURNED'] as ItemStatus[]).map(
-                  (status) => (
-                    <button
-                      key={status}
-                      type="button"
-                      disabled={mutating || item.status === status}
-                      onClick={() => void handleStatusChange(status)}
-                      className="rounded-lg border border-slate-300 px-2 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400"
-                    >
-                      {status}
-                    </button>
-                  )
-                )}
-              </div>
-              {item.status === 'CLAIMED' && (
-                <div className="mt-5 space-y-3 border-t border-slate-200 pt-4">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Mark returned
-                  </h3>
-                  <input
-                    value={returnForm.name}
-                    onChange={(event) =>
-                      setReturnForm((current) => ({
-                        ...current,
-                        name: event.target.value,
-                      }))
-                    }
-                    placeholder={item.claimedBy?.studentName || 'Recipient name'}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                  <input
-                    value={returnForm.phone}
-                    onChange={(event) =>
-                      setReturnForm((current) => ({
-                        ...current,
-                        phone: event.target.value,
-                      }))
-                    }
-                    placeholder={item.claimedBy?.contactNumber || 'Phone'}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                  <Button
-                    type="button"
-                    loading={mutating}
-                    onClick={() => void handleReturn()}
-                    className="w-full"
-                  >
-                    Mark returned
-                  </Button>
-                </div>
-              )}
-              <div className="mt-4 flex gap-3">
-                <Link to={`/items/${item._id}/edit`} className="flex-1">
-                  <Button variant="secondary" className="w-full">
-                    Edit
-                  </Button>
-                </Link>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  loading={mutating}
-                  onClick={handleDelete}
-                  className="flex-1 border-red-200 text-red-700 hover:bg-red-50"
-                >
-                  Delete
-                </Button>
-              </div>
+              <p className="mt-2 text-sm text-slate-600">
+                Review all claims, contact claimants, and update this report from one page.
+              </p>
+              <Link to={`/items/${item._id}/manage`} className="mt-4 block">
+                <Button className="w-full">Manage claims & report</Button>
+              </Link>
             </div>
           )}
         </aside>

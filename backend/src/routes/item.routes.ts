@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import {
-  claimItem,
   createItem,
   deleteItem,
   getItemById,
@@ -12,6 +11,7 @@ import {
   updateItem,
   updateItemStatus,
 } from '../controllers/item.controller';
+import { createModerationReport } from '../controllers/moderation.controller';
 import { protect } from '../middleware/auth.middleware';
 import { uploadItemImage } from '../middleware/upload.middleware';
 
@@ -25,8 +25,8 @@ router.post('/', protect, uploadItemImage.single('image'), createItem);
 router.get('/:id', getItemById);
 router.patch('/:id', protect, uploadItemImage.single('image'), updateItem);
 router.patch('/:id/status', protect, updateItemStatus);
-router.patch('/:id/claim', protect, claimItem);
 router.patch('/:id/return', protect, markItemReturned);
+router.post('/:id/report', protect, createModerationReport);
 router.delete('/:id', protect, deleteItem);
 
 export default router;

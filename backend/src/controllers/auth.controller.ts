@@ -5,16 +5,8 @@ import { AppError } from "../utils/AppError";
 import {
   generateAccessToken,
   generateRefreshToken,
-  verifyAccessToken,
   verifyRefreshToken,
 } from "../utils/generateToken";
-import {
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-  accessTokenCookieOptions,
-  clearAuthCookieOptions,
-  refreshTokenCookieOptions,
-} from "../utils/cookieOptions";
 import {
   validateLoginInput,
   validateRegisterInput,
@@ -32,24 +24,30 @@ const toPublicUser = (user: {
   role: user.role,
 });
 
-const setAuthCookies = (res: Response, user: { id: string; role: string }) => {
+/**
+ * Tokens are handed back in the JSON body rather than set as cookies.
+ *
+ * Why: httpOnly cookies need SameSite=None + Secure to survive a
+ * cross-origin request, and Secure requires HTTPS. That's fine for a
+ * same-domain production deploy, but breaks the common hackathon setup
+ * of two laptops on a LAN talking over plain HTTP (SameSite=Lax cookies
+ * are silently dropped on cross-origin requests, and browsers reject
+ * SameSite=None cookies that aren't Secure). Header-based tokens have
+ * no origin restrictions, so this works over plain HTTP anywhere.
+ *
+ * Trade-off: the access token is readable by frontend JS (kept in memory,
+ * not localStorage) and the refresh token lives in localStorage, so this
+ * is more exposed to XSS than httpOnly cookies would be. Fine for a
+ * hackathon demo; for a real production deploy behind a single domain,
+ * switching back to httpOnly cookies (with SameSite=Lax/Strict, same-site
+ * by construction) would be the more defensive option.
+ */
+const issueTokens = (user: { id: string; role: string }) => {
   const payload = { id: user.id, role: user.role as "USER" | "ADMIN" };
-
-  res.cookie(
-    ACCESS_TOKEN_COOKIE,
-    generateAccessToken(payload),
-    accessTokenCookieOptions,
-  );
-  res.cookie(
-    REFRESH_TOKEN_COOKIE,
-    generateRefreshToken(payload),
-    refreshTokenCookieOptions,
-  );
-};
-
-const clearAuthCookies = (res: Response) => {
-  res.clearCookie(ACCESS_TOKEN_COOKIE, clearAuthCookieOptions);
-  res.clearCookie(REFRESH_TOKEN_COOKIE, clearAuthCookieOptions);
+  return {
+    accessToken: generateAccessToken(payload),
+    refreshToken: generateRefreshToken(payload),
+  };
 };
 
 // @route  POST /api/auth/register
@@ -68,10 +66,9 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
   }
 
   const user = await User.create({ name, email, password });
+  const publicUser = toPublicUser(user);
 
-  setAuthCookies(res, user);
-
-  res.status(201).json({ user: toPublicUser(user) });
+  res.status(201).json({ user: publicUser, ...issueTokens(publicUser) });
 });
 
 // @route  POST /api/auth/login
@@ -95,15 +92,15 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw new AppError(401, "Invalid email or password");
   }
 
-  setAuthCookies(res, user);
-
-  res.status(200).json({ user: toPublicUser(user) });
+  const publicUser = toPublicUser(user);
+  res.status(200).json({ user: publicUser, ...issueTokens(publicUser) });
 });
 
 // @route  POST /api/auth/refresh
-// @access Public, requires a valid refresh token cookie
+// @access Public, requires a valid refresh token in the request body
+// body: { refreshToken: string }
 export const refresh = asyncHandler(async (req: Request, res: Response) => {
-  const token = req.cookies?.[REFRESH_TOKEN_COOKIE];
+  const token = typeof req.body.refreshToken === "string" ? req.body.refreshToken : "";
 
   if (!token) {
     throw new AppError(401, "Not authorized, no refresh token provided");
@@ -113,68 +110,26 @@ export const refresh = asyncHandler(async (req: Request, res: Response) => {
   try {
     decoded = verifyRefreshToken(token);
   } catch {
-    clearAuthCookies(res);
     throw new AppError(401, "Not authorized, invalid or expired refresh token");
   }
 
   const user = await User.findById(decoded.id);
   if (!user) {
-    clearAuthCookies(res);
     throw new AppError(401, "Not authorized, user no longer exists");
   }
 
-  setAuthCookies(res, user);
-  res.status(200).json({ user: toPublicUser(user) });
-});
-
-// @route  GET /api/auth/session
-// @access Public
-export const getSession = asyncHandler(async (req: Request, res: Response) => {
-  const accessToken = req.cookies?.[ACCESS_TOKEN_COOKIE];
-
-  if (accessToken) {
-    try {
-      const decoded = verifyAccessToken(accessToken);
-      const user = await User.findById(decoded.id);
-
-      if (user) {
-        res.status(200).json({ user: toPublicUser(user) });
-        return;
-      }
-    } catch {
-      // Fall through to refresh token handling below.
-    }
-  }
-
-  const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
-
-  if (!refreshToken) {
-    res.status(200).json({ user: null });
-    return;
-  }
-
-  try {
-    const decoded = verifyRefreshToken(refreshToken);
-    const user = await User.findById(decoded.id);
-
-    if (!user) {
-      clearAuthCookies(res);
-      res.status(200).json({ user: null });
-      return;
-    }
-
-    setAuthCookies(res, user);
-    res.status(200).json({ user: toPublicUser(user) });
-  } catch {
-    clearAuthCookies(res);
-    res.status(200).json({ user: null });
-  }
+  const publicUser = toPublicUser(user);
+  // Rotate both tokens on every refresh.
+  res.status(200).json({ user: publicUser, ...issueTokens(publicUser) });
 });
 
 // @route  POST /api/auth/logout
 // @access Public
 export const logout = asyncHandler(async (_req: Request, res: Response) => {
-  clearAuthCookies(res);
+  // Tokens are stateless (no server-side session/blacklist), so logging
+  // out is really just the client discarding its stored tokens. This
+  // endpoint exists for symmetry and as a hook if a token blacklist is
+  // added later.
   res.status(200).json({ message: "Logged out successfully" });
 });
 

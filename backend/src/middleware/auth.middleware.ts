@@ -3,18 +3,24 @@ import asyncHandler from "express-async-handler";
 import User, { UserRole } from "../models/User.model";
 import { AppError } from "../utils/AppError";
 import { JwtPayload, verifyAccessToken } from "../utils/generateToken";
-import { ACCESS_TOKEN_COOKIE } from "../utils/cookieOptions";
+
+const BEARER_PREFIX = "Bearer ";
 
 /**
- * Verifies the access token from the HTTP-only cookie and attaches the
- * corresponding user (minus password) to req.user. Blocks the
- * request with 401 if the token is missing, invalid, expired, or
- * the user no longer exists.
+ * Verifies the access token from the `Authorization: Bearer <token>`
+ * header and attaches the corresponding user (minus password) to
+ * req.user. Blocks the request with 401 if the header is missing,
+ * malformed, the token is invalid/expired, or the user no longer exists.
  */
 export const protect = asyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {
-    const token = req.cookies?.[ACCESS_TOKEN_COOKIE];
+    const authHeader = req.headers.authorization;
 
+    if (!authHeader || !authHeader.startsWith(BEARER_PREFIX)) {
+      throw new AppError(401, "Not authorized, no access token provided");
+    }
+
+    const token = authHeader.slice(BEARER_PREFIX.length).trim();
     if (!token) {
       throw new AppError(401, "Not authorized, no access token provided");
     }

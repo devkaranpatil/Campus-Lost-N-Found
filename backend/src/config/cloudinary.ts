@@ -1,4 +1,6 @@
+import 'dotenv/config';
 import { v2 as cloudinary } from 'cloudinary';
+import { AppError } from '../utils/AppError';
 
 const requiredCloudinaryVars = [
   'CLOUDINARY_CLOUD_NAME',
@@ -12,8 +14,11 @@ export const isCloudinaryConfigured = () => {
 
 export const assertCloudinaryConfigured = () => {
   if (!isCloudinaryConfigured()) {
-    throw new Error(
-      'Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
+    // AppError (not a plain Error) so errorHandler surfaces this message
+    // to the client instead of masking it behind "Internal server error".
+    throw new AppError(
+      500,
+      'Image upload is not configured on the server. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
     );
   }
 };

@@ -50,6 +50,8 @@ Runs on `http://localhost:5173`.
    ```
 5. Restart both dev servers after changing `.env` files (Vite/tsx don't hot-reload env changes).
 
+Auth uses a header (`Authorization: Bearer <token>`), not cookies - the access token is kept in memory and the refresh token in `localStorage`. This is what makes the LAN setup above actually work: cookies scoped with `SameSite=Lax` (the safe default for same-origin `localhost` dev) are silently dropped by the browser on cross-origin requests, which is exactly what two different LAN IPs look like. Bearer tokens don't have that restriction, so no HTTPS/cert setup is needed for the demo.
+
 For reliability, consider deploying the backend to Render/Railway and the DB to MongoDB Atlas ahead of the actual demo, so networking isn't a live variable.
 
 ## Phase 1 Verification Checklist

@@ -34,7 +34,16 @@ const uploadImageBuffer = async (file: Express.Multer.File) => {
       },
       (error, result) => {
         if (error || !result) {
-          reject(error || new Error('Cloudinary upload failed'));
+          // Cloudinary SDK errors are plain objects/Errors, not AppError,
+          // so wrap them here or they'd hit errorHandler's generic 500
+          // branch and show only "Internal server error" to the client.
+          console.error('Cloudinary upload failed:', error);
+          reject(
+            new AppError(
+              502,
+              `Image upload failed: ${error?.message || 'could not reach Cloudinary'}`
+            )
+          );
           return;
         }
 
@@ -49,7 +58,7 @@ const uploadImageBuffer = async (file: Express.Multer.File) => {
   });
 };
 
-const deleteCloudinaryImage = async (publicId?: string) => {
+export const deleteCloudinaryImage = async (publicId?: string) => {
   if (!publicId) return;
 
   try {
@@ -261,63 +270,12 @@ export const deleteItem = asyncHandler(async (req: Request, res: Response) => {
   res.status(200).json({ message: 'Item report deleted successfully' });
 });
 
-// @route  PATCH /api/items/:id/claim
-// @access Private
-export const claimItem = asyncHandler(async (req: Request, res: Response) => {
-  const id = getParamId(req);
-
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new AppError(400, 'Invalid item id');
-  }
-
-  const item = await Item.findById(id);
-  if (!item) {
-    throw new AppError(404, 'Item not found');
-  }
-
-  if (item.status !== 'OPEN') {
-    throw new AppError(400, 'Only open reports can be claimed');
-  }
-
-  const studentName =
-    typeof req.body.studentName === 'string'
-      ? req.body.studentName.trim()
-      : req.user!.name;
-  const contactNumber =
-    typeof req.body.contactNumber === 'string'
-      ? req.body.contactNumber.trim()
-      : '';
-  const rollNumber =
-    typeof req.body.rollNumber === 'string'
-      ? req.body.rollNumber.trim()
-      : typeof req.body.studentId === 'string'
-        ? req.body.studentId.trim()
-        : undefined;
-  const studyYear =
-    typeof req.body.studyYear === 'string'
-      ? req.body.studyYear.trim()
-      : typeof req.body.studentYear === 'string'
-        ? req.body.studentYear.trim()
-        : undefined;
-
-  if (!studentName || !contactNumber) {
-    throw new AppError(400, 'Student name and contact number are required');
-  }
-
-  item.status = 'CLAIMED';
-  item.claimedBy = {
-    studentName,
-    contactNumber,
-    rollNumber,
-    studyYear,
-    claimedDate: new Date(),
-  };
-
-  await item.save();
-
-  const populatedItem = await item.populate('reporter', reporterSelect);
-  res.status(200).json({ item: populatedItem });
-});
+// NOTE: There used to be a PATCH /api/items/:id/claim endpoint here that
+// flipped an item straight to CLAIMED. That instant-claim flow has been
+// replaced by the Claim model (see claim.controller.ts / /api/claims) -
+// claiming now goes through a pending -> accepted/rejected review by the
+// reporter instead of happening immediately. item.claimedBy below is now
+// populated by claim.controller.acceptClaim once a claim is accepted.
 
 // @route  PATCH /api/items/:id/return
 // @access Private
@@ -393,11 +351,23 @@ export const updateItemStatus = asyncHandler(
       throw new AppError(403, 'You can only update your own report status');
     }
 
-    if (!['OPEN', 'CLAIMED', 'RETURNED'].includes(String(req.body.status))) {
-      throw new AppError(400, 'Invalid status value');
+    // CLAIMED is intentionally excluded here - an item can only move to
+    // CLAIMED by a claim being accepted (see claim.controller.acceptClaim).
+    // This endpoint is a manual override for the reporter/admin to reopen
+    // a report or correct its status, not a way to bypass claim review.
+    if (!['OPEN', 'RETURNED'].includes(String(req.body.status))) {
+      throw new AppError(
+        400,
+        'Status can only be set to OPEN or RETURNED here; CLAIMED happens by accepting a claim'
+      );
     }
 
     item.status = req.body.status;
+
+    if (req.body.status === 'OPEN') {
+      item.claimedBy = undefined;
+      item.returnedTo = undefined;
+    }
     await item.save();
 
     const populatedItem = await item.populate('reporter', reporterSelect);

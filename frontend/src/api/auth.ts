@@ -1,13 +1,18 @@
 import api from './axios';
+import { clearTokens, setAccessToken, setStoredRefreshToken } from './tokenStore';
 import type { User } from '../types/user';
 
 interface AuthResponse {
   user: User;
+  accessToken: string;
+  refreshToken: string;
 }
 
-interface SessionResponse {
-  user: User | null;
-}
+const applyTokens = (data: AuthResponse): User => {
+  setAccessToken(data.accessToken);
+  setStoredRefreshToken(data.refreshToken);
+  return data.user;
+};
 
 export const registerRequest = async (payload: {
   name: string;
@@ -15,7 +20,7 @@ export const registerRequest = async (payload: {
   password: string;
 }): Promise<User> => {
   const { data } = await api.post<AuthResponse>('/auth/register', payload);
-  return data.user;
+  return applyTokens(data);
 };
 
 export const loginRequest = async (payload: {
@@ -23,24 +28,20 @@ export const loginRequest = async (payload: {
   password: string;
 }): Promise<User> => {
   const { data } = await api.post<AuthResponse>('/auth/login', payload);
-  return data.user;
+  return applyTokens(data);
 };
 
 export const logoutRequest = async (): Promise<void> => {
-  await api.post('/auth/logout');
-};
-
-export const refreshRequest = async (): Promise<User> => {
-  const { data } = await api.post<AuthResponse>('/auth/refresh');
-  return data.user;
-};
-
-export const getSessionRequest = async (): Promise<User | null> => {
-  const { data } = await api.get<SessionResponse>('/auth/session');
-  return data.user;
+  try {
+    await api.post('/auth/logout');
+  } finally {
+    // Always clear locally, even if the (stateless) server call fails -
+    // the client discarding its tokens is what actually "logs out".
+    clearTokens();
+  }
 };
 
 export const getMeRequest = async (): Promise<User> => {
-  const { data } = await api.get<AuthResponse>('/auth/me');
+  const { data } = await api.get<{ user: User }>('/auth/me');
   return data.user;
 };

@@ -10,6 +10,9 @@ import Browse from './pages/Browse';
 import ReportItem from './pages/ReportItem';
 import ItemDetails from './pages/ItemDetails';
 import EditItem from './pages/EditItem';
+import GuardDashboard from './pages/GuardDashboard';
+import MyClaims from './pages/MyClaims';
+import ManageReport from './pages/ManageReport';
 
 function App() {
   return (
@@ -25,8 +28,14 @@ function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/claims" element={<MyClaims />} />
             <Route path="/report/:type" element={<ReportItem />} />
             <Route path="/items/:id/edit" element={<EditItem />} />
+            <Route path="/items/:id/manage" element={<ManageReport />} />
+          </Route>
+
+          <Route element={<ProtectedRoute role="ADMIN" />}>
+            <Route path="/admin" element={<GuardDashboard />} />
           </Route>
         </Routes>
       </AuthProvider>

@@ -5,9 +5,9 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
-} from 'react';
-import Button from '../common/Button';
-import FormInput from '../common/FormInput';
+} from "react";
+import Button from "../common/Button";
+import FormInput from "../common/FormInput";
 import {
   CAMPUS_LOCATIONS,
   ITEM_CATEGORIES,
@@ -16,7 +16,7 @@ import {
   type ItemPayload,
   type ItemStatus,
   type ItemType,
-} from '../../types/item';
+} from "../../types/item";
 
 interface ItemFormProps {
   type: ItemType;
@@ -36,30 +36,36 @@ const ItemForm = ({
   submitting = false,
   onSubmit,
 }: ItemFormProps) => {
-  const [title, setTitle] = useState(initialItem?.title || '');
-  const [description, setDescription] = useState(initialItem?.description || '');
+  const [title, setTitle] = useState(initialItem?.title || "");
+  const [description, setDescription] = useState(
+    initialItem?.description || "",
+  );
   const [category, setCategory] = useState(
-    initialItem?.category || ITEM_CATEGORIES[0]
+    initialItem?.category || ITEM_CATEGORIES[0],
   );
   const [location, setLocation] = useState(
-    initialItem?.location || CAMPUS_LOCATIONS[0]
+    initialItem?.location || CAMPUS_LOCATIONS[0],
   );
   const [itemDate, setItemDate] = useState(
-    toDateInputValue(initialItem?.itemDate)
+    toDateInputValue(initialItem?.itemDate),
   );
   const [status, setStatus] = useState<ItemStatus>(
-    initialItem?.status || 'OPEN'
+    initialItem?.status || "OPEN",
   );
-  const [contactInfo, setContactInfo] = useState(initialItem?.contactInfo || '');
+  const [contactInfo, setContactInfo] = useState(
+    initialItem?.contactInfo || "",
+  );
   const [image, setImage] = useState<File | undefined>();
-  const [imagePreview, setImagePreview] = useState(initialItem?.image?.url || '');
+  const [imagePreview, setImagePreview] = useState(
+    initialItem?.image?.url || "",
+  );
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const submitLocked = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const heading = useMemo(() => {
     if (initialItem) return `Edit ${type.toLowerCase()} report`;
-    return type === 'LOST' ? 'Report a lost item' : 'Report a found item';
+    return type === "LOST" ? "Report a lost item" : "Report a found item";
   }, [initialItem, type]);
 
   const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -82,10 +88,10 @@ const ItemForm = ({
     }
 
     setImage(undefined);
-    setImagePreview('');
+    setImagePreview("");
     setLocalPreviewUrl(null);
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
   };
 
@@ -152,7 +158,11 @@ const ItemForm = ({
                   >
                     Change image
                   </Button>
-                  <Button type="button" variant="secondary" onClick={removeImage}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={removeImage}
+                  >
                     Remove
                   </Button>
                 </div>
@@ -193,13 +203,18 @@ const ItemForm = ({
         </div>
 
         <div className="flex flex-col gap-1.5 text-left">
-          <label htmlFor="category" className="text-sm font-medium text-slate-700">
+          <label
+            htmlFor="category"
+            className="text-sm font-medium text-slate-700"
+          >
             Category
           </label>
           <select
             id="category"
             value={category}
-            onChange={(event) => setCategory(event.target.value as typeof category)}
+            onChange={(event) =>
+              setCategory(event.target.value as typeof category)
+            }
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
           >
             {ITEM_CATEGORIES.map((itemCategory) => (
@@ -211,13 +226,18 @@ const ItemForm = ({
         </div>
 
         <div className="flex flex-col gap-1.5 text-left">
-          <label htmlFor="location" className="text-sm font-medium text-slate-700">
+          <label
+            htmlFor="location"
+            className="text-sm font-medium text-slate-700"
+          >
             Campus location
           </label>
           <select
             id="location"
             value={location}
-            onChange={(event) => setLocation(event.target.value as typeof location)}
+            onChange={(event) =>
+              setLocation(event.target.value as typeof location)
+            }
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
           >
             {CAMPUS_LOCATIONS.map((campusLocation) => (
@@ -230,7 +250,7 @@ const ItemForm = ({
 
         <FormInput
           id="itemDate"
-          label={type === 'LOST' ? 'Date lost' : 'Date found'}
+          label={type === "LOST" ? "Date lost" : "Date found"}
           type="date"
           required
           value={itemDate}
@@ -238,7 +258,10 @@ const ItemForm = ({
         />
 
         <div className="flex flex-col gap-1.5 text-left">
-          <label htmlFor="status" className="text-sm font-medium text-slate-700">
+          <label
+            htmlFor="status"
+            className="text-sm font-medium text-slate-700"
+          >
             Status
           </label>
           <select
@@ -290,7 +313,7 @@ const ItemForm = ({
 
       <div className="flex justify-end">
         <Button type="submit" loading={submitting} disabled={submitting}>
-          {initialItem ? 'Save changes' : 'Create report'}
+          {initialItem ? "Save changes" : "Create report"}
         </Button>
       </div>
     </form>

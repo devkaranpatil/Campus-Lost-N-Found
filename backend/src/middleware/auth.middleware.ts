@@ -1,9 +1,9 @@
-import { Request, Response, NextFunction } from 'express';
-import asyncHandler from 'express-async-handler';
-import User, { UserRole } from '../models/User.model';
-import { AppError } from '../utils/AppError';
-import { JwtPayload, verifyAccessToken } from '../utils/generateToken';
-import { ACCESS_TOKEN_COOKIE } from '../utils/cookieOptions';
+import { Request, Response, NextFunction } from "express";
+import asyncHandler from "express-async-handler";
+import User, { UserRole } from "../models/User.model";
+import { AppError } from "../utils/AppError";
+import { JwtPayload, verifyAccessToken } from "../utils/generateToken";
+import { ACCESS_TOKEN_COOKIE } from "../utils/cookieOptions";
 
 /**
  * Verifies the access token from the HTTP-only cookie and attaches the
@@ -16,24 +16,27 @@ export const protect = asyncHandler(
     const token = req.cookies?.[ACCESS_TOKEN_COOKIE];
 
     if (!token) {
-      throw new AppError(401, 'Not authorized, no access token provided');
+      throw new AppError(401, "Not authorized, no access token provided");
     }
 
     let decoded: JwtPayload;
     try {
       decoded = verifyAccessToken(token);
     } catch {
-      throw new AppError(401, 'Not authorized, invalid or expired access token');
+      throw new AppError(
+        401,
+        "Not authorized, invalid or expired access token",
+      );
     }
 
     const user = await User.findById(decoded.id);
     if (!user) {
-      throw new AppError(401, 'Not authorized, user no longer exists');
+      throw new AppError(401, "Not authorized, user no longer exists");
     }
 
     req.user = user;
     next();
-  }
+  },
 );
 
 /**
@@ -43,12 +46,12 @@ export const protect = asyncHandler(
 export const authorize = (...roles: UserRole[]) => {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) {
-      throw new AppError(401, 'Not authorized');
+      throw new AppError(401, "Not authorized");
     }
     if (!roles.includes(req.user.role)) {
       throw new AppError(
         403,
-        `Role '${req.user.role}' is not permitted to perform this action`
+        `Role '${req.user.role}' is not permitted to perform this action`,
       );
     }
     next();

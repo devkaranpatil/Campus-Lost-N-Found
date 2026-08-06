@@ -2,7 +2,7 @@ import axios, {
   AxiosError,
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
-} from 'axios';
+} from "axios";
 
 export interface AuthRequestConfig extends AxiosRequestConfig {
   skipAuthRefresh?: boolean;
@@ -14,7 +14,7 @@ interface RetriableRequestConfig extends InternalAxiosRequestConfig {
 }
 
 const baseURL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
 /**
  * Shared Axios instance. All API calls should go through this so that
@@ -36,10 +36,10 @@ const refreshClient = axios.create({
 const skipRefreshFor = (url?: string) => {
   return (
     !url ||
-    url.includes('/auth/login') ||
-    url.includes('/auth/register') ||
-    url.includes('/auth/refresh') ||
-    url.includes('/auth/logout')
+    url.includes("/auth/login") ||
+    url.includes("/auth/register") ||
+    url.includes("/auth/refresh") ||
+    url.includes("/auth/logout")
   );
 };
 
@@ -61,16 +61,16 @@ api.interceptors.response.use(
     originalRequest._retry = true;
 
     try {
-      await refreshClient.post('/auth/refresh', undefined, {
+      await refreshClient.post("/auth/refresh", undefined, {
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
       });
       return api(originalRequest);
     } catch (refreshError) {
       return Promise.reject(refreshError);
     }
-  }
+  },
 );
 
 export default api;

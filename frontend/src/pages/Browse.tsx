@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getItemsRequest } from '../api/items';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
+import Icon from '../components/common/Icon';
 import ItemCard from '../components/items/ItemCard';
 import {
   CAMPUS_LOCATIONS,
@@ -35,7 +36,6 @@ const Browse = () => {
 
   useEffect(() => {
     if (loadedInitialItems.current) return;
-
     loadedInitialItems.current = true;
     void loadItems({});
   }, []);
@@ -49,128 +49,78 @@ const Browse = () => {
     setFilters((current) => ({ ...current, [key]: value }));
   };
 
+  const clearFilters = () => {
+    setFilters({});
+    void loadItems({});
+  };
+
+  const hasFilters = Object.values(filters).some(Boolean);
+
   return (
-    <main className="min-h-[calc(100vh-73px)] bg-slate-50">
-      <section className="mx-auto max-w-6xl px-6 py-10">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+    <main className="app-page browse-page">
+      <section className="page-frame">
+        <header className="page-hero">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-              Campus reports
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold text-slate-950">
-              Browse lost and found items
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-              Search reports, narrow by category or campus location, and open a
-              report to contact the student who posted it.
-            </p>
+            <p className="page-kicker">Community bulletin</p>
+            <h1 className="page-title">Explore the lost &amp; found.</h1>
+            <p className="page-subtitle">Search what has been reported around campus, narrow the details, and open a report when you spot a possible match.</p>
           </div>
-
-          <div className="flex gap-3">
-            <Link to="/report/lost">
-              <Button variant="secondary">Report Lost</Button>
-            </Link>
-            <Link to="/report/found">
-              <Button>Report Found</Button>
-            </Link>
+          <div className="page-actions">
+            <Link to="/report/lost"><Button variant="secondary" icon={<Icon name="plus" size={16} />}>Report lost</Button></Link>
+            <Link to="/report/found"><Button icon={<Icon name="sparkle" size={16} />}>Report found</Button></Link>
           </div>
-        </div>
+        </header>
 
-        <form
-          onSubmit={handleSubmit}
-          className="mt-8 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-6"
-        >
-          <input
-            value={filters.search || ''}
-            onChange={(event) => updateFilter('search', event.target.value)}
-            placeholder="Search title or description"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 md:col-span-2"
-          />
-
-          <select
-            value={filters.type || ''}
-            onChange={(event) => updateFilter('type', event.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All types</option>
-            {ITEM_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
+        <form onSubmit={handleSubmit} className="browse-filter-panel">
+          <div className="filter-search">
+            <Icon name="search" size={17} />
+            <input
+              value={filters.search || ''}
+              onChange={(event) => updateFilter('search', event.target.value)}
+              placeholder="Search an item, brand, color, or detail"
+              aria-label="Search reports"
+            />
+          </div>
+          <select value={filters.type || ''} onChange={(event) => updateFilter('type', event.target.value)} aria-label="Filter by report type">
+            <option value="">All reports</option>
+            {ITEM_TYPES.map((type) => <option key={type} value={type}>{type === 'LOST' ? 'Lost items' : 'Found items'}</option>)}
           </select>
-
-          <select
-            value={filters.category || ''}
-            onChange={(event) => updateFilter('category', event.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All categories</option>
-            {ITEM_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
+          <select value={filters.category || ''} onChange={(event) => updateFilter('category', event.target.value)} aria-label="Filter by category">
+            <option value="">Any category</option>
+            {ITEM_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
           </select>
-
-          <select
-            value={filters.location || ''}
-            onChange={(event) => updateFilter('location', event.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All locations</option>
-            {CAMPUS_LOCATIONS.map((location) => (
-              <option key={location} value={location}>
-                {location}
-              </option>
-            ))}
+          <select value={filters.location || ''} onChange={(event) => updateFilter('location', event.target.value)} aria-label="Filter by location">
+            <option value="">Everywhere</option>
+            {CAMPUS_LOCATIONS.map((location) => <option key={location} value={location}>{location}</option>)}
           </select>
-
-          <select
-            value={filters.status || ''}
-            onChange={(event) => updateFilter('status', event.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All statuses</option>
-            {ITEM_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
+          <select value={filters.status || ''} onChange={(event) => updateFilter('status', event.target.value)} aria-label="Filter by status">
+            <option value="">Any status</option>
+            {ITEM_STATUSES.map((status) => <option key={status} value={status}>{status[0]}{status.slice(1).toLowerCase()}</option>)}
           </select>
-
-          <Button type="submit" loading={loading} className="md:col-start-6">
-            Search
-          </Button>
+          <Button type="submit" loading={loading} icon={<Icon name="filter" size={16} />}>Filter</Button>
         </form>
 
-        {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
+        <div className="browse-results-bar">
+          <p>{loading ? 'Finding reports around campus…' : <><strong>{items.length}</strong> {items.length === 1 ? 'report' : 'reports'} on the desk</>}</p>
+          {hasFilters ? <button className="filter-reset" type="button" onClick={clearFilters}>Clear filters <Icon name="close" size={13} /></button> : <span>Updated as reports come in</span>}
+        </div>
 
-        <div className="mt-8">
+        {error && <p className="app-error" role="alert">{error}</p>}
+
+        <div>
           {loading ? (
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-72 animate-pulse rounded-lg border border-slate-200 bg-white"
-                />
-              ))}
+            <div className="load-grid" aria-label="Loading reports">
+              {Array.from({ length: 6 }).map((_, index) => <div key={index} className="load-card" />)}
             </div>
           ) : items.length > 0 ? (
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {items.map((item) => (
-                <ItemCard key={item._id} item={item} />
-              ))}
+            <div className="item-grid">
+              {items.map((item) => <ItemCard key={item._id} item={item} />)}
             </div>
           ) : (
             <EmptyState
-              title="No reports found"
-              message="Try clearing a filter or create the first report for this item."
-              action={
-                <Link to="/report/found">
-                  <Button>Create a report</Button>
-                </Link>
-              }
+              title="Nothing matches that search"
+              message="Try a broader detail, clear a filter, or put a new report on the desk."
+              action={<Link to="/report/found"><Button icon={<Icon name="plus" size={16} />}>Create a report</Button></Link>}
             />
           )}
         </div>

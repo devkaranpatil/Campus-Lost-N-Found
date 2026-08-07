@@ -47,41 +47,29 @@ const Login = () => {
   };
 
   return (
-    <main className="flex min-h-[calc(100vh-73px)] items-center justify-center bg-slate-50 px-3 py-8 sm:px-6">
-      <section className="w-full max-w-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        {guardLogin && <div className="h-1.5 bg-slate-900" />}
-        <div className="px-8 py-12 sm:px-12">
-        <div className="text-center">
-          {guardLogin ? (
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-white" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-6 w-6">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 5 6v5c0 4.3 2.9 8.3 7 10 4.1-1.7 7-5.7 7-10V6l-7-3Z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="m9.5 12 1.6 1.6 3.5-3.5" />
-              </svg>
-            </div>
-          ) : (
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-              Campus Lost &amp; Found
-            </p>
-          )}
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-            {signInLabel}
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {guardLogin
-              ? 'Sign in to manage the guard desk.'
-              : 'Sign in to report and recover campus items.'}
-          </p>
+    <main className="auth-page">
+      <section className="auth-story">
+        <Link to="/" className="auth-brand"><span>⌘</span><b>Campus<span>Find</span></b></Link>
+        <p className="auth-eyebrow">PICT LOST &amp; FOUND</p>
+        <h1>Find what matters.<br /><em>Return what counts.</em></h1>
+        <p className="auth-copy">A secure community space for students to report, recover, and return belongings across campus.</p>
+        <div className="auth-stats"><b>92%<small>returned</small></b><b>24h<small>avg. response</small></b><b>1,800+<small>students</small></b></div>
+      </section>
+
+      <section className="auth-form-panel">
+        <div className="auth-tabs">
+          <Link to="/login" className={!guardLogin ? 'auth-tab--active' : ''}>Student sign in</Link>
+          <Link to="/login?mode=guard" className={guardLogin ? 'auth-tab--active' : ''}>Guard login</Link>
+          <Link to="/register">Create account</Link>
+        </div>
+        <div className="auth-form-heading">
+          <h2>{signInLabel}</h2>
+          <p>{guardLogin ? 'Use your authorised PICT guard credentials.' : 'Use your verified university email to continue.'}</p>
         </div>
 
-        {guardLogin && (
-          <div className="mt-7 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-sm text-slate-600">
-            <p className="font-medium text-slate-800">PICT Security &amp; Administration</p>
-            <p className="mt-1">Demo account: guard@pict.edu &middot; pict123</p>
-          </div>
-        )}
+        {guardLogin && <div className="auth-info"><b>PICT Security &amp; Administration</b><span>Demo access: guard@pict.edu / pict123</span></div>}
 
-        <form onSubmit={handleSubmit} className={`${guardLogin ? 'mt-7' : 'mt-11'} space-y-6`}>
+        <form onSubmit={handleSubmit} className="auth-form">
           <FormInput
             id="email"
             label={guardLogin ? 'PICT guard email' : 'Email address'}
@@ -106,17 +94,17 @@ const Login = () => {
           <Button
             type="submit"
             loading={submitting}
-            className="mt-2 w-full py-3 text-base font-semibold"
+            className="w-full py-3 text-base"
           >
             {guardLogin ? 'Access Guard Desk' : 'Sign in'}
           </Button>
         </form>
 
-        <div className="mt-7 space-y-1.5 text-center text-sm text-slate-500">
+        <div className="auth-footer">
           {guardLogin ? (
             <p>
               Need student access?{' '}
-              <Link to="/login" className="font-semibold text-slate-900 hover:underline">
+              <Link to="/login">
                 Student Sign In
               </Link>
             </p>
@@ -124,19 +112,18 @@ const Login = () => {
             <>
               <p>
                 Are you a guard?{' '}
-                <Link to="/login?mode=guard" className="font-semibold text-slate-900 hover:underline">
+                <Link to="/login?mode=guard">
                   Guard Login
                 </Link>
               </p>
               <p>
                 Don't have an account?{' '}
-                <Link to="/register" className="font-semibold text-slate-900 hover:underline">
+                <Link to="/register">
                   Register here
                 </Link>
               </p>
             </>
           )}
-        </div>
         </div>
       </section>
     </main>

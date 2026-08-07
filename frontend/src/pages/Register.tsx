@@ -35,16 +35,27 @@ const Register = () => {
   };
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center px-6">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="text-center">
-          <h1 className="text-2xl font-semibold text-slate-900">Create an account</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Join to report and track lost & found items on campus.
-          </p>
+    <main className="auth-page">
+      <section className="auth-story">
+        <Link to="/" className="auth-brand"><span>⌘</span><b>Campus<span>Find</span></b></Link>
+        <p className="auth-eyebrow">PICT LOST &amp; FOUND</p>
+        <h1>One campus.<br /><em>More returns.</em></h1>
+        <p className="auth-copy">Join a trusted community that helps every lost item find its way home.</p>
+        <div className="auth-stats"><b>92%<small>returned</small></b><b>24h<small>avg. response</small></b><b>1,800+<small>students</small></b></div>
+      </section>
+
+      <section className="auth-form-panel">
+        <div className="auth-tabs">
+          <Link to="/login">Student sign in</Link>
+          <Link to="/login?mode=guard">Guard login</Link>
+          <Link to="/register" className="auth-tab--active">Create account</Link>
+        </div>
+        <div className="auth-form-heading">
+          <h2>Join your campus</h2>
+          <p>Use your PICT email to start reporting and tracking items.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="auth-form">
           <FormInput
             id="name"
             label="Full name"
@@ -86,19 +97,19 @@ const Register = () => {
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
-          <Button type="submit" loading={submitting} className="w-full">
-            Sign Up
+          <Button type="submit" loading={submitting} className="w-full py-3 text-base">
+            Create my account →
           </Button>
         </form>
 
-        <p className="text-center text-sm text-slate-500">
+        <p className="auth-footer">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-slate-900 hover:underline">
+          <Link to="/login">
             Log in
           </Link>
         </p>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 };
 

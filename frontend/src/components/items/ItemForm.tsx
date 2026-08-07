@@ -5,9 +5,10 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
-} from "react";
-import Button from "../common/Button";
-import FormInput from "../common/FormInput";
+} from 'react';
+import Button from '../common/Button';
+import FormInput from '../common/FormInput';
+import Icon from '../common/Icon';
 import {
   CAMPUS_LOCATIONS,
   ITEM_CATEGORIES,
@@ -16,7 +17,7 @@ import {
   type ItemPayload,
   type ItemStatus,
   type ItemType,
-} from "../../types/item";
+} from '../../types/item';
 
 interface ItemFormProps {
   type: ItemType;
@@ -30,52 +31,30 @@ const toDateInputValue = (value?: string) => {
   return new Date(value).toISOString().slice(0, 10);
 };
 
-const ItemForm = ({
-  type,
-  initialItem,
-  submitting = false,
-  onSubmit,
-}: ItemFormProps) => {
-  const [title, setTitle] = useState(initialItem?.title || "");
-  const [description, setDescription] = useState(
-    initialItem?.description || "",
-  );
-  const [category, setCategory] = useState(
-    initialItem?.category || ITEM_CATEGORIES[0],
-  );
-  const [location, setLocation] = useState(
-    initialItem?.location || CAMPUS_LOCATIONS[0],
-  );
-  const [itemDate, setItemDate] = useState(
-    toDateInputValue(initialItem?.itemDate),
-  );
-  const [status, setStatus] = useState<ItemStatus>(
-    initialItem?.status || "OPEN",
-  );
-  const [contactInfo, setContactInfo] = useState(
-    initialItem?.contactInfo || "",
-  );
+const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormProps) => {
+  const [title, setTitle] = useState(initialItem?.title || '');
+  const [description, setDescription] = useState(initialItem?.description || '');
+  const [category, setCategory] = useState(initialItem?.category || ITEM_CATEGORIES[0]);
+  const [location, setLocation] = useState(initialItem?.location || CAMPUS_LOCATIONS[0]);
+  const [itemDate, setItemDate] = useState(toDateInputValue(initialItem?.itemDate));
+  const [status, setStatus] = useState<ItemStatus>(initialItem?.status || 'OPEN');
+  const [contactInfo, setContactInfo] = useState(initialItem?.contactInfo || '');
   const [image, setImage] = useState<File | undefined>();
-  const [imagePreview, setImagePreview] = useState(
-    initialItem?.image?.url || "",
-  );
+  const [imagePreview, setImagePreview] = useState(initialItem?.image?.url || '');
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const submitLocked = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const heading = useMemo(() => {
     if (initialItem) return `Edit ${type.toLowerCase()} report`;
-    return type === "LOST" ? "Report a lost item" : "Report a found item";
+    return type === 'LOST' ? 'Report a lost item' : 'Report a found item';
   }, [initialItem, type]);
 
   const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0];
     if (!selectedFile) return;
 
-    if (localPreviewUrl) {
-      URL.revokeObjectURL(localPreviewUrl);
-    }
-
+    if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
     const previewUrl = URL.createObjectURL(selectedFile);
     setImage(selectedFile);
     setImagePreview(previewUrl);
@@ -83,238 +62,106 @@ const ItemForm = ({
   };
 
   const removeImage = () => {
-    if (localPreviewUrl) {
-      URL.revokeObjectURL(localPreviewUrl);
-    }
-
+    if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
     setImage(undefined);
-    setImagePreview("");
+    setImagePreview('');
     setLocalPreviewUrl(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-
-    if (submitting || submitLocked.current) {
-      return;
-    }
+    if (submitting || submitLocked.current) return;
 
     submitLocked.current = true;
     try {
-      await onSubmit({
-        title,
-        description,
-        type,
-        category,
-        location,
-        itemDate,
-        status,
-        contactInfo,
-        image,
-      });
+      await onSubmit({ title, description, type, category, location, itemDate, status, contactInfo, image });
     } finally {
       submitLocked.current = false;
     }
   };
 
-  useEffect(() => {
-    return () => {
-      if (localPreviewUrl) {
-        URL.revokeObjectURL(localPreviewUrl);
-      }
-    };
+  useEffect(() => () => {
+    if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
   }, [localPreviewUrl]);
 
+  const actionLabel = initialItem ? 'Save report changes' : 'Publish report';
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-950">{heading}</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Add enough detail so another student can recognize the item quickly.
-        </p>
+    <form onSubmit={handleSubmit}>
+      <div className="report-form-heading">
+        <span className="report-heading-mark"><Icon name={type === 'LOST' ? 'search' : 'sparkle'} size={21} /></span>
+        <div>
+          <h1>{heading}</h1>
+          <p>Share enough detail to help someone recognize the item with confidence.</p>
+        </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <label className="text-sm font-medium text-slate-700">
-            Item image
-          </label>
-          <div className="mt-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4">
-            {imagePreview ? (
-              <div className="space-y-3">
-                <img
-                  src={imagePreview}
-                  alt="Selected item preview"
-                  className="h-56 w-full rounded-lg object-cover"
-                />
-                <div className="flex gap-3">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Change image
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={removeImage}
-                  >
-                    Remove
-                  </Button>
-                </div>
+      <section className="form-section">
+        <p className="form-section-title"><span>01</span> Add a photo</p>
+        <div className="photo-dropzone">
+          {imagePreview ? (
+            <div className="photo-preview">
+              <img src={imagePreview} alt="Selected item preview" />
+              <div className="photo-preview-actions">
+                <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()}>Change</Button>
+                <Button type="button" variant="secondary" onClick={removeImage}>Remove</Button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex h-40 w-full flex-col items-center justify-center rounded-lg bg-white text-sm text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-100"
-              >
-                <span className="font-medium text-slate-800">
-                  Upload an item photo
-                </span>
-                <span className="mt-1">JPG, PNG, WEBP, or GIF up to 5 MB</span>
-              </button>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={handleImageChange}
-              className="hidden"
-            />
+            </div>
+          ) : (
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="photo-dropzone-content">
+              <span className="photo-dropzone-icon"><Icon name="sparkle" size={19} /></span>
+              <strong>Drop in a clear photo</strong>
+              <small>JPG, PNG, WEBP, or GIF · up to 5 MB</small>
+            </button>
+          )}
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageChange} className="hidden" />
+        </div>
+      </section>
+
+      <section className="form-section">
+        <p className="form-section-title"><span>02</span> Item details</p>
+        <div className="form-grid form-grid--two">
+          <div className="form-field form-field--full">
+            <FormInput id="title" label="What should people look for?" required minLength={3} maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Black Boat earbuds" />
+          </div>
+          <div className="form-field">
+            <label htmlFor="category">Category</label>
+            <select id="category" value={category} onChange={(event) => setCategory(event.target.value as typeof category)}>
+              {ITEM_CATEGORIES.map((itemCategory) => <option key={itemCategory} value={itemCategory}>{itemCategory}</option>)}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="location">Where was it {type === 'LOST' ? 'lost' : 'found'}?</label>
+            <select id="location" value={location} onChange={(event) => setLocation(event.target.value as typeof location)}>
+              {CAMPUS_LOCATIONS.map((campusLocation) => <option key={campusLocation} value={campusLocation}>{campusLocation}</option>)}
+            </select>
+          </div>
+          <div className="form-field">
+            <FormInput id="itemDate" label={type === 'LOST' ? 'Date lost' : 'Date found'} type="date" required value={itemDate} onChange={(event) => setItemDate(event.target.value)} />
+          </div>
+          <div className="form-field">
+            <label htmlFor="status">Report status</label>
+            <select id="status" value={status} onChange={(event) => setStatus(event.target.value as ItemStatus)}>
+              {ITEM_STATUSES.map((itemStatus) => <option key={itemStatus} value={itemStatus}>{itemStatus[0]}{itemStatus.slice(1).toLowerCase()}</option>)}
+            </select>
+          </div>
+          <div className="form-field form-field--full">
+            <label htmlFor="description">Helpful details</label>
+            <textarea id="description" required minLength={10} maxLength={1000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Color, brand, unique marks, and exactly where it was lost or found…" />
           </div>
         </div>
+      </section>
 
-        <div className="sm:col-span-2">
-          <FormInput
-            id="title"
-            label="Item title"
-            required
-            minLength={3}
-            maxLength={100}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Black Boat earbuds"
-          />
+      <section className="form-section">
+        <p className="form-section-title"><span>03</span> Contact &amp; publish</p>
+        <div className="form-grid">
+          <FormInput id="contactInfo" label="Best way to reach you" required maxLength={160} value={contactInfo} onChange={(event) => setContactInfo(event.target.value)} placeholder="Email, phone number, or hostel room" />
         </div>
+      </section>
 
-        <div className="flex flex-col gap-1.5 text-left">
-          <label
-            htmlFor="category"
-            className="text-sm font-medium text-slate-700"
-          >
-            Category
-          </label>
-          <select
-            id="category"
-            value={category}
-            onChange={(event) =>
-              setCategory(event.target.value as typeof category)
-            }
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
-          >
-            {ITEM_CATEGORIES.map((itemCategory) => (
-              <option key={itemCategory} value={itemCategory}>
-                {itemCategory}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-1.5 text-left">
-          <label
-            htmlFor="location"
-            className="text-sm font-medium text-slate-700"
-          >
-            Campus location
-          </label>
-          <select
-            id="location"
-            value={location}
-            onChange={(event) =>
-              setLocation(event.target.value as typeof location)
-            }
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
-          >
-            {CAMPUS_LOCATIONS.map((campusLocation) => (
-              <option key={campusLocation} value={campusLocation}>
-                {campusLocation}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <FormInput
-          id="itemDate"
-          label={type === "LOST" ? "Date lost" : "Date found"}
-          type="date"
-          required
-          value={itemDate}
-          onChange={(event) => setItemDate(event.target.value)}
-        />
-
-        <div className="flex flex-col gap-1.5 text-left">
-          <label
-            htmlFor="status"
-            className="text-sm font-medium text-slate-700"
-          >
-            Status
-          </label>
-          <select
-            id="status"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as ItemStatus)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
-          >
-            {ITEM_STATUSES.map((itemStatus) => (
-              <option key={itemStatus} value={itemStatus}>
-                {itemStatus}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="sm:col-span-2">
-          <FormInput
-            id="contactInfo"
-            label="Contact info"
-            required
-            maxLength={160}
-            value={contactInfo}
-            onChange={(event) => setContactInfo(event.target.value)}
-            placeholder="Email, phone number, or hostel room"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5 text-left sm:col-span-2">
-          <label
-            htmlFor="description"
-            className="text-sm font-medium text-slate-700"
-          >
-            Description
-          </label>
-          <textarea
-            id="description"
-            required
-            minLength={10}
-            maxLength={1000}
-            rows={6}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Color, brand, unique marks, where exactly it was lost/found..."
-            className="resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
-          />
-        </div>
-      </div>
-
-      <div className="flex justify-end">
-        <Button type="submit" loading={submitting} disabled={submitting}>
-          {initialItem ? "Save changes" : "Create report"}
-        </Button>
+      <div className="form-actions">
+        <Button type="submit" loading={submitting} disabled={submitting} icon={<Icon name="arrow-right" size={16} />} iconPosition="end">{actionLabel}</Button>
       </div>
     </form>
   );

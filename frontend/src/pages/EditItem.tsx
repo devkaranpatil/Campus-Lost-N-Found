@@ -48,7 +48,7 @@ const EditItem = () => {
 
   if (loading) {
     return (
-      <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-10">
+      <main className="app-page">
         <div className="mx-auto h-96 max-w-3xl animate-pulse rounded-lg bg-white" />
       </main>
     );
@@ -56,7 +56,7 @@ const EditItem = () => {
 
   if (!item || !canManageItem(item, user)) {
     return (
-      <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-10">
+      <main className="app-page">
         <div className="mx-auto max-w-3xl rounded-lg bg-white p-8 text-center">
           <p className="text-sm text-slate-600">
             {error || 'You do not have permission to edit this report.'}
@@ -70,8 +70,8 @@ const EditItem = () => {
   }
 
   return (
-    <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-10">
-      <section className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <main className="app-page">
+      <section className="report-surface mx-auto">
         {error && (
           <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}

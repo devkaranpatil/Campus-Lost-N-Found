@@ -6,6 +6,7 @@ import authRoutes from './routes/auth.routes';
 import itemRoutes from './routes/item.routes';
 import claimRoutes from './routes/claim.routes';
 import adminRoutes from './routes/admin.routes';
+import notificationRoutes from './routes/notification.routes';
 import { notFound, errorHandler } from './middleware/error.middleware';
 
 const app: Application = express();
@@ -54,6 +55,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/items', itemRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
 // Route mounting will grow here in later phases:
 // app.use('/api/users', userRoutes);
 // app.use('/api/notifications', notificationRoutes);

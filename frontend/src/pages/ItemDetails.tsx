@@ -10,6 +10,7 @@ import {
 } from '../api/items';
 import { createReportRequest } from '../api/moderation';
 import Button from '../components/common/Button';
+import Icon from '../components/common/Icon';
 import StatusBadge from '../components/items/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import type { Claim } from '../types/claim';
@@ -162,20 +163,18 @@ const ItemDetails = () => {
 
   if (loading) {
     return (
-      <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-10">
-        <div className="mx-auto h-96 max-w-4xl animate-pulse rounded-lg bg-white" />
+      <main className="app-page">
+        <div className="mx-auto h-96 max-w-4xl animate-pulse rounded-xl bg-white" />
       </main>
     );
   }
 
   if (!item) {
     return (
-      <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-10">
-        <div className="mx-auto max-w-3xl rounded-lg bg-white p-8 text-center">
-          <p className="text-sm text-red-600">{error || 'Report not found'}</p>
-          <Link to="/browse" className="mt-4 inline-flex text-sm font-semibold">
-            Back to browse
-          </Link>
+      <main className="app-page">
+        <div className="empty-state mx-auto max-w-3xl">
+          <p className="app-error">{error || 'Report not found'}</p>
+          <Link to="/browse" className="text-link mt-4">Back to browse <Icon name="arrow-right" size={15} /></Link>
         </div>
       </main>
     );
@@ -185,122 +184,57 @@ const ItemDetails = () => {
   const myActiveClaim = myClaims.find((claim) => claim.status === 'PENDING');
   const myLatestClaim = myClaims[0];
   return (
-    <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-10">
-      <section className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_320px]">
-        <article className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          {item.image?.url && (
-            <img
-              src={item.image.url}
-              alt={item.title}
-              className="mb-6 max-h-[420px] w-full rounded-lg object-cover"
-            />
-          )}
-
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge type={item.type} />
-            <StatusBadge status={item.status} />
+    <main className="app-page detail-page">
+      <section className="page-frame detail-layout">
+        <article className="case-file">
+          <Link to="/browse" className="case-file-back"><Icon name="arrow-right" size={15} /> Back to reports</Link>
+          <div className={`case-file-media ${item.image?.url ? '' : 'case-file-media--empty'}`}>
+            {item.image?.url ? <img src={item.image.url} alt={item.title} /> : <Icon name="box" size={70} />}
+            <div className="case-file-badges"><StatusBadge type={item.type} /><StatusBadge status={item.status} /></div>
           </div>
+          <div className="case-file-content">
+            <p className="case-file-label">{item.category} · {item.type === 'LOST' ? 'Looking for this' : 'Ready to return'}</p>
+            <h1>{item.title}</h1>
+            <dl className="case-meta">
+              <div><span><Icon name="tag" size={15} /></span><dt>Category</dt><dd>{item.category}</dd></div>
+              <div><span><Icon name="location" size={15} /></span><dt>Location</dt><dd>{item.location}</dd></div>
+              <div><span><Icon name="calendar" size={15} /></span><dt>{item.type === 'LOST' ? 'Lost on' : 'Found on'}</dt><dd>{formatDate(item.itemDate)}</dd></div>
+            </dl>
+            <div className="case-description"><h2>Case notes</h2><p>{item.description}</p></div>
 
-          <h1 className="mt-4 text-3xl font-semibold text-slate-950">
-            {item.title}
-          </h1>
-
-          <dl className="mt-6 grid gap-4 border-y border-slate-200 py-5 sm:grid-cols-3">
-            <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Category
-              </dt>
-              <dd className="mt-1 text-sm text-slate-800">{item.category}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Location
-              </dt>
-              <dd className="mt-1 text-sm text-slate-800">{item.location}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Date
-              </dt>
-              <dd className="mt-1 text-sm text-slate-800">
-                {formatDate(item.itemDate)}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="mt-6">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-              Description
-            </h2>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-              {item.description}
-            </p>
+            {item.claimedBy && (
+              <div className="case-note case-note--claimed"><span><Icon name="clipboard" size={17} /></span><div><h2>Claim in progress</h2><p>{item.claimedBy.studentName}{item.claimedBy.rollNumber ? ` (${item.claimedBy.rollNumber})` : ''} · {item.claimedBy.contactNumber}{item.claimedBy.studyYear ? ` · ${item.claimedBy.studyYear}` : ''}</p></div></div>
+            )}
+            {item.returnedTo && (
+              <div className="case-note case-note--returned"><span><Icon name="check" size={17} /></span><div><h2>Returned successfully</h2><p>{item.returnedTo.name}{item.returnedTo.phone ? ` · ${item.returnedTo.phone}` : ''}</p></div></div>
+            )}
+            {error && <p className="app-error">{error}</p>}
           </div>
-
-          {item.claimedBy && (
-            <div className="mt-6 rounded-lg bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-              <h2 className="font-semibold">Claim information</h2>
-              <p className="mt-2">
-                {item.claimedBy.studentName}
-                {item.claimedBy.rollNumber
-                  ? ` (${item.claimedBy.rollNumber})`
-                  : ''}
-              </p>
-              <p className="mt-1">{item.claimedBy.contactNumber}</p>
-              {item.claimedBy.studyYear && (
-                <p className="mt-1">{item.claimedBy.studyYear}</p>
-              )}
-            </div>
-          )}
-
-          {item.returnedTo && (
-            <div className="mt-6 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-200">
-              <h2 className="font-semibold">Returned to</h2>
-              <p className="mt-2">{item.returnedTo.name}</p>
-              {item.returnedTo.phone && <p className="mt-1">{item.returnedTo.phone}</p>}
-            </div>
-          )}
-
-          {error && <p className="mt-5 text-sm text-red-600">{error}</p>}
         </article>
 
-        <aside className="space-y-4">
-          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-950">
-              Contact reporter
-            </h2>
-            <p className="mt-2 text-sm text-slate-500">
-              Shared by {getReporterName(item)}
-            </p>
-            {getReporterEmail(item) && (
-              <p className="mt-1 text-sm text-slate-600">
-                {getReporterEmail(item)}
-              </p>
-            )}
-            <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-              {item.contactInfo}
-            </div>
+        <aside className="case-sidebar">
+          <div className="case-action-card case-contact-card">
+            <span className="case-action-icon"><Icon name="user" size={18} /></span>
+            <p className="case-action-kicker">Posted by</p>
+            <h2>{getReporterName(item)}</h2>
+            <p>Reach out directly if this looks like a possible match.</p>
+            {getReporterEmail(item) && <a className="case-contact-email" href={`mailto:${getReporterEmail(item)}`}><Icon name="mail" size={14} /> {getReporterEmail(item)}</a>}
+            <div className="case-contact-info"><Icon name="mail" size={15} /><span>{item.contactInfo}</span></div>
           </div>
 
           {/* Report inappropriate/fake post - any signed-in non-owner viewer */}
           {user && !isReporter && (
-            <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="case-action-card case-moderation-card">
               {reportSubmitted ? (
-                <p className="text-sm text-emerald-700">
-                  Thanks - this post has been reported and our moderators will
-                  take a look.
-                </p>
+                <p className="case-success"><Icon name="check" size={16} /> Thanks — our moderators will take a look.</p>
               ) : reportOpen ? (
-                <div className="space-y-3">
-                  <h2 className="text-base font-semibold text-slate-950">
-                    Report this post
-                  </h2>
+                <div className="case-inline-form">
+                  <h2>Report this post</h2>
                   <select
                     value={reportReason}
                     onChange={(event) =>
                       setReportReason(event.target.value as ReportReason)
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   >
                     {REPORT_REASONS.map((reason) => (
                       <option key={reason} value={reason}>
@@ -313,17 +247,16 @@ const ItemDetails = () => {
                     onChange={(event) => setReportDetails(event.target.value)}
                     placeholder="Anything else moderators should know? (optional)"
                     rows={3}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                   {reportError && (
-                    <p className="text-sm text-red-600">{reportError}</p>
+                    <p className="app-error">{reportError}</p>
                   )}
-                  <div className="flex gap-2">
+                  <div className="case-inline-actions">
                     <Button
                       type="button"
                       variant="secondary"
                       onClick={() => setReportOpen(false)}
-                      className="flex-1"
+                      className="w-full"
                     >
                       Cancel
                     </Button>
@@ -332,7 +265,7 @@ const ItemDetails = () => {
                       variant="secondary"
                       loading={reportSubmitting}
                       onClick={() => void handleReportSubmit()}
-                      className="flex-1 border-red-200 text-red-700 hover:bg-red-50"
+                      className="w-full button-danger"
                     >
                       Submit report
                     </Button>
@@ -342,9 +275,9 @@ const ItemDetails = () => {
                 <button
                   type="button"
                   onClick={() => setReportOpen(true)}
-                  className="text-sm font-medium text-slate-500 hover:text-red-600"
+                  className="case-report-trigger"
                 >
-                  Report inappropriate or fake post
+                  <Icon name="x-circle" size={15} /> Report inappropriate or fake post
                 </button>
               )}
             </div>
@@ -352,16 +285,14 @@ const ItemDetails = () => {
 
           {/* Claim this item - visible to non-owners while the report is open */}
           {item.status === 'OPEN' && !canManage && !isReporter && (
-            <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-950">
-                Claim item
-              </h2>
+            <div className="case-action-card case-claim-card">
+              <span className="case-action-icon"><Icon name="key" size={18} /></span>
+              <p className="case-action-kicker">Think this is yours?</p>
+              <h2>Claim this item</h2>
 
               {myActiveClaim ? (
-                <div className="mt-4 space-y-3">
-                  <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-                    Your claim is pending review by the reporter.
-                  </p>
+                <div className="case-inline-form">
+                  <p className="case-note-inline case-note-inline--amber">Your claim is pending review by the reporter.</p>
                   <Button
                     type="button"
                     variant="secondary"
@@ -373,9 +304,9 @@ const ItemDetails = () => {
                   </Button>
                 </div>
               ) : (
-                <div className="mt-4 space-y-3">
+                <div className="case-inline-form">
                   {myLatestClaim?.status === 'REJECTED' && (
-                    <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200">
+                    <p className="case-note-inline case-note-inline--coral">
                       Your previous claim wasn't accepted
                       {myLatestClaim.decisionNote
                         ? `: ${myLatestClaim.decisionNote}`
@@ -392,7 +323,7 @@ const ItemDetails = () => {
                       }))
                     }
                     placeholder={user?.name || 'Your name'}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    aria-label="Your name"
                   />
                   <input
                     value={claimForm.contactNumber}
@@ -403,7 +334,7 @@ const ItemDetails = () => {
                       }))
                     }
                     placeholder="Contact number"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    aria-label="Contact number"
                   />
                   <input
                     value={claimForm.rollNumber}
@@ -414,7 +345,7 @@ const ItemDetails = () => {
                       }))
                     }
                     placeholder="Roll number"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    aria-label="Roll number"
                   />
                   <input
                     value={claimForm.studyYear}
@@ -425,7 +356,7 @@ const ItemDetails = () => {
                       }))
                     }
                     placeholder="Study year"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    aria-label="Study year"
                   />
                   <textarea
                     value={claimForm.message}
@@ -437,10 +368,10 @@ const ItemDetails = () => {
                     }
                     placeholder="How can you describe/identify this item? (optional but helps the reporter verify you)"
                     rows={3}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    aria-label="Message for reporter"
                   />
                   {claimError && (
-                    <p className="text-sm text-red-600">{claimError}</p>
+                    <p className="app-error">{claimError}</p>
                   )}
                   <Button
                     type="button"
@@ -456,15 +387,13 @@ const ItemDetails = () => {
           )}
 
           {canManage && (
-            <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-950">
-                Manage report
-              </h2>
-              <p className="mt-2 text-sm text-slate-600">
-                Review all claims, contact claimants, and update this report from one page.
-              </p>
-              <Link to={`/items/${item._id}/manage`} className="mt-4 block">
-                <Button className="w-full">Manage claims & report</Button>
+            <div className="case-action-card case-manage-card">
+              <span className="case-action-icon"><Icon name="settings" size={18} /></span>
+              <p className="case-action-kicker">Your report</p>
+              <h2>Manage this case</h2>
+              <p>Review claims, contact classmates, and update this report in one place.</p>
+              <Link to={`/items/${item._id}/manage`} className="case-card-button">
+                <Button icon={<Icon name="arrow-right" size={16} />} iconPosition="end">Manage report</Button>
               </Link>
             </div>
           )}

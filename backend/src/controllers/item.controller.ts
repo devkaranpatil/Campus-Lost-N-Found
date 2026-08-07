@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import Item, { IItem } from '../models/Item.model';
 import { AppError } from '../utils/AppError';
 import { validateItemInput } from '../validators/item.validator';
+import { createMatchAlerts } from '../services/matching.service';
 
 const reporterSelect = 'name email role';
 
@@ -178,7 +179,8 @@ export const createItem = asyncHandler(async (req: Request, res: Response) => {
   });
 
   const populatedItem = await item.populate('reporter', reporterSelect);
-  res.status(201).json({ item: populatedItem });
+  const matchAlertsCreated = await createMatchAlerts(item);
+  res.status(201).json({ item: populatedItem, matchAlertsCreated });
 });
 
 // @route  PATCH /api/items/:id

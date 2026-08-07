@@ -1,13 +1,16 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'quiet';
   loading?: boolean;
+  icon?: ReactNode;
+  iconPosition?: 'start' | 'end';
 }
 
 const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
-  primary: 'bg-slate-900 text-white hover:bg-slate-800',
-  secondary: 'bg-white text-slate-900 border border-slate-300 hover:bg-slate-50',
+  primary: 'app-button--primary',
+  secondary: 'app-button--secondary',
+  quiet: 'app-button--quiet',
 };
 
 const Button = ({
@@ -16,15 +19,25 @@ const Button = ({
   disabled,
   children,
   className = '',
+  icon,
+  iconPosition = 'start',
   ...rest
 }: ButtonProps) => {
   return (
     <button
       disabled={disabled || loading}
-      className={`rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${variantStyles[variant]} ${className}`}
+      className={`app-button ${variantStyles[variant]} ${className}`}
       {...rest}
     >
-      {loading ? 'Please wait...' : children}
+      {loading ? (
+        <><span className="button-spinner" /> Please wait...</>
+      ) : (
+        <>
+          {icon && iconPosition === 'start' ? <span className="button-icon">{icon}</span> : null}
+          {children}
+          {icon && iconPosition === 'end' ? <span className="button-icon">{icon}</span> : null}
+        </>
+      )}
     </button>
   );
 };

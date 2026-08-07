@@ -2,9 +2,24 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import Button from '../components/common/Button';
+import Icon, { type IconName } from '../components/common/Icon';
 import { useAuth } from '../hooks/useAuth';
 
 type HealthStatus = 'checking' | 'connected' | 'error';
+
+const activity: { type: 'Lost' | 'Found'; title: string; location: string; icon: IconName }[] = [
+  { type: 'Lost', title: 'Black Boat earbuds', location: 'Library · Today', icon: 'sparkle' },
+  { type: 'Found', title: 'Student ID card', location: 'Main Building · Today', icon: 'user' },
+  { type: 'Found', title: 'Blue backpack', location: 'Canteen · Yesterday', icon: 'box' },
+];
+
+const categories: { label: string; detail: string; icon: IconName }[] = [
+  { label: 'Electronics', detail: 'Phones, chargers & more', icon: 'sparkle' },
+  { label: 'Essentials', detail: 'IDs, wallets & keys', icon: 'key' },
+  { label: 'Study gear', detail: 'Books and materials', icon: 'file' },
+  { label: 'Bags & clothing', detail: 'Everyday carry', icon: 'box' },
+  { label: 'Everything else', detail: 'See every report', icon: 'tag' },
+];
 
 const Home = () => {
   const { user } = useAuth();
@@ -17,81 +32,109 @@ const Home = () => {
       .catch(() => setStatus('error'));
   }, []);
 
+  const connectionLabel = status === 'connected'
+    ? 'Campus desk is live'
+    : status === 'error'
+      ? 'Demo mode — backend offline'
+      : 'Connecting to campus desk';
+
   return (
-    <main className="min-h-[calc(100vh-73px)] bg-slate-50">
-      <section className="mx-auto grid max-w-6xl gap-10 px-6 py-16 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-        <div>
-          <div
-            className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
-              status === 'connected'
-                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                : status === 'error'
-                  ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
-                  : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                status === 'connected'
-                  ? 'bg-emerald-500'
-                  : status === 'error'
-                    ? 'bg-red-500'
-                    : 'animate-pulse bg-slate-400'
-              }`}
-            />
-            {status === 'connected' && 'Backend connected'}
-            {status === 'error' && 'Backend offline'}
-            {status === 'checking' && 'Checking backend'}
+    <main className="app-page home-page">
+      <section className="page-frame">
+        <div className="home-hero">
+          <div className="home-hero-content">
+            <span className={`connection-pill connection-pill--${status}`}>
+              <span className="connection-dot" /> {connectionLabel}
+            </span>
+            <p className="home-overline">PICT lost &amp; found · made for campus</p>
+            <h1 className="home-title">The good stuff <em>finds its way back.</em></h1>
+            <p className="home-copy">
+              A calmer, safer way to reunite campus belongings with their people. Post what you lost or found, get smart match alerts, and track the hand-off.
+            </p>
+            <div className="hero-actions">
+              <Link to="/browse">
+                <Button icon={<Icon name="search" size={16} />}>Explore reports</Button>
+              </Link>
+              <Link to={user ? '/report/found' : '/login'}>
+                <Button variant="secondary" icon={<Icon name="plus" size={16} />}>Report a find</Button>
+              </Link>
+            </div>
           </div>
 
-          <h1 className="mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-            A faster way for students to recover lost belongings.
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600">
-            Report lost or found items, browse campus posts, contact the
-            reporter, and track whether an item has been claimed or returned.
-          </p>
-
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/browse">
-              <Button>Browse reports</Button>
-            </Link>
-            <Link to={user ? '/report/lost' : '/login'}>
-              <Button variant="secondary">Report lost item</Button>
-            </Link>
-            <Link to={user ? '/report/found' : '/login'}>
-              <Button variant="secondary">Report found item</Button>
-            </Link>
+          <div className="home-hero-panel" aria-label="Example item reports">
+            <div className="hero-case-stack">
+              {activity.map((item) => (
+                <div className="hero-case" key={item.title}>
+                  <span className="hero-case-art"><Icon name={item.icon} size={25} /></span>
+                  <span>
+                    <p>{item.type} report</p>
+                    <strong>{item.title}</strong>
+                    <small>{item.location}</small>
+                  </span>
+                  <span className="hero-case-status">OPEN</span>
+                </div>
+              ))}
+            </div>
+            <p className="hero-trust"><span><Icon name="shield" size={15} /></span> A trusted hand-off starts here.</p>
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="grid gap-3">
-            {[
-              ['Lost', 'Black Boat earbuds', 'Library', 'OPEN'],
-              ['Found', 'Student ID card', 'Main Building', 'OPEN'],
-              ['Found', 'Blue backpack', 'Canteen', 'CLAIMED'],
-            ].map(([type, title, location, itemStatus]) => (
-              <div
-                key={title}
-                className="rounded-lg border border-slate-200 bg-slate-50 p-4"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {type}
-                  </span>
-                  <span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">
-                    {itemStatus}
-                  </span>
-                </div>
-                <h2 className="mt-3 text-base font-semibold text-slate-950">
-                  {title}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">{location}</p>
-              </div>
+        <div className="home-stat-strip">
+          <div className="home-stat"><span className="home-stat-icon"><Icon name="sparkle" size={18} /></span><span><strong>Smart match alerts</strong><span>Get notified when something looks right.</span></span></div>
+          <div className="home-stat"><span className="home-stat-icon"><Icon name="shield" size={18} /></span><span><strong>A safer hand-off</strong><span>Clear status and claim tracking.</span></span></div>
+          <div className="home-stat"><span className="home-stat-icon"><Icon name="dashboard" size={18} /></span><span><strong>One tidy desk</strong><span>Every report and claim in one place.</span></span></div>
+        </div>
+
+        <section className="home-section">
+          <div className="section-heading">
+            <div>
+              <p className="section-eyebrow">Start where it feels familiar</p>
+              <h2>What are you looking for?</h2>
+            </div>
+            <Link className="text-link" to="/browse">Browse all reports <Icon name="arrow-right" size={15} /></Link>
+          </div>
+          <div className="category-grid">
+            {categories.map((category) => (
+              <Link className="category-card" to="/browse" key={category.label}>
+                <span><Icon name={category.icon} size={18} /></span>
+                <strong>{category.label}</strong>
+                <small>{category.detail}</small>
+                <Icon name="arrow-up-right" size={15} />
+              </Link>
             ))}
           </div>
-        </div>
+        </section>
+
+        <section className="home-section">
+          <div className="section-heading">
+            <div>
+              <p className="section-eyebrow">Live around campus</p>
+              <h2>Fresh on the desk</h2>
+              <p>Have a look at recent reports, or add yours so classmates know what to look out for.</p>
+            </div>
+            <Link className="text-link" to="/browse">See the activity <Icon name="arrow-right" size={15} /></Link>
+          </div>
+          <div className="home-live-grid">
+            <div className="live-feed">
+              {activity.map((item) => (
+                <Link to="/browse" className={`live-report live-report--${item.type.toLowerCase()}`} key={`feed-${item.title}`}>
+                  <span className="live-report-mark"><Icon name={item.icon} size={19} /></span>
+                  <span><span className="live-report-type">{item.type} today</span><strong>{item.title}</strong><small><Icon name="location" size={11} /> {item.location}</small></span>
+                  <Icon name="arrow-up-right" size={17} />
+                </Link>
+              ))}
+            </div>
+            <aside className="home-how-it-works">
+              <p className="section-eyebrow">Simple by design</p>
+              <h3>Three little steps, one big return.</h3>
+              <div className="home-steps">
+                <div className="home-step"><span>1</span><div><strong>Post the details</strong><small>Tell people exactly what happened.</small></div></div>
+                <div className="home-step"><span>2</span><div><strong>Connect safely</strong><small>Use the report and claim flow to confirm.</small></div></div>
+                <div className="home-step"><span>3</span><div><strong>Close the loop</strong><small>Mark it returned and make someone’s day.</small></div></div>
+              </div>
+            </aside>
+          </div>
+        </section>
       </section>
     </main>
   );

@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/layout/Navbar';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AdminRoute from './routes/AdminRoute';
@@ -14,13 +15,17 @@ import EditItem from './pages/EditItem';
 import GuardDashboard from './pages/GuardDashboard';
 import MyClaims from './pages/MyClaims';
 import ManageReport from './pages/ManageReport';
+import Notifications from './pages/Notifications';
 
-function App() {
+const AppRoutes = () => {
+  const { pathname } = useLocation();
+  const authPage = pathname === '/login' || pathname === '/register';
+
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Navbar />
-        <Routes>
+    <div className={`app-shell ${authPage ? 'app-shell--auth' : ''}`}>
+      <Navbar />
+      <div className="app-content">
+          <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -33,13 +38,26 @@ function App() {
             <Route path="/report/:type" element={<ReportItem />} />
             <Route path="/items/:id/edit" element={<EditItem />} />
             <Route path="/items/:id/manage" element={<ManageReport />} />
+            <Route path="/notifications" element={<Notifications />} />
           </Route>
 
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<GuardDashboard />} />
           </Route>
-        </Routes>
-      </AuthProvider>
+          </Routes>
+      </div>
+    </div>
+  );
+};
+
+function App() {
+  return (
+    <BrowserRouter>
+      <ThemeProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

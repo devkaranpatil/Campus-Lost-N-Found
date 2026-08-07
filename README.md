@@ -59,6 +59,18 @@ endpoint reject non-admin users.
 For local development, the backend creates a demo guard account on startup:
 `guard@pict.edu` / `pict123`. This account is never created in production.
 
+## Match alerts and email notifications
+
+When a new **found** report shares a category and meaningful title/description
+keywords with an open **lost** report, the lost-report owner receives an in-app
+alert under **Alerts**. Duplicate alerts for the same pair of reports are
+prevented automatically.
+
+Email alerts are optional. Copy the SMTP variables from `backend/.env.example`
+into `backend/.env` and provide your mail provider's SMTP host, port, user,
+password, and sender address. If SMTP is not configured or an email cannot be
+delivered, the in-app alert still remains available to the user.
+
 ## Phase 1 Verification Checklist
 
 - [ ] `cd backend && npm run dev` logs `MongoDB connected: ...` and `Server running on port 5000`

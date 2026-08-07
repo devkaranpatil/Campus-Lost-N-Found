@@ -93,7 +93,7 @@ const Navbar = () => {
 
           {loading ? null : user ? (
             <div className="sidebar-profile-wrap">
-              <Link className="sidebar-profile" to="/dashboard">
+              <Link className="sidebar-profile" to="/account">
                 <span className="avatar">{initials}</span>
                 <span><strong>{user.name}</strong><small>{user.role === 'ADMIN' ? 'Campus security' : 'Campus member'}</small></span>
               </Link>

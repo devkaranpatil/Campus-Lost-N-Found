@@ -16,6 +16,7 @@ import GuardDashboard from './pages/GuardDashboard';
 import MyClaims from './pages/MyClaims';
 import ManageReport from './pages/ManageReport';
 import Notifications from './pages/Notifications';
+import Account from './pages/Account';
 
 const AppRoutes = () => {
   const { pathname } = useLocation();
@@ -39,6 +40,7 @@ const AppRoutes = () => {
             <Route path="/items/:id/edit" element={<EditItem />} />
             <Route path="/items/:id/manage" element={<ManageReport />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/account" element={<Account />} />
           </Route>
 
           <Route element={<AdminRoute />}>

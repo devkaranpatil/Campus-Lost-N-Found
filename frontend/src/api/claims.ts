@@ -1,3 +1,9 @@
+/**
+ * Provides frontend API wrappers and auth request handling for the client.
+ *
+ * File: frontend/src/api/claims.ts
+ */
+
 import api from './axios';
 import type { Claim, ClaimPayload } from '../types/claim';
 import type { Item } from '../types/item';

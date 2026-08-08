@@ -1,3 +1,9 @@
+/**
+ * Contains request validation rules for claim.
+ *
+ * File: backend/src/validators/claim.validator.ts
+ */
+
 export interface ClaimInput {
   studentName: string;
   contactNumber: string;

@@ -1,3 +1,9 @@
+/**
+ * Provides Express middleware for request security, auth, file uploads, and error handling.
+ *
+ * File: backend/src/middleware/upload.middleware.ts
+ */
+
 import multer from 'multer';
 import { AppError } from '../utils/AppError';
 

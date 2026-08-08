@@ -1,3 +1,9 @@
+/**
+ * Defines the Mongoose schema and model for Item.model.ts.
+ *
+ * File: backend/src/models/Item.model.ts
+ */
+
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 
 export const ITEM_TYPES = ['LOST', 'FOUND'] as const;

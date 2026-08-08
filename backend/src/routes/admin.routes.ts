@@ -1,3 +1,9 @@
+/**
+ * Declares Express API routes for admin.
+ *
+ * File: backend/src/routes/admin.routes.ts
+ */
+
 import { Router } from 'express';
 import {
   getAdminStats,

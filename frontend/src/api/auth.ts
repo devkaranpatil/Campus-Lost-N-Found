@@ -1,3 +1,9 @@
+/**
+ * Provides frontend API wrappers and auth request handling for the client.
+ *
+ * File: frontend/src/api/auth.ts
+ */
+
 import api from './axios';
 import { clearTokens, setAccessToken, setStoredRefreshToken } from './tokenStore';
 import type { User } from '../types/user';

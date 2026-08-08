@@ -1,6 +1,13 @@
+/**
+ * Defines the main React application shell, route structure, and shared providers.
+ *
+ * File: frontend/src/App.tsx
+ */
+
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { useAuth } from './hooks/useAuth';
 import Navbar from './components/layout/Navbar';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AdminRoute from './routes/AdminRoute';
@@ -20,10 +27,12 @@ import Account from './pages/Account';
 
 const AppRoutes = () => {
   const { pathname } = useLocation();
+  const { user, loading } = useAuth();
   const authPage = pathname === '/login' || pathname === '/register';
+  const publicPage = !authPage && !loading && !user;
 
   return (
-    <div className={`app-shell ${authPage ? 'app-shell--auth' : ''}`}>
+    <div className={`app-shell ${authPage || publicPage ? 'app-shell--auth' : ''}`}>
       <Navbar />
       <div className="app-content">
           <Routes>

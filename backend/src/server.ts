@@ -1,3 +1,9 @@
+/**
+ * Starts the backend server after loading environment configuration and database connection.
+ *
+ * File: backend/src/server.ts
+ */
+
 import dotenv from "dotenv";
 dotenv.config();
 

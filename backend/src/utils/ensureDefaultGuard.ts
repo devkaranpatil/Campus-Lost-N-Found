@@ -1,3 +1,9 @@
+/**
+ * Shared backend utility helpers used across the application.
+ *
+ * File: backend/src/utils/ensureDefaultGuard.ts
+ */
+
 import bcrypt from 'bcryptjs';
 import User from '../models/User.model';
 

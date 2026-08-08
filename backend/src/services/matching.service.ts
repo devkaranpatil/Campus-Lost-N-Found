@@ -1,3 +1,9 @@
+/**
+ * Implements reusable backend business logic for matching.service.ts.
+ *
+ * File: backend/src/services/matching.service.ts
+ */
+
 import Item, { type IItem } from '../models/Item.model';
 import Notification from '../models/Notification.model';
 import { sendMatchEmail } from './email.service';

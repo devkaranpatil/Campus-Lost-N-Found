@@ -1,3 +1,9 @@
+/**
+ * TypeScript interface and type declarations used by the frontend.
+ *
+ * File: frontend/src/types/claim.ts
+ */
+
 import type { Item } from './item';
 import type { User } from './user';
 

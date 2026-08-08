@@ -1,106 +1,134 @@
+/**
+ * Frontend page component rendered by the application router.
+ *
+ * File: frontend/src/pages/Home.tsx
+ */
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../api/axios';
+import { getItemsRequest } from '../api/items';
 import Button from '../components/common/Button';
-import Icon, { type IconName } from '../components/common/Icon';
-import { useAuth } from '../hooks/useAuth';
+import Icon from '../components/common/Icon';
+import EmptyState from '../components/common/EmptyState';
+import type { Item } from '../types/item';
 
-type HealthStatus = 'checking' | 'connected' | 'error';
-
-const activity: { type: 'Lost' | 'Found'; title: string; location: string; icon: IconName }[] = [
-  { type: 'Lost', title: 'Black Boat earbuds', location: 'Library · Today', icon: 'sparkle' },
-  { type: 'Found', title: 'Student ID card', location: 'Main Building · Today', icon: 'user' },
-  { type: 'Found', title: 'Blue backpack', location: 'Canteen · Yesterday', icon: 'box' },
+const steps = [
+  { n: '01', title: 'Report', copy: 'Report what you lost or found.' },
+  { n: '02', title: 'Discover', copy: 'Browse reports around campus.' },
+  { n: '03', title: 'Match', copy: 'Receive relevant match alerts.' },
+  { n: '04', title: 'Return', copy: 'Complete the claim and hand-off.' },
 ];
 
-const categories: { label: string; detail: string; icon: IconName }[] = [
-  { label: 'Electronics', detail: 'Phones, chargers & more', icon: 'sparkle' },
-  { label: 'Essentials', detail: 'IDs, wallets & keys', icon: 'key' },
-  { label: 'Study gear', detail: 'Books and materials', icon: 'file' },
-  { label: 'Bags & clothing', detail: 'Everyday carry', icon: 'box' },
-  { label: 'Everything else', detail: 'See every report', icon: 'tag' },
+const benefits = [
+  { icon: 'location' as const, title: 'Campus-specific', copy: "Built around PICT's buildings, labs and hostels, not a generic form." },
+  { icon: 'plus' as const, title: 'Easy reporting', copy: 'Post a lost or found item in under a minute.' },
+  { icon: 'bell' as const, title: 'Match alerts', copy: 'Get notified when a report looks like a fit.' },
+  { icon: 'clipboard' as const, title: 'Claim tracking', copy: 'Know exactly where every claim stands.' },
 ];
 
 const Home = () => {
-  const { user } = useAuth();
-  const [status, setStatus] = useState<HealthStatus>('checking');
+  const [recent, setRecent] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api
-      .get('/health')
-      .then(() => setStatus('connected'))
-      .catch(() => setStatus('error'));
+    let cancelled = false;
+    getItemsRequest()
+      .then((items) => {
+        if (cancelled) return;
+        setRecent(
+          [...items]
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            .slice(0, 4)
+        );
+      })
+      .catch(() => setRecent([]))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const connectionLabel = status === 'connected'
-    ? 'Campus desk is live'
-    : status === 'error'
-      ? 'Demo mode — backend offline'
-      : 'Connecting to campus desk';
 
   return (
     <main className="app-page home-page">
       <section className="page-frame">
         <div className="home-hero">
           <div className="home-hero-content">
-            <span className={`connection-pill connection-pill--${status}`}>
-              <span className="connection-dot" /> {connectionLabel}
-            </span>
-            <p className="home-overline">PICT lost &amp; found · made for campus</p>
-            <h1 className="home-title">The good stuff <em>finds its way back.</em></h1>
+            <p className="home-overline">PICT lost &amp; found</p>
+            <h1 className="home-title">Lost something on campus?<br /><em>Let&rsquo;s get it back.</em></h1>
             <p className="home-copy">
-              A calmer, safer way to reunite campus belongings with their people. Post what you lost or found, get smart match alerts, and track the hand-off.
+              CampusFind helps PICT students report lost and found items, discover relevant reports,
+              and safely reconnect belongings with their owners.
             </p>
             <div className="hero-actions">
-              <Link to="/browse">
-                <Button icon={<Icon name="search" size={16} />}>Explore reports</Button>
+              <Link to="/login">
+                <Button icon={<Icon name="plus" size={16} />}>Report an item</Button>
               </Link>
-              <Link to={user ? '/report/found' : '/login'}>
-                <Button variant="secondary" icon={<Icon name="plus" size={16} />}>Report a find</Button>
+              <Link to="/browse">
+                <Button variant="secondary" icon={<Icon name="search" size={16} />}>Browse reports</Button>
               </Link>
             </div>
           </div>
 
-          <div className="home-hero-panel" aria-label="Example item reports">
-            <div className="hero-case-stack">
-              {activity.map((item) => (
-                <div className="hero-case" key={item.title}>
-                  <span className="hero-case-art"><Icon name={item.icon} size={25} /></span>
-                  <span>
-                    <p>{item.type} report</p>
-                    <strong>{item.title}</strong>
-                    <small>{item.location}</small>
-                  </span>
-                  <span className="hero-case-status">OPEN</span>
-                </div>
-              ))}
-            </div>
+          <div className="home-hero-panel" aria-label="Recent campus reports">
+            {loading ? (
+              <div className="hero-case-stack">
+                {[0, 1, 2].map((i) => <div className="hero-case hero-case--loading" key={i} />)}
+              </div>
+            ) : recent.length > 0 ? (
+              <div className="hero-case-stack">
+                {recent.slice(0, 3).map((item) => (
+                  <Link to={`/items/${item._id}`} className="hero-case" key={item._id}>
+                    <span className="hero-case-art"><Icon name={item.type === 'LOST' ? 'search' : 'box'} size={22} /></span>
+                    <span>
+                      <p>{item.type === 'LOST' ? 'Lost report' : 'Found report'}</p>
+                      <strong>{item.title}</strong>
+                      <small>{item.location}</small>
+                    </span>
+                    <span className="hero-case-status">{item.status}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="hero-case-empty">
+                <Icon name="box" size={22} />
+                <p>No reports yet, be the first to post one.</p>
+              </div>
+            )}
             <p className="hero-trust"><span><Icon name="shield" size={15} /></span> A trusted hand-off starts here.</p>
           </div>
         </div>
 
-        <div className="home-stat-strip">
-          <div className="home-stat"><span className="home-stat-icon"><Icon name="sparkle" size={18} /></span><span><strong>Smart match alerts</strong><span>Get notified when something looks right.</span></span></div>
-          <div className="home-stat"><span className="home-stat-icon"><Icon name="shield" size={18} /></span><span><strong>A safer hand-off</strong><span>Clear status and claim tracking.</span></span></div>
-          <div className="home-stat"><span className="home-stat-icon"><Icon name="dashboard" size={18} /></span><span><strong>One tidy desk</strong><span>Every report and claim in one place.</span></span></div>
-        </div>
+        <section className="home-section" id="how-it-works">
+          <div className="section-heading">
+            <div>
+              <p className="section-eyebrow">How it works</p>
+              <h2>Four steps, one returned item</h2>
+            </div>
+          </div>
+          <div className="home-steps home-steps--landing">
+            {steps.map((step) => (
+              <div className="home-step" key={step.n}>
+                <span>{step.n}</span>
+                <div><strong>{step.title}</strong><small>{step.copy}</small></div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section className="home-section">
           <div className="section-heading">
             <div>
-              <p className="section-eyebrow">Start where it feels familiar</p>
-              <h2>What are you looking for?</h2>
+              <p className="section-eyebrow">Why CampusFind</p>
+              <h2>Built for how PICT actually loses things</h2>
             </div>
-            <Link className="text-link" to="/browse">Browse all reports <Icon name="arrow-right" size={15} /></Link>
           </div>
           <div className="category-grid">
-            {categories.map((category) => (
-              <Link className="category-card" to="/browse" key={category.label}>
-                <span><Icon name={category.icon} size={18} /></span>
-                <strong>{category.label}</strong>
-                <small>{category.detail}</small>
-                <Icon name="arrow-up-right" size={15} />
-              </Link>
+            {benefits.map((b) => (
+              <div className="category-card category-card--static" key={b.title}>
+                <span><Icon name={b.icon} size={18} /></span>
+                <strong>{b.title}</strong>
+                <small>{b.copy}</small>
+              </div>
             ))}
           </div>
         </section>
@@ -110,32 +138,58 @@ const Home = () => {
             <div>
               <p className="section-eyebrow">Live around campus</p>
               <h2>Fresh on the desk</h2>
-              <p>Have a look at recent reports, or add yours so classmates know what to look out for.</p>
             </div>
-            <Link className="text-link" to="/browse">See the activity <Icon name="arrow-right" size={15} /></Link>
+            <Link className="text-link" to="/browse">See all reports <Icon name="arrow-right" size={15} /></Link>
           </div>
-          <div className="home-live-grid">
+          {loading ? (
             <div className="live-feed">
-              {activity.map((item) => (
-                <Link to="/browse" className={`live-report live-report--${item.type.toLowerCase()}`} key={`feed-${item.title}`}>
-                  <span className="live-report-mark"><Icon name={item.icon} size={19} /></span>
-                  <span><span className="live-report-type">{item.type} today</span><strong>{item.title}</strong><small><Icon name="location" size={11} /> {item.location}</small></span>
+              {[0, 1].map((i) => <div className="live-report live-report--loading" key={i} />)}
+            </div>
+          ) : recent.length > 0 ? (
+            <div className="live-feed">
+              {recent.map((item) => (
+                <Link to={`/items/${item._id}`} className={`live-report live-report--${item.type.toLowerCase()}`} key={item._id}>
+                  <span className="live-report-mark"><Icon name={item.type === 'LOST' ? 'search' : 'box'} size={19} /></span>
+                  <span><span className="live-report-type">{item.type === 'LOST' ? 'Lost' : 'Found'}</span><strong>{item.title}</strong><small><Icon name="location" size={11} /> {item.location}</small></span>
                   <Icon name="arrow-up-right" size={17} />
                 </Link>
               ))}
             </div>
-            <aside className="home-how-it-works">
-              <p className="section-eyebrow">Simple by design</p>
-              <h3>Three little steps, one big return.</h3>
-              <div className="home-steps">
-                <div className="home-step"><span>1</span><div><strong>Post the details</strong><small>Tell people exactly what happened.</small></div></div>
-                <div className="home-step"><span>2</span><div><strong>Connect safely</strong><small>Use the report and claim flow to confirm.</small></div></div>
-                <div className="home-step"><span>3</span><div><strong>Close the loop</strong><small>Mark it returned and make someone’s day.</small></div></div>
-              </div>
-            </aside>
+          ) : (
+            <EmptyState
+              icon="box"
+              title="Nothing posted yet"
+              message="Reports from around campus will show up here as students post them."
+              action={<Link to="/login"><Button icon={<Icon name="plus" size={16} />}>Report an item</Button></Link>}
+            />
+          )}
+        </section>
+
+        <section className="home-final-cta">
+          <div>
+            <h2>Lost something?<br />Start looking.</h2>
+            <div className="hero-actions">
+              <Link to="/browse"><Button variant="secondary">Browse reports</Button></Link>
+              <Link to="/login"><Button>Report an item</Button></Link>
+            </div>
           </div>
         </section>
       </section>
+
+      <footer className="home-footer">
+        <div className="home-footer-inner">
+          <div>
+            <strong>CampusFind</strong>
+            <p>PICT Lost &amp; Found</p>
+          </div>
+          <nav>
+            <Link to="/browse">Browse</Link>
+            <a href="#how-it-works">How It Works</a>
+            <Link to="/login">Sign In</Link>
+            <Link to="/register">Create Account</Link>
+          </nav>
+        </div>
+      </footer>
     </main>
   );
 };

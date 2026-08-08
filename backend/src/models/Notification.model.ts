@@ -1,3 +1,9 @@
+/**
+ * Defines the Mongoose schema and model for Notification.model.ts.
+ *
+ * File: backend/src/models/Notification.model.ts
+ */
+
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 
 export const NOTIFICATION_TYPES = ['MATCH_FOUND'] as const;

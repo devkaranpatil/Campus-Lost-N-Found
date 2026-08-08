@@ -1,3 +1,9 @@
+/**
+ * Implements reusable backend business logic for email.service.ts.
+ *
+ * File: backend/src/services/email.service.ts
+ */
+
 import nodemailer from 'nodemailer';
 
 const smtpConfigured = () =>

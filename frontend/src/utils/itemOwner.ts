@@ -1,3 +1,9 @@
+/**
+ * Shared backend utility helpers used across the application.
+ *
+ * File: frontend/src/utils/itemOwner.ts
+ */
+
 import type { Item } from '../types/item';
 import type { User } from '../types/user';
 

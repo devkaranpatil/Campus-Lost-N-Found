@@ -1,3 +1,9 @@
+/**
+ * Shared backend utility helpers used across the application.
+ *
+ * File: backend/src/utils/cookieOptions.ts
+ */
+
 import { CookieOptions } from "express";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;

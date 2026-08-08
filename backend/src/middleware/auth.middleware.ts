@@ -1,3 +1,9 @@
+/**
+ * Provides Express middleware for request security, auth, file uploads, and error handling.
+ *
+ * File: backend/src/middleware/auth.middleware.ts
+ */
+
 import { Request, Response, NextFunction } from "express";
 import asyncHandler from "express-async-handler";
 import User, { UserRole } from "../models/User.model";

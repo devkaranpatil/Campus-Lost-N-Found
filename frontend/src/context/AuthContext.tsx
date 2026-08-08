@@ -1,3 +1,9 @@
+/**
+ * Defines React context providers and shared app state logic.
+ *
+ * File: frontend/src/context/AuthContext.tsx
+ */
+
 import {
   createContext,
   useEffect,

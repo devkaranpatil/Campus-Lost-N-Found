@@ -1,27 +1,74 @@
+/**
+ * Reusable React UI component used by the frontend pages.
+ *
+ * File: frontend/src/components/layout/Navbar.tsx
+ */
+
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import Icon, { type IconName } from '../common/Icon';
+import Logo from '../common/Logo';
+import TopNav from './TopNav';
 
 type NavItem = {
   to: string;
   label: string;
   icon: IconName;
-  adminOnly?: boolean;
-  authOnly?: boolean;
 };
 
-const navigation: NavItem[] = [
-  { to: '/', label: 'Home', icon: 'home' },
-  { to: '/browse', label: 'Explore reports', icon: 'search' },
-  { to: '/dashboard', label: 'My dashboard', icon: 'dashboard', authOnly: true },
-  { to: '/notifications', label: 'Match alerts', icon: 'bell', authOnly: true },
-  { to: '/claims', label: 'My claims', icon: 'clipboard', authOnly: true },
-  { to: '/admin', label: 'Guard desk', icon: 'shield', adminOnly: true },
+type NavGroup = {
+  caption: string;
+  items: NavItem[];
+};
+
+const studentGroups: NavGroup[] = [
+  {
+    caption: 'Home',
+    items: [
+      { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+      { to: '/browse', label: 'Browse reports', icon: 'search' },
+    ],
+  },
+  {
+    caption: 'My activity',
+    items: [
+      { to: '/dashboard', label: 'My reports', icon: 'file' },
+      { to: '/notifications', label: 'Match alerts', icon: 'bell' },
+      { to: '/claims', label: 'My claims', icon: 'clipboard' },
+    ],
+  },
+  {
+    caption: 'Account',
+    items: [{ to: '/account', label: 'Profile', icon: 'user' }],
+  },
 ];
 
-const isVisible = (item: NavItem, signedIn: boolean, isAdmin: boolean) =>
-  (!item.authOnly || signedIn) && (!item.adminOnly || isAdmin);
+const guardGroups: NavGroup[] = [
+  {
+    caption: 'Guard desk',
+    items: [
+      { to: '/admin', label: 'Overview', icon: 'shield' },
+      { to: '/browse', label: 'Browse reports', icon: 'search' },
+    ],
+  },
+  {
+    caption: 'Account',
+    items: [{ to: '/account', label: 'Profile', icon: 'user' }],
+  },
+];
+
+const mobileItems: NavItem[] = [
+  { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { to: '/browse', label: 'Browse', icon: 'search' },
+  { to: '/notifications', label: 'Alerts', icon: 'bell' },
+  { to: '/claims', label: 'Claims', icon: 'clipboard' },
+];
+
+const guardMobileItems: NavItem[] = [
+  { to: '/admin', label: 'Overview', icon: 'shield' },
+  { to: '/browse', label: 'Browse', icon: 'search' },
+];
 
 const Navbar = () => {
   const { user, logout, loading } = useAuth();
@@ -30,21 +77,22 @@ const Navbar = () => {
   const { pathname } = useLocation();
 
   if (pathname === '/login' || pathname === '/register') return null;
+  if (!loading && !user) return <TopNav />;
 
   const handleLogout = async () => {
     await logout();
     navigate('/');
   };
 
+  const isAdmin = user?.role === 'ADMIN';
   const initials = user?.name
     .split(' ')
     .map((name) => name[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const visibleNavigation = navigation.filter((item) =>
-    isVisible(item, Boolean(user), user?.role === 'ADMIN'),
-  );
+  const groups = isAdmin ? guardGroups : studentGroups;
+  const visibleMobileItems = isAdmin ? guardMobileItems : mobileItems;
   const reportTarget = user ? '/report/lost' : '/login';
 
   return (
@@ -52,34 +100,40 @@ const Navbar = () => {
       <aside className="sidebar">
         <div className="sidebar-top">
           <Link to={user ? '/dashboard' : '/'} className="brand" aria-label="CampusFind home">
-            <span className="brand-mark"><Icon name="sparkle" size={18} /></span>
+            <span className="brand-mark"><Logo size={18} /></span>
             <span>Campus<span>Find</span></span>
           </Link>
           <div className="sidebar-campus">
-            <span className="sidebar-campus-dot" /> PICT community desk
+            <span className="sidebar-campus-dot" /> {isAdmin ? 'PICT campus security' : 'PICT community desk'}
           </div>
         </div>
 
         <nav className="sidebar-nav" aria-label="Main navigation">
-          <p className="nav-caption">Workspace</p>
-          {visibleNavigation.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) => `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}
-            >
-              <Icon name={item.icon} size={18} />
-              <span>{item.label}</span>
-              {item.to === '/notifications' && <span className="nav-live-dot" aria-label="Check match alerts" />}
-            </NavLink>
+          {groups.map((group) => (
+            <div key={group.caption}>
+              <p className="nav-caption">{group.caption}</p>
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to + item.label}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) => `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}
+                >
+                  <Icon name={item.icon} size={18} />
+                  <span>{item.label}</span>
+                  {item.to === '/notifications' && <span className="nav-live-dot" aria-label="Check match alerts" />}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 
-        <Link to={reportTarget} className="sidebar-report-link">
-          <Icon name="plus" size={17} />
-          <span>Report an item</span>
-        </Link>
+        {!isAdmin && (
+          <Link to={reportTarget} className="sidebar-report-link">
+            <Icon name="plus" size={17} />
+            <span>Report an item</span>
+          </Link>
+        )}
 
         <div className="sidebar-bottom">
           <div className="sidebar-help">
@@ -112,16 +166,18 @@ const Navbar = () => {
       </aside>
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {visibleNavigation.map((item) => (
+        {visibleMobileItems.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `mobile-nav-link ${isActive ? 'mobile-nav-link--active' : ''}`}>
             <Icon name={item.icon} size={19} />
-            <span>{item.label.replace('Explore ', '').replace('My ', '')}</span>
+            <span>{item.label}</span>
           </NavLink>
         ))}
-        <Link to={reportTarget} className="mobile-nav-link mobile-nav-link--report">
-          <span className="mobile-report-mark"><Icon name="plus" size={19} /></span>
-          <span>Report</span>
-        </Link>
+        {!isAdmin && (
+          <Link to={reportTarget} className="mobile-nav-link mobile-nav-link--report">
+            <span className="mobile-report-mark"><Icon name="plus" size={19} /></span>
+            <span>Report</span>
+          </Link>
+        )}
       </nav>
     </>
   );

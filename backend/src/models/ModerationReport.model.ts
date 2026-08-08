@@ -1,3 +1,9 @@
+/**
+ * Defines the Mongoose schema and model for ModerationReport.model.ts.
+ *
+ * File: backend/src/models/ModerationReport.model.ts
+ */
+
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 
 export const REPORT_REASONS = [

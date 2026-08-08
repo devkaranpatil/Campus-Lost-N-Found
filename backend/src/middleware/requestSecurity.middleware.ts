@@ -1,3 +1,9 @@
+/**
+ * Provides Express middleware for request security, auth, file uploads, and error handling.
+ *
+ * File: backend/src/middleware/requestSecurity.middleware.ts
+ */
+
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../utils/AppError';
 

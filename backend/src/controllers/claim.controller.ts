@@ -1,3 +1,9 @@
+/**
+ * Implements route handlers for claim operations.
+ *
+ * File: backend/src/controllers/claim.controller.ts
+ */
+
 import { Request, Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';

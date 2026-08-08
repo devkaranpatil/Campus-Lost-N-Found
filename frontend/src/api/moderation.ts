@@ -1,3 +1,9 @@
+/**
+ * Provides frontend API wrappers and auth request handling for the client.
+ *
+ * File: frontend/src/api/moderation.ts
+ */
+
 import api from './axios';
 import type { ModerationReport, ReportReason } from '../types/moderation';
 

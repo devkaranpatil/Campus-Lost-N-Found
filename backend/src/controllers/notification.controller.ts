@@ -1,3 +1,9 @@
+/**
+ * Implements route handlers for notification operations.
+ *
+ * File: backend/src/controllers/notification.controller.ts
+ */
+
 import { Request, Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';

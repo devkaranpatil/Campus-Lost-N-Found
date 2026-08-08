@@ -1,3 +1,9 @@
+/**
+ * Contains request validation rules for auth.
+ *
+ * File: backend/src/validators/auth.validator.ts
+ */
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface ValidationResult {

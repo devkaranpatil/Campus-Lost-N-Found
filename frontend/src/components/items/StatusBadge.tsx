@@ -1,3 +1,9 @@
+/**
+ * Reusable React UI component used by the frontend pages.
+ *
+ * File: frontend/src/components/items/StatusBadge.tsx
+ */
+
 import type { ItemStatus, ItemType } from '../../types/item';
 
 interface StatusBadgeProps {

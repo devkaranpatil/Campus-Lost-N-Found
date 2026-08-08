@@ -1,3 +1,9 @@
+/**
+ * Defines the Mongoose schema and model for User.model.ts.
+ *
+ * File: backend/src/models/User.model.ts
+ */
+
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import bcrypt from 'bcryptjs';
 

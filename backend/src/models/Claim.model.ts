@@ -1,3 +1,9 @@
+/**
+ * Defines the Mongoose schema and model for Claim.model.ts.
+ *
+ * File: backend/src/models/Claim.model.ts
+ */
+
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 
 export const CLAIM_STATUSES = [

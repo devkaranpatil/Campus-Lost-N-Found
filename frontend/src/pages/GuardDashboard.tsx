@@ -1,3 +1,9 @@
+/**
+ * Frontend page component rendered by the application router.
+ *
+ * File: frontend/src/pages/GuardDashboard.tsx
+ */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
@@ -113,6 +119,18 @@ const GuardDashboard = () => {
       return matchesStatus && matchesSearch;
     });
   }, [activeTab, items, search]);
+
+  const locationBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    items.forEach((item) => {
+      counts.set(item.location, (counts.get(item.location) || 0) + 1);
+    });
+    const max = Math.max(1, ...counts.values());
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([location, count]) => ({ location, count, pct: Math.round((count / max) * 100) }));
+  }, [items]);
 
   const countFor = (tab: GuardTab) => {
     const status = statusForFilter(tab);
@@ -250,6 +268,28 @@ const GuardDashboard = () => {
                 </p>
               </div>
             ))}
+          </div>
+        )}
+
+        {!loading && locationBreakdown.length > 0 && (
+          <div className="mt-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+              Reports by location
+            </h2>
+            <div className="mt-4 space-y-3">
+              {locationBreakdown.map((row) => (
+                <div key={row.location} className="flex items-center gap-3 text-sm">
+                  <span className="w-32 shrink-0 truncate text-slate-600">{row.location}</span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-slate-900"
+                      style={{ width: `${row.pct}%` }}
+                    />
+                  </div>
+                  <span className="w-6 shrink-0 text-right font-medium text-slate-900">{row.count}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

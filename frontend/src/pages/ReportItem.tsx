@@ -1,3 +1,9 @@
+/**
+ * Frontend page component rendered by the application router.
+ *
+ * File: frontend/src/pages/ReportItem.tsx
+ */
+
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createItemRequest } from '../api/items';

@@ -1,3 +1,9 @@
+/**
+ * Frontend page component rendered by the application router.
+ *
+ * File: frontend/src/pages/ManageReport.tsx
+ */
+
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { acceptClaimRequest, getClaimsForItemRequest, rejectClaimRequest } from '../api/claims';

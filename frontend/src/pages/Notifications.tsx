@@ -1,3 +1,9 @@
+/**
+ * Frontend page component rendered by the application router.
+ *
+ * File: frontend/src/pages/Notifications.tsx
+ */
+
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../components/common/Button';

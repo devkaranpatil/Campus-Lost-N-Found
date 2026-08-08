@@ -1,3 +1,9 @@
+/**
+ * Declares Express API routes for claim.
+ *
+ * File: backend/src/routes/claim.routes.ts
+ */
+
 import { Router } from 'express';
 import {
   acceptClaim,

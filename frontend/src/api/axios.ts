@@ -1,3 +1,9 @@
+/**
+ * Provides frontend API wrappers and auth request handling for the client.
+ *
+ * File: frontend/src/api/axios.ts
+ */
+
 import axios, {
   AxiosError,
   type AxiosRequestConfig,

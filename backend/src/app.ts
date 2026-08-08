@@ -1,3 +1,9 @@
+/**
+ * Configures the Express application, middleware, health check, and API route mounting.
+ *
+ * File: backend/src/app.ts
+ */
+
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import morgan from 'morgan';

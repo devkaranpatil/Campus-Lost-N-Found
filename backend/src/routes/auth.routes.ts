@@ -1,3 +1,9 @@
+/**
+ * Declares Express API routes for auth.
+ *
+ * File: backend/src/routes/auth.routes.ts
+ */
+
 import { Router } from 'express';
 import {
   register,

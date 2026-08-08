@@ -1,3 +1,9 @@
+/**
+ * Loads, validates, and exposes environment variables for the backend.
+ *
+ * File: backend/src/config/env.ts
+ */
+
 const requiredEnvVars = [
   "MONGO_URI",
   "JWT_ACCESS_SECRET",

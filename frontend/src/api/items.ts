@@ -1,3 +1,9 @@
+/**
+ * Provides frontend API wrappers and auth request handling for the client.
+ *
+ * File: frontend/src/api/items.ts
+ */
+
 import api from './axios';
 import type { Item, ItemFilters, ItemPayload, ItemStatus } from '../types/item';
 

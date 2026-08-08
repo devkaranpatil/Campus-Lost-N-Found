@@ -1,3 +1,9 @@
+/**
+ * Script used for project maintenance or administrative tasks.
+ *
+ * File: backend/src/scripts/make-admin.ts
+ */
+
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import User from '../models/User.model';

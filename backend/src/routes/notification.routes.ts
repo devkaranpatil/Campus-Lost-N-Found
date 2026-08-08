@@ -1,3 +1,9 @@
+/**
+ * Declares Express API routes for notification.
+ *
+ * File: backend/src/routes/notification.routes.ts
+ */
+
 import { Router } from 'express';
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../controllers/notification.controller';
 import { protect } from '../middleware/auth.middleware';

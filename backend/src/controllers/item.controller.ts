@@ -1,3 +1,9 @@
+/**
+ * Implements route handlers for item operations.
+ *
+ * File: backend/src/controllers/item.controller.ts
+ */
+
 import { Request, Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';

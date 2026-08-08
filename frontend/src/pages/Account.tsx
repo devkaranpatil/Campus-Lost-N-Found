@@ -1,3 +1,9 @@
+/**
+ * Frontend page component rendered by the application router.
+ *
+ * File: frontend/src/pages/Account.tsx
+ */
+
 import { useAuth } from '../hooks/useAuth';
 import Icon from '../components/common/Icon';
 

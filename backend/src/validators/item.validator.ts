@@ -1,3 +1,9 @@
+/**
+ * Contains request validation rules for item.
+ *
+ * File: backend/src/validators/item.validator.ts
+ */
+
 import {
   CAMPUS_LOCATIONS,
   ITEM_CATEGORIES,

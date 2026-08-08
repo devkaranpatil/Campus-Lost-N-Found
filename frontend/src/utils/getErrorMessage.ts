@@ -1,3 +1,9 @@
+/**
+ * Shared backend utility helpers used across the application.
+ *
+ * File: frontend/src/utils/getErrorMessage.ts
+ */
+
 import axios from 'axios';
 
 /**

@@ -1,3 +1,9 @@
+/**
+ * Provides frontend API wrappers and auth request handling for the client.
+ *
+ * File: frontend/src/api/notifications.ts
+ */
+
 import api from './axios';
 import type { Notification } from '../types/notification';
 

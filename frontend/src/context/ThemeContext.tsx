@@ -1,3 +1,9 @@
+/**
+ * Defines React context providers and shared app state logic.
+ *
+ * File: frontend/src/context/ThemeContext.tsx
+ */
+
 import { useEffect, useState, type ReactNode } from 'react';
 import { ThemeContext, type Theme } from './theme.context';
 

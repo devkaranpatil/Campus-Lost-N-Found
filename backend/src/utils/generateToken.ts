@@ -1,3 +1,9 @@
+/**
+ * Shared backend utility helpers used across the application.
+ *
+ * File: backend/src/utils/generateToken.ts
+ */
+
 import jwt, { SignOptions } from 'jsonwebtoken';
 import type { UserRole } from '../models/User.model';
 

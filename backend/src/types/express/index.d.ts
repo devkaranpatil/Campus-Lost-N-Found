@@ -1,3 +1,9 @@
+/**
+ * TypeScript interface and type declarations used by the frontend.
+ *
+ * File: backend/src/types/express/index.d.ts
+ */
+
 import { IUser } from '../../models/User.model';
 
 declare global {

@@ -1,3 +1,9 @@
+/**
+ * Declares Express API routes for item.
+ *
+ * File: backend/src/routes/item.routes.ts
+ */
+
 import { Router } from 'express';
 import {
   createItem,

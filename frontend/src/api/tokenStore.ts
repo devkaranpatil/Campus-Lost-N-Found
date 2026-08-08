@@ -1,3 +1,9 @@
+/**
+ * Provides frontend API wrappers and auth request handling for the client.
+ *
+ * File: frontend/src/api/tokenStore.ts
+ */
+
 const REFRESH_TOKEN_KEY = 'clf_refresh_token';
 
 // The access token lives only in memory (lost on a hard page reload,

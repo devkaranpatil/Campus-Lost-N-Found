@@ -1,9 +1,9 @@
 /**
- * Represents a known, "operational" error we deliberately throw
- * (bad input, not found, unauthorized, etc.) as opposed to a bug.
- * The error middleware uses `isOperational` to decide whether to
- * expose the message to the client or hide it behind a generic one.
+ * Shared backend utility helpers used across the application.
+ *
+ * File: backend/src/utils/AppError.ts
  */
+
 export class AppError extends Error {
   public statusCode: number;
   public isOperational: boolean;

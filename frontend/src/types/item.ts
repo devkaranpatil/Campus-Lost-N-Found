@@ -1,3 +1,9 @@
+/**
+ * TypeScript interface and type declarations used by the frontend.
+ *
+ * File: frontend/src/types/item.ts
+ */
+
 import type { User } from './user';
 
 export const ITEM_TYPES = ['LOST', 'FOUND'] as const;

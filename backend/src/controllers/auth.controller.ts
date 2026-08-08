@@ -1,3 +1,9 @@
+/**
+ * Implements route handlers for auth operations.
+ *
+ * File: backend/src/controllers/auth.controller.ts
+ */
+
 import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import User from "../models/User.model";

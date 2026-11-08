@@ -1,5 +1,6 @@
 import api from './axios';
 import type { Item, ItemFilters, ItemPage, ItemPayload, ItemStatus } from '../types/item';
+import type { LocationCount } from '../types/map';
 
 interface ItemResponse {
   item: Item;
@@ -134,4 +135,16 @@ export const renewItemRequest = async (id: string): Promise<Item> => {
 
 export const deleteItemRequest = async (id: string): Promise<void> => {
   await api.delete(`/items/${id}`);
+};
+
+/** Reports per campus location, for the heat maps. status 'ALL' includes closed reports. */
+export const getMapSummaryRequest = async (params: {
+  type?: 'LOST' | 'FOUND' | '';
+  status?: 'OPEN' | 'RETURNED' | 'ALL';
+  days?: number;
+}): Promise<LocationCount[]> => {
+  const { data } = await api.get<{ locations: LocationCount[] }>('/items/map-summary', {
+    params: { type: params.type || undefined, status: params.status, days: params.days || undefined },
+  });
+  return data.locations;
 };

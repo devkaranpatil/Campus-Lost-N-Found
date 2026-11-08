@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { createItemRequest } from '../api/items';
 import ItemForm from '../components/items/ItemForm';
 import type { ItemPayload, ItemType } from '../types/item';
+import type { AssistantDraft } from '../api/assistant';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 const ReportItem = () => {
   const navigate = useNavigate();
   const { type } = useParams();
   const reportType: ItemType = type === 'found' ? 'FOUND' : 'LOST';
+  // Details picked out by the chat helper, if the student came from there.
+  const prefill = (useLocation().state as { prefill?: AssistantDraft } | null)?.prefill;
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submitLocked = useRef(false);
@@ -38,7 +41,7 @@ const ReportItem = () => {
             {error}
           </div>
         )}
-        <ItemForm
+        <ItemForm prefill={prefill}
           type={reportType}
           submitting={submitting}
           onSubmit={handleSubmit}

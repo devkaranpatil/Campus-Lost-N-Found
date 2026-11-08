@@ -23,6 +23,8 @@ import {
 interface ItemFormProps {
   type: ItemType;
   initialItem?: Item;
+  /** Starting values for a new report (from the chat helper). */
+  prefill?: Partial<Pick<ItemPayload, 'title' | 'description' | 'category' | 'location' | 'itemDate'>>;
   submitting?: boolean;
   onSubmit: (payload: ItemPayload) => Promise<void>;
 }
@@ -32,12 +34,12 @@ const toDateInputValue = (value?: string) => {
   return new Date(value).toISOString().slice(0, 10);
 };
 
-const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormProps) => {
-  const [title, setTitle] = useState(initialItem?.title || '');
-  const [description, setDescription] = useState(initialItem?.description || '');
-  const [category, setCategory] = useState(initialItem?.category || ITEM_CATEGORIES[0]);
-  const [location, setLocation] = useState(initialItem?.location || CAMPUS_LOCATIONS[0]);
-  const [itemDate, setItemDate] = useState(toDateInputValue(initialItem?.itemDate));
+const ItemForm = ({ type, initialItem, prefill, submitting = false, onSubmit }: ItemFormProps) => {
+  const [title, setTitle] = useState(initialItem?.title || prefill?.title || '');
+  const [description, setDescription] = useState(initialItem?.description || prefill?.description || '');
+  const [category, setCategory] = useState(initialItem?.category || prefill?.category || ITEM_CATEGORIES[0]);
+  const [location, setLocation] = useState(initialItem?.location || prefill?.location || CAMPUS_LOCATIONS[0]);
+  const [itemDate, setItemDate] = useState(toDateInputValue(initialItem?.itemDate || prefill?.itemDate));
   const [contactInfo, setContactInfo] = useState(initialItem?.contactInfo || '');
   // Photos already saved on the report, and new ones picked in this form.
   const [existingImages, setExistingImages] = useState<ItemImage[]>(initialItem ? getItemImages(initialItem) : []);

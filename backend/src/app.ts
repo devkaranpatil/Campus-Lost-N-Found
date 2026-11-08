@@ -6,6 +6,7 @@ import itemRoutes from './routes/item.routes';
 import claimRoutes from './routes/claim.routes';
 import adminRoutes from './routes/admin.routes';
 import notificationRoutes from './routes/notification.routes';
+import assistantRoutes from './routes/assistant.routes';
 import { notFound, errorHandler } from './middleware/error.middleware';
 import { enforceOrigin } from './middleware/requestSecurity.middleware';
 import { getAllowedOrigins, getUploadsRoot } from './config/env';
@@ -73,6 +74,7 @@ app.use('/api/items', itemRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/assistant', assistantRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

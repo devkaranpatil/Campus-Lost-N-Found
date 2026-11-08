@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NotificationsProvider } from './context/NotificationsContext';
 import VerifyEmailBanner from './components/layout/VerifyEmailBanner';
+import AssistantChat from './components/assistant/AssistantChat';
 import { useAuth } from './hooks/useAuth';
 import Navbar from './components/layout/Navbar';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -60,6 +61,7 @@ const AppRoutes = () => {
           </Route>
           </Routes>
       </div>
+      {!authPage && <AssistantChat />}
     </div>
   );
 };

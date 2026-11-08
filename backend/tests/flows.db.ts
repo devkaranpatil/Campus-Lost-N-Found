@@ -636,3 +636,32 @@ test('students can export and permanently delete their account', async () => {
   assert.equal(claims.data.claims[0].rollNumber, undefined);
   assert.equal(claims.data.claims[0].status, 'WITHDRAWN');
 });
+
+// --- map summary and chat assistant ----------------------------------------------
+
+test('map summary counts reports per location', async () => {
+  const summary = await call('GET', '/items/map-summary?status=ALL');
+  assert.equal(summary.status, 200);
+  const labs = summary.data.locations.find((entry: { location: string }) => entry.location === 'Labs');
+  assert.ok(labs.total >= 1);
+  assert.equal(labs.total, labs.lost + labs.found);
+  assert.equal((await call('GET', '/items/map-summary?status=NOPE')).status, 400);
+});
+
+test('chat assistant understands a description and suggests matches', async () => {
+  await call('POST', '/items', {
+    token: bob.accessToken,
+    body: itemBody('FOUND', 'Grey Casio calculator', { category: 'Electronics', location: 'Library', description: 'Grey Casio scientific calculator left on a desk' }),
+  });
+  const first = await call('POST', '/assistant/message', { body: { text: 'I lost my grey casio calculator' } });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.draft.type, 'LOST');
+  assert.equal(first.data.draft.category, 'Electronics');
+  assert.ok(first.data.missing.includes('location'));
+  assert.ok(first.data.matches.some((item: { title: string }) => item.title === 'Grey Casio calculator'));
+
+  const second = await call('POST', '/assistant/message', { body: { text: 'in the library yesterday', draft: first.data.draft } });
+  assert.equal(second.data.draft.location, 'Library');
+  assert.deepEqual(second.data.missing, []);
+  assert.equal((await call('POST', '/assistant/message', { body: { text: '' } })).status, 400);
+});

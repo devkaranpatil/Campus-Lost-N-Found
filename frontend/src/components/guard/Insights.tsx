@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getAnalyticsRequest } from '../../api/admin';
+import { getMapSummaryRequest } from '../../api/items';
+import CampusHeatMap from '../map/CampusHeatMap';
+import type { LocationCount } from '../../types/map';
 import type { Analytics } from '../../types/admin';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 
@@ -31,6 +34,19 @@ const RankedList = ({ title, rows }: { title: string; rows: Analytics['hotSpots'
 const Insights = () => {
   const [data, setData] = useState<Analytics | null>(null);
   const [error, setError] = useState('');
+  const [mapRows, setMapRows] = useState<LocationCount[]>([]);
+  const [mapView, setMapView] = useState<{ subject: 'ALL' | 'LOST' | 'FOUND' | 'RETURNED'; days: number }>({ subject: 'ALL', days: 90 });
+
+  useEffect(() => {
+    const { subject, days } = mapView;
+    getMapSummaryRequest({
+      type: subject === 'LOST' || subject === 'FOUND' ? subject : '',
+      status: subject === 'RETURNED' ? 'RETURNED' : 'ALL',
+      days,
+    })
+      .then(setMapRows)
+      .catch(() => setMapRows([]));
+  }, [mapView]);
 
   useEffect(() => {
     getAnalyticsRequest()
@@ -57,6 +73,28 @@ const Insights = () => {
             <p className="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">{tile.label}</p>
           </div>
         ))}
+      </div>
+      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Campus heat map</h3>
+          <div className="flex flex-wrap gap-2">
+            <select aria-label="Reports to show" value={mapView.subject} onChange={(event) => setMapView((current) => ({ ...current, subject: event.target.value as typeof current.subject }))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+              <option value="ALL">All reports</option>
+              <option value="LOST">Lost reports</option>
+              <option value="FOUND">Found reports</option>
+              <option value="RETURNED">Returned items</option>
+            </select>
+            <select aria-label="Time period" value={mapView.days} onChange={(event) => setMapView((current) => ({ ...current, days: Number(event.target.value) }))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+              <option value={365}>Last year</option>
+              <option value={0}>All time</option>
+            </select>
+          </div>
+        </div>
+        <div className="mt-4">
+          <CampusHeatMap rows={mapRows} height={460} caption="Hover a circle for its numbers. Use it to plan patrols and where to put notices." />
+        </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <RankedList title="Hot spots" rows={data.hotSpots} />

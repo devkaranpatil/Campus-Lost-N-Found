@@ -420,3 +420,39 @@ export const renewItem = asyncHandler(async (req: Request, res: Response) => {
   await item.populate('reporter', reporterSelect);
   res.status(200).json({ item: serializeItem(item, req.user) });
 });
+
+// @route  GET /api/items/map-summary?type=LOST|FOUND&status=OPEN|ALL&days=30
+// @access Public - counts per campus location for the heat maps
+export const getMapSummary = asyncHandler(async (req: Request, res: Response) => {
+  const match: Record<string, unknown> = {};
+  if (req.query.type === 'LOST' || req.query.type === 'FOUND') match.type = req.query.type;
+  // Students see open reports by default; guards ask for status=ALL.
+  const status = typeof req.query.status === 'string' ? req.query.status : 'OPEN';
+  if (status !== 'ALL') {
+    if (!['OPEN', 'CLAIMED', 'RETURNED', 'ARCHIVED'].includes(status)) {
+      throw new AppError(400, 'Unknown status');
+    }
+    match.status = status;
+  }
+  const days = Number(req.query.days);
+  if (Number.isInteger(days) && days > 0) {
+    match.createdAt = { $gte: new Date(Date.now() - Math.min(days, 3650) * 86_400_000) };
+  }
+
+  const rows = await Item.aggregate<{ _id: string; total: number; lost: number; found: number }>([
+    { $match: match },
+    {
+      $group: {
+        _id: '$location',
+        total: { $sum: 1 },
+        lost: { $sum: { $cond: [{ $eq: ['$type', 'LOST'] }, 1, 0] } },
+        found: { $sum: { $cond: [{ $eq: ['$type', 'FOUND'] }, 1, 0] } },
+      },
+    },
+    { $sort: { total: -1 } },
+  ]);
+
+  res.status(200).json({
+    locations: rows.map((row) => ({ location: row._id, total: row.total, lost: row.lost, found: row.found })),
+  });
+});

@@ -4,6 +4,7 @@ import {
   deleteItem,
   getItemById,
   getItems,
+  getMapSummary,
   getMyItems,
   getRecentItems,
   markItemReturned,
@@ -22,6 +23,7 @@ const router = Router();
 router.get('/', optionalAuth, getItems);
 router.get('/recent', optionalAuth, getRecentItems);
 router.get('/search', optionalAuth, searchItems);
+router.get('/map-summary', getMapSummary);
 router.get('/my', protect, getMyItems);
 router.post('/', protect, requireVerifiedEmail, uploadItemImages, createItem);
 router.get('/:id', optionalAuth, getItemById);

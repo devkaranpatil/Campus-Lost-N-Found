@@ -13,6 +13,7 @@ import { normalizeToken, tokensFor } from '../src/services/matching.service';
 import { hammingDistance } from '../src/services/imageStorage.service';
 import { generatePickupCode } from '../src/controllers/claim.controller';
 import { isAllowedEmailDomain } from '../src/validators/auth.validator';
+import { parseDate, parseLocation, parseType, updateDraft, missingFields } from '../src/services/assistant.service';
 
 const validItemBody = {
   title: 'Blue water bottle',
@@ -142,4 +143,42 @@ test('email domain allowlist', () => {
     if (previous === undefined) delete process.env.ALLOWED_EMAIL_DOMAINS;
     else process.env.ALLOWED_EMAIL_DOMAINS = previous;
   }
+});
+
+test('assistant reads a typical lost description', () => {
+  const now = new Date(2026, 10, 8, 12); // Sun 8 Nov 2026
+  const draft = updateDraft({}, 'I lost my black boAt earbuds near the canteen yesterday', now);
+  assert.equal(draft.type, 'LOST');
+  assert.equal(draft.category, 'Electronics');
+  assert.equal(draft.location, 'Canteen');
+  assert.equal(draft.itemDate, '2026-11-07');
+  assert.equal(draft.title, 'Black boAt earbuds');
+  assert.deepEqual(missingFields(draft), []);
+});
+
+test('assistant reads found reports and fills gaps over several messages', () => {
+  const now = new Date(2026, 10, 8, 12);
+  let draft = updateDraft({}, 'Found a blue water bottle', now);
+  assert.equal(draft.type, 'FOUND');
+  assert.equal(draft.category, 'Accessories');
+  assert.deepEqual(missingFields(draft), ['location', 'itemDate']);
+  draft = updateDraft(draft, 'it was in the computer lab on friday', now);
+  assert.equal(draft.location, 'Computer Lab');
+  assert.equal(draft.itemDate, '2026-11-06');
+  assert.equal(draft.type, 'FOUND');
+});
+
+test('assistant date and place rules', () => {
+  const now = new Date(2026, 10, 8, 12);
+  assert.equal(parseDate('3 days ago', now), '2026-11-05');
+  assert.equal(parseDate('on 2/11', now), '2026-11-02');
+  assert.equal(parseDate('12 dec', now), '2025-12-12'); // never in the future
+  assert.equal(parseDate('last sunday', now), '2026-11-01');
+  assert.equal(parseDate('no date here', now), undefined);
+  assert.equal(parseLocation('near the seminar hall'), 'Auditorium');
+  assert.equal(parseLocation('in the lab'), 'Labs');
+  // "found my wallet" means it's back - not a found report, so the chat asks.
+  assert.equal(parseType('I found my wallet, never mind'), undefined);
+  assert.equal(parseType('is this yours? lying near the gate'), 'FOUND');
+  assert.equal(parseType('blue umbrella'), undefined);
 });

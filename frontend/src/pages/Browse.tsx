@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { getItemsPageRequest } from '../api/items';
+import { getItemsPageRequest, getMapSummaryRequest } from '../api/items';
+import CampusHeatMap from '../components/map/CampusHeatMap';
+import type { LocationCount } from '../types/map';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
 import Icon from '../components/common/Icon';
@@ -10,6 +12,7 @@ import {
   ITEM_CATEGORIES,
   ITEM_STATUSES,
   ITEM_TYPES,
+  type CampusLocation,
   type Item,
   type ItemFilters,
 } from '../types/item';
@@ -28,6 +31,8 @@ const Browse = () => {
   // even if the form was edited but not yet submitted.
   const [appliedFilters, setAppliedFilters] = useState<ItemFilters>({});
   const loadedInitialItems = useRef(false);
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const [mapRows, setMapRows] = useState<LocationCount[]>([]);
 
   const loadItems = async (nextFilters = filters) => {
     setError('');
@@ -71,6 +76,21 @@ const Browse = () => {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     void loadItems(filters);
+  };
+
+  // The map shows where open reports cluster, following the type filter.
+  useEffect(() => {
+    if (view !== 'map') return;
+    getMapSummaryRequest({ type: appliedFilters.type || '', status: 'OPEN' })
+      .then(setMapRows)
+      .catch(() => setMapRows([]));
+  }, [view, appliedFilters.type]);
+
+  const showLocation = (location: CampusLocation) => {
+    const next = { ...filters, location };
+    setFilters(next);
+    setView('list');
+    void loadItems(next);
   };
 
   const updateFilter = (key: keyof ItemFilters, value: string) => {
@@ -133,8 +153,31 @@ const Browse = () => {
           {hasFilters ? <button className="filter-reset" type="button" onClick={clearFilters}>Clear filters <Icon name="close" size={13} /></button> : <span>Updated as reports come in</span>}
         </div>
 
+        <div className="mb-4 flex gap-2" role="tablist" aria-label="View">
+          {(['list', 'map'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="tab"
+              aria-selected={view === option}
+              onClick={() => setView(option)}
+              className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-inset transition ${view === option ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'}`}
+            >
+              {option === 'list' ? 'List' : 'Campus map'}
+            </button>
+          ))}
+        </div>
+
         {error && <p className="app-error" role="alert">{error}</p>}
 
+        {view === 'map' ? (
+          <CampusHeatMap
+            rows={mapRows}
+            selected={filters.location || undefined}
+            onSelect={showLocation}
+            caption={`Where open ${appliedFilters.type === 'LOST' ? 'lost' : appliedFilters.type === 'FOUND' ? 'found' : ''} reports are on campus.`.replace('  ', ' ')}
+          />
+        ) : (
         <div>
           {loading ? (
             <div className="load-grid" aria-label="Loading reports">
@@ -161,6 +204,7 @@ const Browse = () => {
             />
           )}
         </div>
+        )}
       </section>
     </main>
   );

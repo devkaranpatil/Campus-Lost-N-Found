@@ -60,6 +60,13 @@ frontend/src/
 - **Push notifications**: alerts reach a phone or desktop even when the app is
   closed, once a student turns them on in Account. Needs VAPID keys: run
   `npm run vapid` in `backend` and paste the output into `backend/.env`.
+- **Campus map**: Browse has a map view (OpenStreetMap) with a heat map of
+  open reports; clicking a spot filters the list. Guards get a heat map with
+  lost/found/returned and time-period filters under Insights. Building
+  positions are estimates - edit `frontend/src/map/campusMap.ts`.
+- **Chat helper**: students describe an item in plain words; a keyword parser
+  picks out type, category, place and date, shows matching reports and can
+  pre-fill a new report. No AI service.
 - **Live alerts**: alerts and messages arrive instantly (Server-Sent Events),
   optional desktop notifications, and the app is installable (PWA) with an
   offline shell.

@@ -1,9 +1,3 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/ItemDetails.tsx
- */
-
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,7 +14,7 @@ import Icon from '../components/common/Icon';
 import StatusBadge from '../components/items/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import type { Claim } from '../types/claim';
-import type { Item } from '../types/item';
+import { getItemImages, type Item } from '../types/item';
 import { REPORT_REASONS, REPORT_REASON_LABELS, type ReportReason } from '../types/moderation';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import {
@@ -43,6 +37,7 @@ const emptyClaimForm = {
   rollNumber: '',
   studyYear: '',
   message: '',
+  verificationAnswer: '',
 };
 
 const ItemDetails = () => {
@@ -56,6 +51,7 @@ const ItemDetails = () => {
 
   // The current user's own claims on this item (usually 0 or 1 relevant one).
   const [myClaims, setMyClaims] = useState<Claim[]>([]);
+  const [activeImage, setActiveImage] = useState(0);
   const [claimForm, setClaimForm] = useState(emptyClaimForm);
   const [claimSubmitting, setClaimSubmitting] = useState(false);
   const [claimError, setClaimError] = useState('');
@@ -91,7 +87,7 @@ const ItemDetails = () => {
         setMyClaims(
           claims.filter((claim) => {
             const claimItemId =
-              typeof claim.item === 'string' ? claim.item : claim.item._id;
+              typeof claim.item === 'string' ? claim.item : claim.item?._id;
             return claimItemId === item._id;
           })
         )
@@ -119,6 +115,7 @@ const ItemDetails = () => {
         rollNumber: claimForm.rollNumber || undefined,
         studyYear: claimForm.studyYear || undefined,
         message: claimForm.message || undefined,
+        verificationAnswer: claimForm.verificationAnswer || undefined,
       });
       setMyClaims((current) => [claim, ...current]);
       setClaimForm(emptyClaimForm);
@@ -189,15 +186,34 @@ const ItemDetails = () => {
   const isReporter = user ? getReporterId(item) === user.id : false;
   const myActiveClaim = myClaims.find((claim) => claim.status === 'PENDING');
   const myLatestClaim = myClaims[0];
+  const images = getItemImages(item);
+  const shownImage = images[Math.min(activeImage, images.length - 1)];
   return (
     <main className="app-page detail-page">
       <section className="page-frame detail-layout">
         <article className="case-file">
           <Link to="/browse" className="case-file-back"><Icon name="arrow-right" size={15} /> Back to reports</Link>
-          <div className={`case-file-media ${item.image?.url ? '' : 'case-file-media--empty'}`}>
-            {item.image?.url ? <img src={item.image.url} alt={item.title} /> : <Icon name="box" size={70} />}
+          <div className={`case-file-media ${shownImage ? '' : 'case-file-media--empty'}`}>
+            {shownImage ? <img src={shownImage.url} alt={`${item.title}, photo ${activeImage + 1} of ${images.length}`} /> : <Icon name="box" size={70} />}
             <div className="case-file-badges"><StatusBadge type={item.type} /><StatusBadge status={item.status} /></div>
           </div>
+          {images.length > 1 && (
+            <div className="flex gap-2 px-1 pt-3" role="list" aria-label="Photos">
+              {images.map((image, index) => (
+                <button
+                  key={image.publicId}
+                  type="button"
+                  role="listitem"
+                  onClick={() => setActiveImage(index)}
+                  aria-label={`Show photo ${index + 1}`}
+                  aria-current={index === activeImage}
+                  className={`h-16 w-16 overflow-hidden rounded-lg ring-2 transition ${index === activeImage ? 'ring-slate-900' : 'ring-transparent opacity-70 hover:opacity-100'}`}
+                >
+                  <img src={image.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
           <div className="case-file-content">
             <p className="case-file-label">{item.category} · {item.type === 'LOST' ? 'Looking for this' : 'Ready to return'}</p>
             <h1>{item.title}</h1>
@@ -208,11 +224,14 @@ const ItemDetails = () => {
             </dl>
             <div className="case-description"><h2>Case notes</h2><p>{item.description}</p></div>
 
-            {item.claimedBy && (
-              <div className="case-note case-note--claimed"><span><Icon name="clipboard" size={17} /></span><div><h2>Claim in progress</h2><p>{item.claimedBy.studentName}{item.claimedBy.rollNumber ? ` (${item.claimedBy.rollNumber})` : ''} · {item.claimedBy.contactNumber}{item.claimedBy.studyYear ? ` · ${item.claimedBy.studyYear}` : ''}</p></div></div>
+            {item.status === 'CLAIMED' && (
+              <div className="case-note case-note--claimed"><span><Icon name="clipboard" size={17} /></span><div><h2>Claim in progress</h2><p>{item.claimedBy ? <>{item.claimedBy.studentName}{item.claimedBy.rollNumber ? ` (${item.claimedBy.rollNumber})` : ''} · {item.claimedBy.contactNumber}{item.claimedBy.studyYear ? ` · ${item.claimedBy.studyYear}` : ''}</> : 'A claim on this item has been accepted.'}</p></div></div>
             )}
-            {item.returnedTo && (
-              <div className="case-note case-note--returned"><span><Icon name="check" size={17} /></span><div><h2>Returned successfully</h2><p>{item.returnedTo.name}{item.returnedTo.phone ? ` · ${item.returnedTo.phone}` : ''}</p></div></div>
+            {item.status === 'RETURNED' && (
+              <div className="case-note case-note--returned"><span><Icon name="check" size={17} /></span><div><h2>Returned successfully</h2><p>{item.returnedTo ? <>{item.returnedTo.name}{item.returnedTo.phone ? ` · ${item.returnedTo.phone}` : ''}</> : 'This item is back with its owner.'}</p></div></div>
+            )}
+            {item.custody === 'AT_DESK' && item.status !== 'RETURNED' && (
+              <div className="case-note case-note--claimed"><span><Icon name="shield" size={17} /></span><div><h2>Held at the guard desk</h2><p>Campus security has this item. Once your claim is accepted, collect it there with your pickup code and college ID.</p></div></div>
             )}
             {error && <p className="app-error">{error}</p>}
           </div>
@@ -364,6 +383,23 @@ const ItemDetails = () => {
                     placeholder="Study year"
                     aria-label="Study year"
                   />
+                  {item.verificationQuestion && (
+                    <label className="flex flex-col gap-1 text-left text-sm">
+                      <span className="font-semibold">The finder asks: {item.verificationQuestion}</span>
+                      <input
+                        value={claimForm.verificationAnswer}
+                        onChange={(event) =>
+                          setClaimForm((current) => ({
+                            ...current,
+                            verificationAnswer: event.target.value,
+                          }))
+                        }
+                        placeholder="Your answer (only the finder sees it)"
+                        maxLength={300}
+                        required
+                      />
+                    </label>
+                  )}
                   <textarea
                     value={claimForm.message}
                     onChange={(event) =>

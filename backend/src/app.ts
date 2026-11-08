@@ -1,31 +1,29 @@
-/**
- * Configures the Express application, middleware, health check, and API route mounting.
- *
- * File: backend/src/app.ts
- */
-
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
-import path from 'path';
 import authRoutes from './routes/auth.routes';
 import itemRoutes from './routes/item.routes';
 import claimRoutes from './routes/claim.routes';
 import adminRoutes from './routes/admin.routes';
 import notificationRoutes from './routes/notification.routes';
 import { notFound, errorHandler } from './middleware/error.middleware';
+import { enforceOrigin } from './middleware/requestSecurity.middleware';
+import { getAllowedOrigins, getUploadsRoot } from './config/env';
+import { AppError } from './utils/AppError';
 
 const app: Application = express();
 
-// Allow multiple comma-separated origins so two laptops on the same
-// network can each run the frontend and still hit this one backend.
+// Behind a reverse proxy (TRUST_PROXY=1), req.ip must come from
+// X-Forwarded-For or every client shares the proxy's rate-limit bucket.
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+}
+
 // Auth is header-based (Authorization: Bearer <token>), not cookies, so
 // no `credentials: true` is needed here - that keeps this working over
 // plain HTTP across machines instead of hitting SameSite/Secure cookie
 // restrictions.
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
-  .split(',')
-  .map((origin) => origin.trim());
+const allowedOrigins = getAllowedOrigins();
 
 app.use(
   cors({
@@ -34,21 +32,31 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error(`CORS blocked for origin: ${origin}`));
+        callback(new AppError(403, `CORS blocked for origin: ${origin}`));
       }
     },
   })
 );
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+
+// Uploaded files are only ever images, but never let a browser sniff or
+// execute them as anything else.
+app.use(
+  '/uploads',
+  express.static(getUploadsRoot(), {
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    },
+  })
+);
 
 if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));
 }
 
-// Health check - used in Phase 1 verification
 app.get('/api/health', (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'ok',
@@ -57,14 +65,14 @@ app.get('/api/health', (_req: Request, res: Response) => {
   });
 });
 
+// Reject cross-site state-changing requests from browsers on unknown origins.
+app.use('/api', enforceOrigin);
+
 app.use('/api/auth', authRoutes);
 app.use('/api/items', itemRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes);
-// Route mounting will grow here in later phases:
-// app.use('/api/users', userRoutes);
-// app.use('/api/notifications', notificationRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

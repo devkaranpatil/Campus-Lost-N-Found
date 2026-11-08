@@ -1,9 +1,3 @@
-/**
- * Shared backend utility helpers used across the application.
- *
- * File: frontend/src/utils/itemOwner.ts
- */
-
 import type { Item } from '../types/item';
 import type { User } from '../types/user';
 
@@ -22,5 +16,5 @@ export const getReporterName = (item: Item) => {
 };
 
 export const getReporterEmail = (item: Item) => {
-  return typeof item.reporter === 'string' ? '' : item.reporter.email;
+  return typeof item.reporter === 'string' ? '' : item.reporter.email || '';
 };

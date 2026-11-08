@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/common/FormInput.tsx
- */
-
 import type { InputHTMLAttributes } from 'react';
 
 interface FormInputProps extends InputHTMLAttributes<HTMLInputElement> {

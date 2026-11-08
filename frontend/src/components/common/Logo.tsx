@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/common/Logo.tsx
- */
-
 type LogoProps = {
   size?: number;
   className?: string;

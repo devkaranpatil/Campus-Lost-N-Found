@@ -1,9 +1,3 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/Login.tsx
- */
-
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -13,6 +7,10 @@ import Logo from '../components/common/Logo';
 import Icon from '../components/common/Icon';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
+// The demo guard account only exists on development backends, so its
+// credentials are prefilled in dev builds only and never shipped to production.
+const demoGuard = import.meta.env.DEV ? { email: 'guard@pict.edu', password: 'pict123' } : null;
+
 const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -20,8 +18,8 @@ const Login = () => {
   const [searchParams] = useSearchParams();
 
   const guardLogin = searchParams.get('mode') === 'guard';
-  const [email, setEmail] = useState(guardLogin ? 'guard@pict.edu' : '');
-  const [password, setPassword] = useState(guardLogin ? 'pict123' : '');
+  const [email, setEmail] = useState(guardLogin ? demoGuard?.email ?? '' : '');
+  const [password, setPassword] = useState(guardLogin ? demoGuard?.password ?? '' : '');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -31,8 +29,8 @@ const Login = () => {
 
   useEffect(() => {
     if (guardLogin) {
-      setEmail('guard@pict.edu');
-      setPassword('pict123');
+      setEmail(demoGuard?.email ?? '');
+      setPassword(demoGuard?.password ?? '');
     } else {
       setEmail('');
       setPassword('');
@@ -75,7 +73,7 @@ const Login = () => {
           <p>{guardLogin ? 'Use your authorised PICT guard credentials.' : 'Use your verified university email to continue.'}</p>
         </div>
 
-        {guardLogin && <div className="auth-info"><b>PICT Security &amp; Administration</b><span>Demo access: guard@pict.edu / pict123</span></div>}
+        {guardLogin && <div className="auth-info"><b>PICT Security &amp; Administration</b>{demoGuard ? <span>Demo access: {demoGuard.email} / {demoGuard.password}</span> : <span>Sign in with your guard account.</span>}</div>}
 
         <form onSubmit={handleSubmit} className="auth-form">
           <FormInput
@@ -109,6 +107,9 @@ const Login = () => {
         </form>
 
         <div className="auth-footer">
+          <p>
+            <Link to="/forgot-password">Forgot your password?</Link>
+          </p>
           {guardLogin ? (
             <p>
               Need student access?{' '}

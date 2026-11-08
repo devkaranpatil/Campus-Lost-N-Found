@@ -1,9 +1,3 @@
-/**
- * Defines the Mongoose schema and model for Claim.model.ts.
- *
- * File: backend/src/models/Claim.model.ts
- */
-
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 
 export const CLAIM_STATUSES = [
@@ -24,9 +18,15 @@ export interface IClaim extends Document {
   rollNumber?: string;
   studyYear?: string;
   message?: string;
+  /** The claimant's answer to the item's verification question. */
+  verificationAnswer?: string;
   decisionNote?: string;
   decidedBy?: Types.ObjectId;
   decidedAt?: Date;
+  /** Shown to the claimant once accepted; the guard/reporter checks it at handover. */
+  pickupCode?: string;
+  completedAt?: Date;
+  completedBy?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -78,6 +78,11 @@ const claimSchema = new Schema<IClaim>(
       trim: true,
       maxlength: [500, 'Message cannot exceed 500 characters'],
     },
+    verificationAnswer: {
+      type: String,
+      trim: true,
+      maxlength: [300, 'Answer cannot exceed 300 characters'],
+    },
     decisionNote: {
       type: String,
       trim: true,
@@ -88,6 +93,16 @@ const claimSchema = new Schema<IClaim>(
       ref: 'User',
     },
     decidedAt: Date,
+    pickupCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+    },
+    completedAt: Date,
+    completedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
   },
   { timestamps: true }
 );
@@ -100,6 +115,8 @@ claimSchema.index(
   { item: 1, claimant: 1 },
   { unique: true, partialFilterExpression: { status: 'PENDING' } }
 );
+// Pickup codes are looked up at the guard desk.
+claimSchema.index({ pickupCode: 1 }, { sparse: true });
 
 const Claim: Model<IClaim> = mongoose.model<IClaim>('Claim', claimSchema);
 

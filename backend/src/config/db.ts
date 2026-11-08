@@ -1,9 +1,3 @@
-/**
- * Initializes and manages the MongoDB connection for backend data access.
- *
- * File: backend/src/config/db.ts
- */
-
 import mongoose from 'mongoose';
 
 /**

@@ -1,14 +1,26 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/Account.tsx
- */
-
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { resendVerificationRequest } from '../api/auth';
 import { useAuth } from '../hooks/useAuth';
+import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
+import { getErrorMessage } from '../utils/getErrorMessage';
 
 const Account = () => {
   const { user } = useAuth();
+  const [verifyStatus, setVerifyStatus] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const resend = async () => {
+    setSending(true);
+    try {
+      setVerifyStatus(await resendVerificationRequest());
+    } catch (err) {
+      setVerifyStatus(getErrorMessage(err, 'Could not send the email'));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const initials = user?.name
     .split(' ')
@@ -51,7 +63,16 @@ const Account = () => {
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Email</p>
               <p className="text-sm text-slate-900">{user?.email}</p>
+              <p className={`mt-0.5 text-xs ${user?.emailVerified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                {user?.emailVerified ? 'Verified' : 'Not verified yet - you can browse, but posting needs a confirmed email'}
+              </p>
+              {verifyStatus && <p className="mt-1 text-xs text-slate-500">{verifyStatus}</p>}
             </div>
+            {!user?.emailVerified && (
+              <Button type="button" variant="secondary" loading={sending} onClick={() => void resend()} className="ml-auto">
+                Resend link
+              </Button>
+            )}
           </div>
           <div className="flex items-center gap-3 px-6 py-4">
             <Icon name="shield" size={18} className="text-slate-400" />
@@ -64,9 +85,9 @@ const Account = () => {
           </div>
         </div>
 
-        <p className="mt-6 text-xs text-slate-400">
-          Editing your name and email isn't available yet — that needs a small backend addition
-          (a PATCH endpoint for the user profile). Let me know if you want that added.
+        <p className="mt-6 text-sm text-slate-500">
+          Need a new password? <Link to="/forgot-password" className="font-semibold text-slate-900 underline">Send yourself a reset link</Link>.
+          Resetting signs you out on every device.
         </p>
       </section>
     </main>

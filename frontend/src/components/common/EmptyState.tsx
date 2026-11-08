@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/common/EmptyState.tsx
- */
-
 import type { ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
 

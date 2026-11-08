@@ -1,12 +1,8 @@
-/**
- * Defines the main React application shell, route structure, and shared providers.
- *
- * File: frontend/src/App.tsx
- */
-
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { NotificationsProvider } from './context/NotificationsContext';
+import VerifyEmailBanner from './components/layout/VerifyEmailBanner';
 import { useAuth } from './hooks/useAuth';
 import Navbar from './components/layout/Navbar';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -24,6 +20,9 @@ import MyClaims from './pages/MyClaims';
 import ManageReport from './pages/ManageReport';
 import Notifications from './pages/Notifications';
 import Account from './pages/Account';
+import VerifyEmail from './pages/VerifyEmail';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 const AppRoutes = () => {
   const { pathname } = useLocation();
@@ -35,12 +34,16 @@ const AppRoutes = () => {
     <div className={`app-shell ${authPage || publicPage ? 'app-shell--auth' : ''}`}>
       <Navbar />
       <div className="app-content">
+          <VerifyEmailBanner />
           <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/browse" element={<Browse />} />
           <Route path="/items/:id" element={<ItemDetails />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<Dashboard />} />
@@ -66,7 +69,9 @@ function App() {
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <AppRoutes />
+          <NotificationsProvider>
+            <AppRoutes />
+          </NotificationsProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

@@ -1,9 +1,3 @@
-/**
- * Provides frontend API wrappers and auth request handling for the client.
- *
- * File: frontend/src/api/axios.ts
- */
-
 import axios, {
   AxiosError,
   type AxiosRequestConfig,
@@ -28,8 +22,9 @@ interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   skipAuthRefresh?: boolean;
 }
 
-const baseURL =
+export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+const baseURL = API_BASE_URL;
 
 /**
  * Shared Axios instance. All API calls should go through this so that

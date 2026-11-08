@@ -1,14 +1,8 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/GuardDashboard.tsx
- */
-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
   deleteItemRequest,
-  getItemsRequest,
+  getAllItemsRequest,
   markItemReturnedRequest,
 } from '../api/items';
 import {
@@ -17,7 +11,12 @@ import {
   resolveReportRequest,
   type AdminStats,
 } from '../api/moderation';
+import { markAtDeskRequest } from '../api/admin';
 import Button from '../components/common/Button';
+import ActivityLog from '../components/guard/ActivityLog';
+import Insights from '../components/guard/Insights';
+import PickupDesk from '../components/guard/PickupDesk';
+import UnclaimedItems from '../components/guard/UnclaimedItems';
 import StatusBadge from '../components/items/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import type { ModerationReport } from '../types/moderation';
@@ -25,10 +24,19 @@ import { REPORT_REASON_LABELS } from '../types/moderation';
 import type { Item, ItemStatus } from '../types/item';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
-type GuardTab = 'ALL' | 'OPEN' | 'CLAIMED' | 'RETURNED';
-type AdminSection = 'ITEMS' | 'REPORTS';
+type GuardTab = 'ALL' | 'OPEN' | 'CLAIMED' | 'RETURNED' | 'ARCHIVED';
+type AdminSection = 'ITEMS' | 'REPORTS' | 'PICKUP' | 'UNCLAIMED' | 'INSIGHTS' | 'ACTIVITY';
 
-const tabs: GuardTab[] = ['ALL', 'OPEN', 'CLAIMED', 'RETURNED'];
+const tabs: GuardTab[] = ['ALL', 'OPEN', 'CLAIMED', 'RETURNED', 'ARCHIVED'];
+
+const sectionLabels: Record<AdminSection, string> = {
+  ITEMS: 'Item operations',
+  REPORTS: 'Reported posts',
+  PICKUP: 'Pickup desk',
+  UNCLAIMED: 'Unclaimed items',
+  INSIGHTS: 'Insights',
+  ACTIVITY: 'Activity log',
+};
 
 const formatDate = (value?: string) => {
   if (!value) return 'Not recorded';
@@ -66,7 +74,7 @@ const GuardDashboard = () => {
     setError('');
     setLoading(true);
     try {
-      setItems(await getItemsRequest());
+      setItems(await getAllItemsRequest());
     } catch (err) {
       setError(getErrorMessage(err, 'Could not load guard dashboard'));
     } finally {
@@ -175,6 +183,23 @@ const GuardDashboard = () => {
     }
   };
 
+  const handleAtDesk = async (item: Item) => {
+    setMutatingId(item._id);
+    setError('');
+    try {
+      const updated = await markAtDeskRequest(item._id);
+      setItems((current) =>
+        current.map((currentItem) =>
+          currentItem._id === updated._id ? { ...currentItem, custody: updated.custody, deskReceivedAt: updated.deskReceivedAt } : currentItem
+        )
+      );
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not record the item at the desk'));
+    } finally {
+      setMutatingId('');
+    }
+  };
+
   const handleDismissReport = async (report: ModerationReport) => {
     setDecidingReportId(report._id);
     setReportsError('');
@@ -249,11 +274,12 @@ const GuardDashboard = () => {
         </div>
 
         {stats && (
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
             {[
               { label: 'Open', value: stats.items.open },
               { label: 'Claimed', value: stats.items.claimed },
               { label: 'Returned', value: stats.items.returned },
+              { label: 'Archived', value: stats.items.archived },
               { label: 'Pending reports', value: stats.pendingReports },
             ].map((stat) => (
               <div
@@ -293,36 +319,31 @@ const GuardDashboard = () => {
           </div>
         )}
 
-        <div className="mt-8 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setSection('ITEMS')}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-inset transition ${
-              section === 'ITEMS'
-                ? 'bg-slate-900 text-white ring-slate-900'
-                : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            Item operations
-          </button>
-          <button
-            type="button"
-            onClick={() => setSection('REPORTS')}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-inset transition ${
-              section === 'REPORTS'
-                ? 'bg-slate-900 text-white ring-slate-900'
-                : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            Reported posts {reports.length > 0 ? `(${reports.length})` : ''}
-          </button>
+        <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Guard desk sections">
+          {(Object.keys(sectionLabels) as AdminSection[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={section === key}
+              onClick={() => setSection(key)}
+              className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-inset transition ${
+                section === key
+                  ? 'bg-slate-900 text-white ring-slate-900'
+                  : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {sectionLabels[key]}
+              {key === 'REPORTS' && reports.length > 0 ? ` (${reports.length})` : ''}
+            </button>
+          ))}
         </div>
 
         {section === 'ITEMS' ? (
           <>
             <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {tabs.map((tab) => (
                     <button
                       key={tab}
@@ -414,6 +435,7 @@ const GuardDashboard = () => {
                             <div className="flex flex-wrap gap-2">
                               <StatusBadge type={item.type} />
                               <StatusBadge status={item.status} />
+                              {item.custody === 'AT_DESK' && <span className="status-badge status-badge--open">At desk</span>}
                             </div>
                           </td>
                           <td className="px-4 py-4">
@@ -421,6 +443,16 @@ const GuardDashboard = () => {
                               <Link to={`/items/${item._id}/edit`}>
                                 <Button variant="secondary">Edit</Button>
                               </Link>
+                              {item.type === 'FOUND' && item.custody !== 'AT_DESK' && (item.status === 'OPEN' || item.status === 'CLAIMED') && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  loading={mutatingId === item._id}
+                                  onClick={() => void handleAtDesk(item)}
+                                >
+                                  Received at desk
+                                </Button>
+                              )}
                               {item.status === 'CLAIMED' && (
                                 <Button
                                   type="button"
@@ -457,7 +489,7 @@ const GuardDashboard = () => {
               )}
             </div>
           </>
-        ) : (
+        ) : section === 'REPORTS' ? (
           <div className="mt-6">
             {reportsError && (
               <p className="mb-4 text-sm text-red-600">{reportsError}</p>
@@ -537,6 +569,14 @@ const GuardDashboard = () => {
               </div>
             )}
           </div>
+        ) : section === 'PICKUP' ? (
+          <PickupDesk onChanged={() => { void loadItems(); void loadStats(); }} />
+        ) : section === 'UNCLAIMED' ? (
+          <UnclaimedItems />
+        ) : section === 'INSIGHTS' ? (
+          <Insights />
+        ) : (
+          <ActivityLog />
         )}
       </section>
     </main>

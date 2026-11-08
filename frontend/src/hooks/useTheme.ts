@@ -1,9 +1,3 @@
-/**
- * Custom React hook for application state and behavior.
- *
- * File: frontend/src/hooks/useTheme.ts
- */
-
 import { useContext } from 'react';
 import { ThemeContext } from '../context/theme.context';
 

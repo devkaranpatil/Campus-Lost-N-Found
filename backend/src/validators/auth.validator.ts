@@ -1,10 +1,25 @@
-/**
- * Contains request validation rules for auth.
- *
- * File: backend/src/validators/auth.validator.ts
- */
+import { getAllowedEmailDomains } from '../config/env';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** True when sign-up is open to this address's domain. */
+export const isAllowedEmailDomain = (email: string) => {
+  const allowed = getAllowedEmailDomains();
+  if (allowed.length === 0) return true;
+  const domain = email.split('@').pop()?.toLowerCase() || '';
+  return allowed.includes(domain);
+};
+
+export const validateNewPassword = (password: unknown, confirmPassword: unknown) => {
+  const errors: string[] = [];
+  if (typeof password !== 'string' || password.length < 8) {
+    errors.push('Password must be at least 8 characters');
+  }
+  if (typeof confirmPassword !== 'string' || confirmPassword !== password) {
+    errors.push('Passwords do not match');
+  }
+  return errors;
+};
 
 export interface ValidationResult {
   valid: boolean;
@@ -26,15 +41,11 @@ export const validateRegisterInput = (body: {
 
   if (typeof email !== 'string' || !EMAIL_REGEX.test(email)) {
     errors.push('A valid email is required');
+  } else if (!isAllowedEmailDomain(email)) {
+    errors.push(`Please register with your campus email (${getAllowedEmailDomains().map((domain) => `@${domain}`).join(' or ')})`);
   }
 
-  if (typeof password !== 'string' || password.length < 8) {
-    errors.push('Password must be at least 8 characters');
-  }
-
-  if (typeof confirmPassword !== 'string' || confirmPassword !== password) {
-    errors.push('Passwords do not match');
-  }
+  errors.push(...validateNewPassword(password, confirmPassword));
 
   return { valid: errors.length === 0, errors };
 };

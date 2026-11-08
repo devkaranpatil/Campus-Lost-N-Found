@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/items/ItemCard.tsx
- */
-
 import { Link } from 'react-router-dom';
 import Icon, { type IconName } from '../common/Icon';
 import type { Item } from '../../types/item';

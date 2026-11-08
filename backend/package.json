@@ -8,19 +8,21 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "make-admin": "tsx src/scripts/make-admin.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "test:db": "tsx --test tests/flows.db.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@types/nodemailer": "^8.0.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-async-handler": "^1.2.0",
+    "jimp": "^1.6.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.1",
     "morgan": "^1.11.0",
@@ -36,6 +38,7 @@
     "@types/morgan": "^1.9.10",
     "@types/multer": "^2.2.0",
     "@types/node": "^26.1.2",
+    "@types/nodemailer": "^8.0.1",
     "tsx": "^4.23.5",
     "typescript": "^7.0.2"
   }

@@ -1,19 +1,15 @@
-/**
- * Implements route handlers for moderation operations.
- *
- * File: backend/src/controllers/moderation.controller.ts
- */
-
 import { Request, Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import ModerationReport, {
+  MODERATION_STATUSES,
   REPORT_REASONS,
   type ReportReason,
 } from '../models/ModerationReport.model';
 import Item from '../models/Item.model';
 import { AppError } from '../utils/AppError';
-import { deleteLocalImage } from './item.controller';
+import { removeItem } from '../services/itemRemoval.service';
+import { recordAudit } from '../services/audit.service';
 
 const reportedBySelect = 'name email role';
 const itemSummarySelect = 'title type category location status image reporter';
@@ -70,7 +66,10 @@ export const createModerationReport = asyncHandler(
 export const getModerationReports = asyncHandler(
   async (req: Request, res: Response) => {
     const filter: Record<string, unknown> = {};
-    if (typeof req.query.status === 'string' && req.query.status) {
+    if (
+      typeof req.query.status === 'string' &&
+      (MODERATION_STATUSES as readonly string[]).includes(req.query.status)
+    ) {
       filter.status = req.query.status;
     }
 
@@ -118,23 +117,14 @@ export const resolveModerationReport = asyncHandler(
     if (action === 'RESOLVE' && req.body.deleteItem === true) {
       const item = await Item.findById(report.item);
       if (item) {
-        await item.deleteOne();
-        await deleteLocalImage(item.image?.publicId);
-        itemDeleted = true;
-
-        // Any other pending reports against the now-deleted item are moot.
-        await ModerationReport.updateMany(
-          { item: item._id, status: 'PENDING', _id: { $ne: report._id } },
-          {
-            $set: {
-              status: 'RESOLVED',
-              resolvedBy: req.user!._id,
-              resolvedAt: new Date(),
-              resolutionNote: 'Post removed by moderation.',
-              itemDeleted: true,
-            },
-          }
+        // Also resolves the other pending reports on this item (including
+        // this one, which is overwritten with the guard's note below).
+        await removeItem(
+          item,
+          req.user!._id as mongoose.Types.ObjectId,
+          'Post removed by moderation.'
         );
+        itemDeleted = true;
       }
     }
 
@@ -144,6 +134,14 @@ export const resolveModerationReport = asyncHandler(
     report.resolutionNote = resolutionNote;
     report.itemDeleted = itemDeleted;
     await report.save();
+
+    await recordAudit(
+      req.user!,
+      action === 'RESOLVE' ? 'REPORT_RESOLVED' : 'REPORT_DISMISSED',
+      'MODERATION_REPORT',
+      report._id as mongoose.Types.ObjectId,
+      `${action === 'RESOLVE' ? 'Resolved' : 'Dismissed'} a ${report.reason.toLowerCase().replace(/_/g, ' ')} report${itemDeleted ? ' and removed the post' : ''}${resolutionNote ? ` - ${resolutionNote}` : ''}`
+    );
 
     res.status(200).json({ report });
   }
@@ -170,6 +168,7 @@ export const getAdminStats = asyncHandler(async (_req: Request, res: Response) =
       open: itemCounts.OPEN || 0,
       claimed: itemCounts.CLAIMED || 0,
       returned: itemCounts.RETURNED || 0,
+      archived: itemCounts.ARCHIVED || 0,
       total: Object.values(itemCounts).reduce((sum, n) => sum + n, 0),
     },
     pendingReports,

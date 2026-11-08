@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/layout/TopNav.tsx
- */
-
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import Logo from '../common/Logo';

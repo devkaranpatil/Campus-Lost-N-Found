@@ -1,12 +1,6 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/Browse.tsx
- */
-
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { getItemsRequest } from '../api/items';
+import { getItemsPageRequest } from '../api/items';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
 import Icon from '../components/common/Icon';
@@ -25,18 +19,46 @@ const Browse = () => {
   const [items, setItems] = useState<Item[]>([]);
   const [filters, setFilters] = useState<ItemFilters>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  // Filters the visible results were loaded with, so "Load more" stays consistent
+  // even if the form was edited but not yet submitted.
+  const [appliedFilters, setAppliedFilters] = useState<ItemFilters>({});
   const loadedInitialItems = useRef(false);
 
   const loadItems = async (nextFilters = filters) => {
     setError('');
     setLoading(true);
     try {
-      setItems(await getItemsRequest(nextFilters));
+      const result = await getItemsPageRequest(nextFilters, 1);
+      setItems(result.items);
+      setPage(result.page);
+      setTotalPages(result.totalPages);
+      setTotal(result.total);
+      setAppliedFilters(nextFilters);
     } catch (err) {
       setError(getErrorMessage(err, 'Could not load item reports'));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMore = async () => {
+    setError('');
+    setLoadingMore(true);
+    try {
+      const result = await getItemsPageRequest(appliedFilters, page + 1);
+      setItems((current) => [...current, ...result.items]);
+      setPage(result.page);
+      setTotalPages(result.totalPages);
+      setTotal(result.total);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not load more reports'));
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -107,7 +129,7 @@ const Browse = () => {
         </form>
 
         <div className="browse-results-bar">
-          <p>{loading ? 'Finding reports around campus…' : <><strong>{items.length}</strong> {items.length === 1 ? 'report' : 'reports'} on the desk</>}</p>
+          <p>{loading ? 'Finding reports around campus…' : <><strong>{total}</strong> {total === 1 ? 'report' : 'reports'} on the desk</>}</p>
           {hasFilters ? <button className="filter-reset" type="button" onClick={clearFilters}>Clear filters <Icon name="close" size={13} /></button> : <span>Updated as reports come in</span>}
         </div>
 
@@ -119,9 +141,18 @@ const Browse = () => {
               {Array.from({ length: 6 }).map((_, index) => <div key={index} className="load-card" />)}
             </div>
           ) : items.length > 0 ? (
-            <div className="item-grid">
-              {items.map((item) => <ItemCard key={item._id} item={item} />)}
-            </div>
+            <>
+              <div className="item-grid">
+                {items.map((item) => <ItemCard key={item._id} item={item} />)}
+              </div>
+              {page < totalPages && (
+                <div className="mt-8 flex justify-center">
+                  <Button variant="secondary" loading={loadingMore} onClick={() => void loadMore()}>
+                    Load more ({total - items.length} left)
+                  </Button>
+                </div>
+              )}
+            </>
           ) : (
             <EmptyState
               title="Nothing matches that search"

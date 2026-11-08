@@ -1,11 +1,5 @@
-/**
- * Provides frontend API wrappers and auth request handling for the client.
- *
- * File: frontend/src/api/items.ts
- */
-
 import api from './axios';
-import type { Item, ItemFilters, ItemPayload, ItemStatus } from '../types/item';
+import type { Item, ItemFilters, ItemPage, ItemPayload, ItemStatus } from '../types/item';
 
 interface ItemResponse {
   item: Item;
@@ -21,27 +15,49 @@ const cleanFilters = (filters: ItemFilters = {}) => {
   );
 };
 
+/** JSON when there are no files; multipart FormData when photos change. */
 const toItemRequestBody = (payload: Partial<ItemPayload>) => {
-  if (!payload.image) {
-    return payload;
+  const { images = [], removeImageIds = [], ...fields } = payload;
+  if (images.length === 0 && removeImageIds.length === 0) {
+    return fields;
   }
 
   const formData = new FormData();
-  Object.entries(payload).forEach(([key, value]) => {
+  Object.entries(fields).forEach(([key, value]) => {
     if (value === undefined) return;
-    formData.append(key, value);
+    formData.append(key, String(value));
   });
+  images.forEach((file) => formData.append('images', file));
+  if (removeImageIds.length > 0) {
+    formData.append('removeImageIds', JSON.stringify(removeImageIds));
+  }
 
   return formData;
 };
 
-export const getItemsRequest = async (
+/** One page of reports, newest first. */
+export const getItemsPageRequest = async (
+  filters: ItemFilters = {},
+  page = 1,
+  limit = 24
+): Promise<ItemPage> => {
+  const { data } = await api.get<ItemPage>('/items', {
+    params: { ...cleanFilters(filters), page, limit },
+  });
+  return data;
+};
+
+/** Every matching report, fetched page by page (used by the guard desk). */
+export const getAllItemsRequest = async (
   filters: ItemFilters = {}
 ): Promise<Item[]> => {
-  const { data } = await api.get<ItemsResponse>('/items', {
-    params: cleanFilters(filters),
-  });
-  return data.items;
+  const first = await getItemsPageRequest(filters, 1, 100);
+  const rest = await Promise.all(
+    Array.from({ length: first.totalPages - 1 }, (_, index) =>
+      getItemsPageRequest(filters, index + 2, 100)
+    )
+  );
+  return [first, ...rest].flatMap((page) => page.items);
 };
 
 export const getRecentItemsRequest = async (limit = 8): Promise<Item[]> => {
@@ -107,6 +123,12 @@ export const markItemReturnedRequest = async (
   }
 ): Promise<Item> => {
   const { data } = await api.patch<ItemResponse>(`/items/${id}/return`, payload);
+  return data.item;
+};
+
+/** Restarts an open report's expiry clock. */
+export const renewItemRequest = async (id: string): Promise<Item> => {
+  const { data } = await api.patch<ItemResponse>(`/items/${id}/renew`);
   return data.item;
 };
 

@@ -1,11 +1,5 @@
-/**
- * Custom React hook for application state and behavior.
- *
- * File: frontend/src/hooks/useAuth.ts
- */
-
 import { useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from '../context/auth.context';
 
 export const useAuth = () => {
   const context = useContext(AuthContext);

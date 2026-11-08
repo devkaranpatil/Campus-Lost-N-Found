@@ -1,13 +1,8 @@
-/**
- * TypeScript interface and type declarations used by the frontend.
- *
- * File: frontend/src/types/item.ts
- */
-
 import type { User } from './user';
 
 export const ITEM_TYPES = ['LOST', 'FOUND'] as const;
-export const ITEM_STATUSES = ['OPEN', 'CLAIMED', 'RETURNED'] as const;
+export const ITEM_STATUSES = ['OPEN', 'CLAIMED', 'RETURNED', 'ARCHIVED'] as const;
+export const MAX_ITEM_IMAGES = 4;
 export const ITEM_CATEGORIES = [
   'Electronics',
   'ID Cards',
@@ -41,6 +36,13 @@ export type ItemType = (typeof ITEM_TYPES)[number];
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 export type CampusLocation = (typeof CAMPUS_LOCATIONS)[number];
+export type ItemCustody = 'WITH_REPORTER' | 'AT_DESK';
+export type DisposalOutcome = 'DONATED' | 'DISPOSED';
+
+export interface ItemImage {
+  url: string;
+  publicId: string;
+}
 
 export interface Item {
   _id: string;
@@ -52,9 +54,20 @@ export interface Item {
   itemDate: string;
   status: ItemStatus;
   contactInfo: string;
-  image?: {
-    url: string;
-    publicId: string;
+  /** First photo (kept for older screens); `images` holds all of them. */
+  image?: ItemImage;
+  images: ItemImage[];
+  verificationQuestion?: string;
+  /** Only sent to the reporter and guards. */
+  verificationSecret?: string;
+  custody?: ItemCustody;
+  deskReceivedAt?: string;
+  lastActiveAt?: string;
+  archivedAt?: string;
+  disposal?: {
+    outcome: DisposalOutcome;
+    note?: string;
+    at: string;
   };
   claimedBy?: {
     studentName: string;
@@ -70,7 +83,8 @@ export interface Item {
     phone?: string;
     returnDate: string;
   };
-  reporter: (Pick<User, 'id' | 'name' | 'email' | 'role'> & { _id?: string }) | string;
+  // email is only sent to signed-in viewers; claimedBy/returnedTo only to the owner or a guard.
+  reporter: (Pick<User, 'id' | 'name' | 'role'> & { email?: string; _id?: string }) | string;
   createdAt: string;
   updatedAt: string;
 }
@@ -82,9 +96,21 @@ export interface ItemPayload {
   category: ItemCategory;
   location: CampusLocation;
   itemDate: string;
-  status?: ItemStatus;
   contactInfo: string;
-  image?: File;
+  verificationQuestion?: string;
+  verificationSecret?: string;
+  /** New photos to upload. */
+  images?: File[];
+  /** publicIds of existing photos to remove (edit only). */
+  removeImageIds?: string[];
+}
+
+export interface ItemPage {
+  items: Item[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 }
 
 export interface ItemFilters {
@@ -96,3 +122,7 @@ export interface ItemFilters {
   fromDate?: string;
   toDate?: string;
 }
+
+/** All photos of an item, newest API shape first, legacy single image second. */
+export const getItemImages = (item: Pick<Item, 'images' | 'image'>): ItemImage[] =>
+  item.images?.length ? item.images : item.image?.url ? [item.image] : [];

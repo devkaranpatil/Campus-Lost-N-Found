@@ -1,9 +1,3 @@
-/**
- * Script used for project maintenance or administrative tasks.
- *
- * File: backend/src/scripts/make-admin.ts
- */
-
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import User from '../models/User.model';
@@ -27,7 +21,7 @@ const makeAdmin = async () => {
   const user = await User.findOneAndUpdate(
     { email },
     { $set: { role: 'ADMIN' } },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
   if (!user) {

@@ -1,9 +1,3 @@
-/**
- * Declares Express API routes for AdminRoute.tsx.
- *
- * File: frontend/src/routes/AdminRoute.tsx
- */
-
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 

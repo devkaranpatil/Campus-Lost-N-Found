@@ -1,8 +1,4 @@
-/**
- * Contains request validation rules for claim.
- *
- * File: backend/src/validators/claim.validator.ts
- */
+import { readString } from './helpers';
 
 export interface ClaimInput {
   studentName: string;
@@ -10,10 +6,8 @@ export interface ClaimInput {
   rollNumber?: string;
   studyYear?: string;
   message?: string;
+  verificationAnswer?: string;
 }
-
-const readString = (value: unknown) =>
-  typeof value === 'string' ? value.trim() : '';
 
 export const validateClaimInput = (
   body: Record<string, unknown>
@@ -40,6 +34,11 @@ export const validateClaimInput = (
     errors.push('Message cannot exceed 500 characters');
   }
 
+  const verificationAnswer = readString(body.verificationAnswer);
+  if (verificationAnswer.length > 300) {
+    errors.push('Answer cannot exceed 300 characters');
+  }
+
   return {
     valid: errors.length === 0,
     errors,
@@ -49,6 +48,7 @@ export const validateClaimInput = (
       rollNumber,
       studyYear,
       message: message || undefined,
+      verificationAnswer: verificationAnswer || undefined,
     },
   };
 };

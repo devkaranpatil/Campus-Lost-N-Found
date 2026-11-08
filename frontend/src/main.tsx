@@ -1,13 +1,15 @@
-/**
- * Bootstraps the React application and mounts it into the browser DOM.
- *
- * File: frontend/src/main.tsx
- */
-
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+
+// Installable app + offline shell. Only in production builds, so the dev
+// server's hot reload never fights a cached copy.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

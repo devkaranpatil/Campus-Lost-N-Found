@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/common/Icon.tsx
- */
-
 import type { ReactNode, SVGProps } from 'react';
 
 export type IconName =

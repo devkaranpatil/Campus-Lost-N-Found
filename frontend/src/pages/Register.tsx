@@ -1,9 +1,3 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/Register.tsx
- */
-
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';

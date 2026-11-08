@@ -1,12 +1,7 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/layout/Navbar.tsx
- */
-
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { useNotifications } from '../../hooks/useNotifications';
 import Icon, { type IconName } from '../common/Icon';
 import Logo from '../common/Logo';
 import TopNav from './TopNav';
@@ -34,7 +29,7 @@ const studentGroups: NavGroup[] = [
     caption: 'My activity',
     items: [
       { to: '/dashboard', label: 'My reports', icon: 'file' },
-      { to: '/notifications', label: 'Match alerts', icon: 'bell' },
+      { to: '/notifications', label: 'Alerts', icon: 'bell' },
       { to: '/claims', label: 'My claims', icon: 'clipboard' },
     ],
   },
@@ -73,6 +68,8 @@ const guardMobileItems: NavItem[] = [
 const Navbar = () => {
   const { user, logout, loading } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { unreadCount } = useNotifications();
+  const unreadLabel = unreadCount > 99 ? '99+' : String(unreadCount);
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -121,7 +118,7 @@ const Navbar = () => {
                 >
                   <Icon name={item.icon} size={18} />
                   <span>{item.label}</span>
-                  {item.to === '/notifications' && <span className="nav-live-dot" aria-label="Check match alerts" />}
+                  {item.to === '/notifications' && unreadCount > 0 && <span className="nav-unread-badge" aria-label={`${unreadLabel} unread alerts`}>{unreadLabel}</span>}
                 </NavLink>
               ))}
             </div>
@@ -170,6 +167,7 @@ const Navbar = () => {
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `mobile-nav-link ${isActive ? 'mobile-nav-link--active' : ''}`}>
             <Icon name={item.icon} size={19} />
             <span>{item.label}</span>
+            {item.to === '/notifications' && unreadCount > 0 && <span className="nav-unread-badge nav-unread-badge--mobile" aria-label={`${unreadLabel} unread alerts`}>{unreadLabel}</span>}
           </NavLink>
         ))}
         {!isAdmin && (

@@ -1,13 +1,10 @@
-/**
- * Defines the Mongoose schema and model for Item.model.ts.
- *
- * File: backend/src/models/Item.model.ts
- */
-
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 
 export const ITEM_TYPES = ['LOST', 'FOUND'] as const;
-export const ITEM_STATUSES = ['OPEN', 'CLAIMED', 'RETURNED'] as const;
+export const ITEM_STATUSES = ['OPEN', 'CLAIMED', 'RETURNED', 'ARCHIVED'] as const;
+export const ITEM_CUSTODY = ['WITH_REPORTER', 'AT_DESK'] as const;
+export const DISPOSAL_OUTCOMES = ['DONATED', 'DISPOSED'] as const;
+export const MAX_ITEM_IMAGES = 4;
 export const ITEM_CATEGORIES = [
   'Electronics',
   'ID Cards',
@@ -39,8 +36,17 @@ export const CAMPUS_LOCATIONS = [
 
 export type ItemType = (typeof ITEM_TYPES)[number];
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
+export type ItemCustody = (typeof ITEM_CUSTODY)[number];
+export type DisposalOutcome = (typeof DISPOSAL_OUTCOMES)[number];
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 export type CampusLocation = (typeof CAMPUS_LOCATIONS)[number];
+
+export interface ItemImage {
+  url: string;
+  publicId: string;
+  /** 64-bit perceptual hash (hex) used for visual matching, when computable. */
+  hash?: string;
+}
 
 export interface IItem extends Document {
   title: string;
@@ -51,9 +57,25 @@ export interface IItem extends Document {
   itemDate: Date;
   status: ItemStatus;
   contactInfo: string;
-  image?: {
-    url: string;
-    publicId: string;
+  /** First photo; kept in sync with images[0] for older clients. */
+  image?: ItemImage;
+  images: ItemImage[];
+  /** Public question a claimant must answer (found reports). */
+  verificationQuestion?: string;
+  /** The expected answer - only the reporter and guards ever see it. */
+  verificationSecret?: string;
+  custody: ItemCustody;
+  deskReceivedAt?: Date;
+  deskReceivedBy?: Types.ObjectId;
+  /** Renewing or reopening a report resets its expiry clock. */
+  lastActiveAt?: Date;
+  expiryReminderSentAt?: Date;
+  archivedAt?: Date;
+  disposal?: {
+    outcome: DisposalOutcome;
+    note?: string;
+    at: Date;
+    by: Types.ObjectId;
   };
   claimedBy?: {
     studentName: string;
@@ -73,6 +95,15 @@ export interface IItem extends Document {
   createdAt: Date;
   updatedAt: Date;
 }
+
+const imageSchema = new Schema<ItemImage>(
+  {
+    url: { type: String, trim: true, required: true },
+    publicId: { type: String, trim: true, required: true },
+    hash: { type: String, trim: true },
+  },
+  { _id: false }
+);
 
 const itemSchema = new Schema<IItem>(
   {
@@ -120,15 +151,40 @@ const itemSchema = new Schema<IItem>(
       trim: true,
       maxlength: [160, 'Contact information cannot exceed 160 characters'],
     },
-    image: {
-      url: {
-        type: String,
-        trim: true,
+    image: imageSchema,
+    images: {
+      type: [imageSchema],
+      default: [],
+      validate: {
+        validator: (value: ItemImage[]) => value.length <= MAX_ITEM_IMAGES,
+        message: `A report can have at most ${MAX_ITEM_IMAGES} photos`,
       },
-      publicId: {
-        type: String,
-        trim: true,
-      },
+    },
+    verificationQuestion: {
+      type: String,
+      trim: true,
+      maxlength: [200, 'Verification question cannot exceed 200 characters'],
+    },
+    verificationSecret: {
+      type: String,
+      trim: true,
+      maxlength: [200, 'Verification answer cannot exceed 200 characters'],
+    },
+    custody: {
+      type: String,
+      enum: ITEM_CUSTODY,
+      default: 'WITH_REPORTER',
+    },
+    deskReceivedAt: Date,
+    deskReceivedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    lastActiveAt: Date,
+    expiryReminderSentAt: Date,
+    archivedAt: Date,
+    disposal: {
+      outcome: { type: String, enum: DISPOSAL_OUTCOMES },
+      note: { type: String, trim: true, maxlength: [300, 'Note cannot exceed 300 characters'] },
+      at: Date,
+      by: { type: Schema.Types.ObjectId, ref: 'User' },
     },
     claimedBy: {
       studentName: {
@@ -189,6 +245,7 @@ const itemSchema = new Schema<IItem>(
 
 itemSchema.index({ title: 'text', description: 'text' });
 itemSchema.index({ type: 1, category: 1, location: 1, status: 1, itemDate: -1 });
+itemSchema.index({ status: 1, lastActiveAt: 1 });
 
 const Item: Model<IItem> = mongoose.model<IItem>('Item', itemSchema);
 

@@ -1,38 +1,9 @@
-/**
- * Defines React context providers and shared app state logic.
- *
- * File: frontend/src/context/AuthContext.tsx
- */
-
-import {
-  createContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { User } from '../types/user';
 import { bootstrapSession } from '../api/axios';
-import { onSessionExpired } from '../api/tokenStore';
-import { loginRequest, logoutRequest, registerRequest } from '../api/auth';
-
-interface AuthContextValue {
-  user: User | null;
-  /** true only during the initial "am I already logged in" check on load */
-  loading: boolean;
-  login: (email: string, password: string, guardLogin?: boolean) => Promise<User>;
-  register: (
-    name: string,
-    email: string,
-    password: string,
-    confirmPassword: string
-  ) => Promise<User>;
-  logout: () => Promise<void>;
-}
-
-export const AuthContext = createContext<AuthContextValue | undefined>(
-  undefined
-);
+import { getMeRequest, loginRequest, logoutRequest, registerRequest } from '../api/auth';
+import { getAccessToken, onSessionExpired } from '../api/tokenStore';
+import { AuthContext } from './auth.context';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -88,8 +59,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(null);
   };
 
+  const refreshUser = useCallback(async () => {
+    if (!getAccessToken()) return;
+    setUser(await getMeRequest());
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser, setUser }}>
       {children}
     </AuthContext.Provider>
   );

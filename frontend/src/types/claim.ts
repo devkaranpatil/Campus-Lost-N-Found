@@ -1,9 +1,3 @@
-/**
- * TypeScript interface and type declarations used by the frontend.
- *
- * File: frontend/src/types/claim.ts
- */
-
 import type { Item } from './item';
 import type { User } from './user';
 
@@ -16,13 +10,15 @@ export const CLAIM_STATUSES = [
 
 export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
 
-export interface ClaimItemSummary extends Pick<Item, '_id' | 'title' | 'type' | 'category' | 'location' | 'status' | 'image' | 'contactInfo'> {
+export interface ClaimItemSummary extends Pick<Item, '_id' | 'title' | 'type' | 'category' | 'location' | 'status' | 'image' | 'contactInfo' | 'custody' | 'verificationQuestion'> {
+  images?: Item['images'];
   reporter: Item['reporter'];
 }
 
 export interface Claim {
   _id: string;
-  item: ClaimItemSummary | string;
+  /** null once the report has been deleted */
+  item: ClaimItemSummary | string | null;
   claimant: (Pick<User, 'id' | 'name' | 'email' | 'role'> & { _id?: string }) | string;
   status: ClaimStatus;
   studentName: string;
@@ -30,8 +26,12 @@ export interface Claim {
   rollNumber?: string;
   studyYear?: string;
   message?: string;
+  verificationAnswer?: string;
   decisionNote?: string;
   decidedAt?: string;
+  /** Only ever sent to the claimant (and guards at the desk). */
+  pickupCode?: string;
+  completedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,4 +43,14 @@ export interface ClaimPayload {
   rollNumber?: string;
   studyYear?: string;
   message?: string;
+  verificationAnswer?: string;
+}
+
+export interface ClaimMessage {
+  _id: string;
+  claim: string;
+  sender: { _id: string; name: string; role: string } | string;
+  body: string;
+  readAt?: string;
+  createdAt: string;
 }

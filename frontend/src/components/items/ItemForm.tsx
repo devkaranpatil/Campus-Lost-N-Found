@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/items/ItemForm.tsx
- */
-
 import {
   useEffect,
   useMemo,
@@ -18,10 +12,11 @@ import Icon from '../common/Icon';
 import {
   CAMPUS_LOCATIONS,
   ITEM_CATEGORIES,
-  ITEM_STATUSES,
+  MAX_ITEM_IMAGES,
+  getItemImages,
   type Item,
+  type ItemImage,
   type ItemPayload,
-  type ItemStatus,
   type ItemType,
 } from '../../types/item';
 
@@ -43,13 +38,19 @@ const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormP
   const [category, setCategory] = useState(initialItem?.category || ITEM_CATEGORIES[0]);
   const [location, setLocation] = useState(initialItem?.location || CAMPUS_LOCATIONS[0]);
   const [itemDate, setItemDate] = useState(toDateInputValue(initialItem?.itemDate));
-  const [status, setStatus] = useState<ItemStatus>(initialItem?.status || 'OPEN');
   const [contactInfo, setContactInfo] = useState(initialItem?.contactInfo || '');
-  const [image, setImage] = useState<File | undefined>();
-  const [imagePreview, setImagePreview] = useState(initialItem?.image?.url || '');
-  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
+  // Photos already saved on the report, and new ones picked in this form.
+  const [existingImages, setExistingImages] = useState<ItemImage[]>(initialItem ? getItemImages(initialItem) : []);
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
+  const [newPhotos, setNewPhotos] = useState<{ file: File; url: string }[]>([]);
+  const [verificationQuestion, setVerificationQuestion] = useState(initialItem?.verificationQuestion || '');
+  const [verificationSecret, setVerificationSecret] = useState(initialItem?.verificationSecret || '');
   const submitLocked = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const previewUrls = useRef<string[]>([]);
+  const photoCount = existingImages.length + newPhotos.length;
+  const canAddPhoto = photoCount < MAX_ITEM_IMAGES;
 
   const heading = useMemo(() => {
     if (initialItem) return `Edit ${type.toLowerCase()} report`;
@@ -57,22 +58,25 @@ const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormP
   }, [initialItem, type]);
 
   const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = event.target.files?.[0];
-    if (!selectedFile) return;
-
-    if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
-    const previewUrl = URL.createObjectURL(selectedFile);
-    setImage(selectedFile);
-    setImagePreview(previewUrl);
-    setLocalPreviewUrl(previewUrl);
+    const files = Array.from(event.target.files ?? []).slice(0, MAX_ITEM_IMAGES - photoCount);
+    event.target.value = '';
+    if (files.length === 0) return;
+    const added = files.map((file) => {
+      const url = URL.createObjectURL(file);
+      previewUrls.current.push(url);
+      return { file, url };
+    });
+    setNewPhotos((current) => [...current, ...added]);
   };
 
-  const removeImage = () => {
-    if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
-    setImage(undefined);
-    setImagePreview('');
-    setLocalPreviewUrl(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  const removeExistingImage = (publicId: string) => {
+    setExistingImages((current) => current.filter((image) => image.publicId !== publicId));
+    setRemovedImageIds((current) => [...current, publicId]);
+  };
+
+  const removeNewPhoto = (url: string) => {
+    URL.revokeObjectURL(url);
+    setNewPhotos((current) => current.filter((photo) => photo.url !== url));
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -81,15 +85,28 @@ const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormP
 
     submitLocked.current = true;
     try {
-      await onSubmit({ title, description, type, category, location, itemDate, status, contactInfo, image });
+      await onSubmit({
+        title,
+        description,
+        type,
+        category,
+        location,
+        itemDate,
+        contactInfo,
+        // Ownership questions are for found items; sending '' clears them.
+        ...(type === 'FOUND' ? { verificationQuestion, verificationSecret } : {}),
+        images: newPhotos.map((photo) => photo.file),
+        removeImageIds: removedImageIds,
+      });
     } finally {
       submitLocked.current = false;
     }
   };
 
-  useEffect(() => () => {
-    if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
-  }, [localPreviewUrl]);
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   const actionLabel = initialItem ? 'Save report changes' : 'Publish report';
 
@@ -104,25 +121,37 @@ const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormP
       </div>
 
       <section className="form-section">
-        <p className="form-section-title"><span>01</span> Add a photo</p>
-        <div className="photo-dropzone">
-          {imagePreview ? (
-            <div className="photo-preview">
-              <img src={imagePreview} alt="Selected item preview" />
-              <div className="photo-preview-actions">
-                <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()}>Change</Button>
-                <Button type="button" variant="secondary" onClick={removeImage}>Remove</Button>
-              </div>
+        <p className="form-section-title"><span>01</span> Add photos</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {existingImages.map((image) => (
+            <div key={image.publicId} className="relative aspect-square overflow-hidden rounded-lg border border-slate-200">
+              <img src={image.url} alt="Saved photo" className="h-full w-full object-cover" />
+              <button type="button" onClick={() => removeExistingImage(image.publicId)} className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-slate-800 shadow" aria-label="Remove photo">
+                <Icon name="close" size={14} />
+              </button>
             </div>
-          ) : (
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="photo-dropzone-content">
-              <span className="photo-dropzone-icon"><Icon name="sparkle" size={19} /></span>
-              <strong>Drop in a clear photo</strong>
-              <small>JPG, PNG, WEBP, or GIF · up to 5 MB</small>
-            </button>
+          ))}
+          {newPhotos.map((photo) => (
+            <div key={photo.url} className="relative aspect-square overflow-hidden rounded-lg border border-slate-200">
+              <img src={photo.url} alt="New photo preview" className="h-full w-full object-cover" />
+              <button type="button" onClick={() => removeNewPhoto(photo.url)} className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-slate-800 shadow" aria-label="Remove photo">
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          ))}
+          {canAddPhoto && (
+            <div className="photo-dropzone col-span-2 flex flex-col gap-2 sm:col-span-2">
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="photo-dropzone-content">
+                <span className="photo-dropzone-icon"><Icon name="sparkle" size={19} /></span>
+                <strong>{photoCount === 0 ? 'Add clear photos' : 'Add another photo'}</strong>
+                <small>Up to {MAX_ITEM_IMAGES} · JPG, PNG, WEBP or GIF · 5 MB each</small>
+              </button>
+              <Button type="button" variant="secondary" onClick={() => cameraInputRef.current?.click()}>Take a photo</Button>
+            </div>
           )}
-          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageChange} className="hidden" />
         </div>
+        <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageChange} className="hidden" />
+        <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageChange} className="hidden" />
       </section>
 
       <section className="form-section">
@@ -146,12 +175,6 @@ const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormP
           <div className="form-field">
             <FormInput id="itemDate" label={type === 'LOST' ? 'Date lost' : 'Date found'} type="date" required value={itemDate} onChange={(event) => setItemDate(event.target.value)} />
           </div>
-          <div className="form-field">
-            <label htmlFor="status">Report status</label>
-            <select id="status" value={status} onChange={(event) => setStatus(event.target.value as ItemStatus)}>
-              {ITEM_STATUSES.map((itemStatus) => <option key={itemStatus} value={itemStatus}>{itemStatus[0]}{itemStatus.slice(1).toLowerCase()}</option>)}
-            </select>
-          </div>
           <div className="form-field form-field--full">
             <label htmlFor="description">Helpful details</label>
             <textarea id="description" required minLength={10} maxLength={1000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Color, brand, unique marks, and exactly where it was lost or found…" />
@@ -159,8 +182,19 @@ const ItemForm = ({ type, initialItem, submitting = false, onSubmit }: ItemFormP
         </div>
       </section>
 
+      {type === 'FOUND' && (
+        <section className="form-section">
+          <p className="form-section-title"><span>03</span> Ownership check (optional)</p>
+          <p className="mb-3 text-sm text-slate-600">Ask something only the real owner would know. Claimants must answer it; only you and campus guards see the expected answer.</p>
+          <div className="form-grid form-grid--two">
+            <FormInput id="verificationQuestion" label="Question for claimants" maxLength={200} value={verificationQuestion} onChange={(event) => setVerificationQuestion(event.target.value)} placeholder="e.g. What's the lock-screen wallpaper?" />
+            <FormInput id="verificationSecret" label="Expected answer (private)" maxLength={200} required={Boolean(verificationQuestion.trim())} value={verificationSecret} onChange={(event) => setVerificationSecret(event.target.value)} placeholder="e.g. A golden retriever" />
+          </div>
+        </section>
+      )}
+
       <section className="form-section">
-        <p className="form-section-title"><span>03</span> Contact &amp; publish</p>
+        <p className="form-section-title"><span>{type === 'FOUND' ? '04' : '03'}</span> Contact &amp; publish</p>
         <div className="form-grid">
           <FormInput id="contactInfo" label="Best way to reach you" required maxLength={160} value={contactInfo} onChange={(event) => setContactInfo(event.target.value)} placeholder="Email, phone number, or hostel room" />
         </div>

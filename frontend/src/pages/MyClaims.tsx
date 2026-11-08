@@ -1,15 +1,12 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/MyClaims.tsx
- */
-
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getMyClaimsRequest, withdrawClaimRequest } from '../api/claims';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
 import StatusBadge from '../components/items/StatusBadge';
+import ClaimThread from '../components/claims/ClaimThread';
+import PickupCode from '../components/claims/PickupCode';
+import { useAuth } from '../hooks/useAuth';
 import type { Claim, ClaimStatus } from '../types/claim';
 import type { ItemStatus, ItemType } from '../types/item';
 import { getErrorMessage } from '../utils/getErrorMessage';
@@ -27,6 +24,7 @@ const formatDate = (value: string) =>
   }).format(new Date(value));
 
 const MyClaims = () => {
+  const { user } = useAuth();
   const [claims, setClaims] = useState<Claim[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -69,7 +67,7 @@ const MyClaims = () => {
 
   const visibleClaims = claims.filter((claim) => {
     if (filter === 'ALL') return true;
-    return typeof claim.item !== 'string' && claim.item.type === filter;
+    return typeof claim.item === 'object' && claim.item !== null && claim.item.type === filter;
   });
 
   return (
@@ -129,7 +127,7 @@ const MyClaims = () => {
         ) : (
           <div className="mt-6 space-y-4">
             {visibleClaims.map((claim) => {
-              const item = typeof claim.item === 'string' ? null : claim.item;
+              const item = typeof claim.item === 'object' ? claim.item : null;
               return (
                 <article key={claim._id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -167,6 +165,17 @@ const MyClaims = () => {
 
                   {claim.message && <p className="mt-4 rounded-md bg-slate-50 p-3 text-sm text-slate-700">{claim.message}</p>}
                   {claim.decisionNote && <p className="mt-3 text-sm text-rose-600">Decision note: {claim.decisionNote}</p>}
+                  {claim.verificationAnswer && <p className="mt-3 text-sm text-slate-600">Your answer to the ownership question: <strong>{claim.verificationAnswer}</strong></p>}
+
+                  {claim.status === 'ACCEPTED' && claim.pickupCode && !claim.completedAt && (
+                    <PickupCode code={claim.pickupCode} atDesk={item?.custody === 'AT_DESK'} />
+                  )}
+                  {claim.completedAt && (
+                    <p className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">Handed over on {formatDate(claim.completedAt)}.</p>
+                  )}
+                  {item && (claim.status === 'PENDING' || (claim.status === 'ACCEPTED' && !claim.completedAt)) && (
+                    <ClaimThread claimId={claim._id} currentUserId={user?.id} canPost />
+                  )}
 
                   {claim.status === 'PENDING' && (
                     <div className="mt-5 border-t border-slate-100 pt-4">

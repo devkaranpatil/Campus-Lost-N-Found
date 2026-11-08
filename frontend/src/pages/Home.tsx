@@ -1,12 +1,6 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/Home.tsx
- */
-
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getItemsRequest } from '../api/items';
+import { getItemsPageRequest } from '../api/items';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import EmptyState from '../components/common/EmptyState';
@@ -32,14 +26,10 @@ const Home = () => {
 
   useEffect(() => {
     let cancelled = false;
-    getItemsRequest()
-      .then((items) => {
-        if (cancelled) return;
-        setRecent(
-          [...items]
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-            .slice(0, 4)
-        );
+    // The API returns newest first, so the first page of 4 is all we need.
+    getItemsPageRequest({}, 1, 4)
+      .then(({ items }) => {
+        if (!cancelled) setRecent(items);
       })
       .catch(() => setRecent([]))
       .finally(() => !cancelled && setLoading(false));

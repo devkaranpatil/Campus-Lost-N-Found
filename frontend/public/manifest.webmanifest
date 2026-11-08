@@ -1,0 +1,20 @@
+{
+  "name": "CampusFind - Campus Lost & Found",
+  "short_name": "CampusFind",
+  "description": "Report, find and claim lost items on campus.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#11291e",
+  "theme_color": "#11291e",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Report a lost item", "url": "/report/lost" },
+    { "name": "Report a found item", "url": "/report/found" },
+    { "name": "Alerts", "url": "/notifications" }
+  ]
+}

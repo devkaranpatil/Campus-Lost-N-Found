@@ -1,9 +1,3 @@
-/**
- * Defines the Mongoose schema and model for User.model.ts.
- *
- * File: backend/src/models/User.model.ts
- */
-
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
@@ -14,6 +8,9 @@ export interface IUser extends Document {
   email: string;
   password: string;
   role: UserRole;
+  tokenVersion: number;
+  /** false until the address is confirmed; missing on legacy accounts (treated as verified). */
+  emailVerified?: boolean;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -46,6 +43,14 @@ const userSchema = new Schema<IUser>(
       enum: ['USER', 'ADMIN'],
       default: 'USER',
     },
+    // Embedded in every JWT; incrementing it revokes all issued tokens.
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    // No default on purpose: accounts created before verification existed
+    // have no value and are treated as verified (see isEmailVerified).
+    emailVerified: Boolean,
   },
   { timestamps: true }
 );
@@ -65,6 +70,10 @@ userSchema.methods.comparePassword = async function (
 ): Promise<boolean> {
   return bcrypt.compare(candidate, this.password);
 };
+
+/** Legacy accounts (no emailVerified field) count as verified. */
+export const isEmailVerified = (user: Pick<IUser, 'emailVerified'>) =>
+  user.emailVerified !== false;
 
 const User: Model<IUser> = mongoose.model<IUser>('User', userSchema);
 

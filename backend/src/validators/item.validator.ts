@@ -1,19 +1,12 @@
-/**
- * Contains request validation rules for item.
- *
- * File: backend/src/validators/item.validator.ts
- */
-
 import {
   CAMPUS_LOCATIONS,
   ITEM_CATEGORIES,
-  ITEM_STATUSES,
   ITEM_TYPES,
   type CampusLocation,
   type ItemCategory,
-  type ItemStatus,
   type ItemType,
 } from '../models/Item.model';
+import { readString } from './helpers';
 
 export interface ItemInput {
   title: string;
@@ -22,8 +15,9 @@ export interface ItemInput {
   category: ItemCategory;
   location: CampusLocation;
   itemDate: Date;
-  status?: ItemStatus;
   contactInfo: string;
+  verificationQuestion?: string;
+  verificationSecret?: string;
 }
 
 const isOneOf = <T extends readonly string[]>(
@@ -32,9 +26,6 @@ const isOneOf = <T extends readonly string[]>(
 ): value is T[number] => {
   return typeof value === 'string' && allowed.includes(value);
 };
-
-const readString = (value: unknown) =>
-  typeof value === 'string' ? value.trim() : '';
 
 export const validateItemInput = (
   body: Record<string, unknown>,
@@ -93,11 +84,9 @@ export const validateItemInput = (
     errors.push('Date is required');
   }
 
-  if (isOneOf(body.status, ITEM_STATUSES)) {
-    data.status = body.status;
-  } else if (body.status !== undefined) {
-    errors.push('Please select a valid status');
-  }
+  // `status` is deliberately not accepted here: new reports always start
+  // OPEN, CLAIMED only happens by accepting a claim, and manual changes go
+  // through PATCH /api/items/:id/status. Any status in the body is ignored.
 
   const contactInfo = readString(body.contactInfo);
   if (contactInfo) {
@@ -107,6 +96,18 @@ export const validateItemInput = (
   }
   if (contactInfo && contactInfo.length > 160) {
     errors.push('Contact information cannot exceed 160 characters');
+  }
+
+  // Optional ownership check: a public question plus the private answer.
+  // Sending an empty string clears it.
+  for (const [field, label] of [
+    ['verificationQuestion', 'Verification question'],
+    ['verificationSecret', 'Verification answer'],
+  ] as const) {
+    if (body[field] === undefined) continue;
+    const value = readString(body[field]);
+    if (value.length > 200) errors.push(`${label} cannot exceed 200 characters`);
+    data[field] = value || undefined;
   }
 
   return { valid: errors.length === 0, errors, data };

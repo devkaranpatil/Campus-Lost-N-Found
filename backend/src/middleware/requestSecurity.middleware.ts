@@ -1,31 +1,27 @@
-/**
- * Provides Express middleware for request security, auth, file uploads, and error handling.
- *
- * File: backend/src/middleware/requestSecurity.middleware.ts
- */
-
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../utils/AppError';
+import { getAllowedOrigins } from '../config/env';
 
 const unsafeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const attempts = new Map<string, { count: number; resetAt: number }>();
 
 /** Reject browser state-changing requests from an untrusted Origin. */
 export const enforceOrigin = (req: Request, _res: Response, next: NextFunction) => {
   const origin = req.get('origin');
   if (origin && unsafeMethods.has(req.method)) {
-    const allowed = (process.env.FRONTEND_URL || 'http://localhost:5173')
-      .split(',')
-      .map((value) => value.trim());
-    if (!allowed.includes(origin)) {
+    if (!getAllowedOrigins().includes(origin)) {
       throw new AppError(403, 'Request origin is not allowed');
     }
   }
   next();
 };
 
-/** Small dependency-free limiter for authentication and other abuse-prone APIs. */
+/**
+ * Small dependency-free, in-memory, per-IP limiter for abuse-prone APIs.
+ * Each call creates its own counter table, so separate limits never share counts.
+ */
 export const rateLimit = (windowMs: number, max: number) => {
+  const attempts = new Map<string, { count: number; resetAt: number }>();
+
   return (req: Request, _res: Response, next: NextFunction) => {
     const now = Date.now();
     if (attempts.size > 10000) {

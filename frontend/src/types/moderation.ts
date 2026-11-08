@@ -1,9 +1,3 @@
-/**
- * TypeScript interface and type declarations used by the frontend.
- *
- * File: frontend/src/types/moderation.ts
- */
-
 import type { Item } from './item';
 import type { User } from './user';
 
@@ -30,7 +24,8 @@ export type ModerationStatus = (typeof MODERATION_STATUSES)[number];
 
 export interface ModerationReport {
   _id: string;
-  item: Pick<Item, '_id' | 'title' | 'type' | 'category' | 'location' | 'status' | 'image'> | string;
+  /** null once the report has been deleted */
+  item: Pick<Item, '_id' | 'title' | 'type' | 'category' | 'location' | 'status' | 'image'> | string | null;
   reportedBy: (Pick<User, 'id' | 'name' | 'email' | 'role'> & { _id?: string }) | string;
   reason: ReportReason;
   details?: string;

@@ -1,11 +1,5 @@
-/**
- * Provides frontend API wrappers and auth request handling for the client.
- *
- * File: frontend/src/api/claims.ts
- */
-
 import api from './axios';
-import type { Claim, ClaimPayload } from '../types/claim';
+import type { Claim, ClaimMessage, ClaimPayload } from '../types/claim';
 import type { Item } from '../types/item';
 
 interface ClaimResponse {
@@ -59,4 +53,20 @@ export const rejectClaimRequest = async (
 
 export const withdrawClaimRequest = async (id: string): Promise<void> => {
   await api.delete(`/claims/${id}`);
+};
+
+export const getClaimMessagesRequest = async (claimId: string): Promise<ClaimMessage[]> => {
+  const { data } = await api.get<{ messages: ClaimMessage[] }>(`/claims/${claimId}/messages`);
+  return data.messages;
+};
+
+export const sendClaimMessageRequest = async (claimId: string, body: string): Promise<ClaimMessage> => {
+  const { data } = await api.post<{ message: ClaimMessage }>(`/claims/${claimId}/messages`, { body });
+  return data.message;
+};
+
+/** Reporter (or guard) confirms the handover with the claimant's pickup code. */
+export const completeHandoverRequest = async (claimId: string, pickupCode: string): Promise<Item> => {
+  const { data } = await api.post<{ item: Item }>(`/claims/${claimId}/complete`, { pickupCode });
+  return data.item;
 };

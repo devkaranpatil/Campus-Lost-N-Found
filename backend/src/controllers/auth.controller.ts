@@ -1,33 +1,32 @@
-/**
- * Implements route handlers for auth operations.
- *
- * File: backend/src/controllers/auth.controller.ts
- */
-
 import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
-import User from "../models/User.model";
+import User, { type IUser, isEmailVerified } from "../models/User.model";
 import { AppError } from "../utils/AppError";
 import {
   generateAccessToken,
   generateRefreshToken,
+  tokenMatchesUser,
   verifyRefreshToken,
 } from "../utils/generateToken";
 import {
   validateLoginInput,
+  validateNewPassword,
   validateRegisterInput,
 } from "../validators/auth.validator";
+import {
+  consumeAuthToken,
+  issueAuthToken,
+  RESET_PASSWORD_TTL_MS,
+  VERIFY_EMAIL_TTL_MS,
+} from "../services/authToken.service";
+import { appUrl, sendEmail } from "../services/email.service";
 
-const toPublicUser = (user: {
-  _id: unknown;
-  name: string;
-  email: string;
-  role: string;
-}) => ({
+const toPublicUser = (user: Pick<IUser, "_id" | "name" | "email" | "role" | "emailVerified">) => ({
   id: String(user._id),
   name: user.name,
   email: user.email,
   role: user.role,
+  emailVerified: isEmailVerified(user),
 });
 
 /**
@@ -48,12 +47,27 @@ const toPublicUser = (user: {
  * switching back to httpOnly cookies (with SameSite=Lax/Strict, same-site
  * by construction) would be the more defensive option.
  */
-const issueTokens = (user: { id: string; role: string }) => {
-  const payload = { id: user.id, role: user.role as "USER" | "ADMIN" };
+const issueTokens = (user: Pick<IUser, "_id" | "role" | "tokenVersion">) => {
+  const payload = {
+    id: String(user._id),
+    role: user.role,
+    ver: user.tokenVersion ?? 0,
+  };
   return {
     accessToken: generateAccessToken(payload),
     refreshToken: generateRefreshToken(payload),
   };
+};
+
+const sendVerificationEmail = async (user: Pick<IUser, "_id" | "name" | "email">) => {
+  const token = await issueAuthToken(String(user._id), "VERIFY_EMAIL", VERIFY_EMAIL_TTL_MS);
+  await sendEmail({
+    to: user.email,
+    subject: "Confirm your Campus Lost & Found email",
+    text: `Hi ${user.name},\n\nConfirm your email address to start posting reports and claims:\n${appUrl(`/verify-email?token=${token}`)}\n\nThis link expires in 24 hours.\n\nCampus Lost & Found`,
+  }).catch((error: unknown) => {
+    console.error("Could not send verification email:", (error as Error).message);
+  });
 };
 
 // @route  POST /api/auth/register
@@ -71,10 +85,10 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
     throw new AppError(409, "An account with this email already exists");
   }
 
-  const user = await User.create({ name, email, password });
-  const publicUser = toPublicUser(user);
+  const user = await User.create({ name, email, password, emailVerified: false });
+  await sendVerificationEmail(user);
 
-  res.status(201).json({ user: publicUser, ...issueTokens(publicUser) });
+  res.status(201).json({ user: toPublicUser(user), ...issueTokens(user) });
 });
 
 // @route  POST /api/auth/login
@@ -102,8 +116,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw new AppError(403, 'This account is not authorised for guard access');
   }
 
-  const publicUser = toPublicUser(user);
-  res.status(200).json({ user: publicUser, ...issueTokens(publicUser) });
+  res.status(200).json({ user: toPublicUser(user), ...issueTokens(user) });
 });
 
 // @route  POST /api/auth/refresh
@@ -127,19 +140,35 @@ export const refresh = asyncHandler(async (req: Request, res: Response) => {
   if (!user) {
     throw new AppError(401, "Not authorized, user no longer exists");
   }
+  if (!tokenMatchesUser(decoded, user)) {
+    throw new AppError(401, "Not authorized, session has been signed out");
+  }
 
-  const publicUser = toPublicUser(user);
   // Rotate both tokens on every refresh.
-  res.status(200).json({ user: publicUser, ...issueTokens(publicUser) });
+  res.status(200).json({ user: toPublicUser(user), ...issueTokens(user) });
 });
 
 // @route  POST /api/auth/logout
 // @access Public
-export const logout = asyncHandler(async (_req: Request, res: Response) => {
-  // Tokens are stateless (no server-side session/blacklist), so logging
-  // out is really just the client discarding its stored tokens. This
-  // endpoint exists for symmetry and as a hook if a token blacklist is
-  // added later.
+// body: { refreshToken?: string }
+export const logout = asyncHandler(async (req: Request, res: Response) => {
+  // Bumping tokenVersion revokes every access and refresh token issued to
+  // this user (signs out all devices), so a copied token stops working as
+  // soon as the owner logs out. A missing/invalid token is not an error:
+  // the client clears its own tokens either way.
+  const token = typeof req.body?.refreshToken === "string" ? req.body.refreshToken : "";
+  if (token) {
+    try {
+      const decoded = verifyRefreshToken(token);
+      await User.updateOne(
+        { _id: decoded.id, tokenVersion: decoded.ver ?? 0 },
+        { $inc: { tokenVersion: 1 } },
+      );
+    } catch {
+      // Expired or forged token - nothing to revoke.
+    }
+  }
+
   res.status(200).json({ message: "Logged out successfully" });
 });
 
@@ -148,4 +177,90 @@ export const logout = asyncHandler(async (_req: Request, res: Response) => {
 export const getMe = asyncHandler(async (req: Request, res: Response) => {
   // req.user is guaranteed to exist here because this route is behind `protect`
   res.status(200).json({ user: toPublicUser(req.user!) });
+});
+
+// @route  POST /api/auth/verify-email
+// @access Public - body: { token }
+export const verifyEmail = asyncHandler(async (req: Request, res: Response) => {
+  const token = typeof req.body.token === "string" ? req.body.token.trim() : "";
+  const userId = await consumeAuthToken(token, "VERIFY_EMAIL");
+  if (!userId) {
+    throw new AppError(400, "This verification link is invalid or has expired");
+  }
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { emailVerified: true } },
+    { returnDocument: "after" },
+  );
+  if (!user) {
+    throw new AppError(400, "This verification link is invalid or has expired");
+  }
+
+  res.status(200).json({ user: toPublicUser(user), message: "Email verified" });
+});
+
+// @route  POST /api/auth/resend-verification
+// @access Private
+export const resendVerification = asyncHandler(async (req: Request, res: Response) => {
+  const user = req.user!;
+  if (isEmailVerified(user)) {
+    res.status(200).json({ message: "Your email is already verified" });
+    return;
+  }
+
+  await sendVerificationEmail(user);
+  res.status(200).json({ message: "Verification email sent" });
+});
+
+// @route  POST /api/auth/forgot-password
+// @access Public - body: { email }
+export const forgotPassword = asyncHandler(async (req: Request, res: Response) => {
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+
+  // Always the same answer, so this can't be used to find registered emails.
+  const reply = { message: "If an account exists for that email, a reset link is on its way" };
+  if (!email) {
+    res.status(200).json(reply);
+    return;
+  }
+
+  const user = await User.findOne({ email });
+  if (user) {
+    const token = await issueAuthToken(String(user._id), "RESET_PASSWORD", RESET_PASSWORD_TTL_MS);
+    await sendEmail({
+      to: user.email,
+      subject: "Reset your Campus Lost & Found password",
+      text: `Hi ${user.name},\n\nSomeone asked to reset your password. If it was you, open this link within an hour:\n${appUrl(`/reset-password?token=${token}`)}\n\nIf it wasn't you, you can ignore this email.\n\nCampus Lost & Found`,
+    }).catch((error: unknown) => {
+      console.error("Could not send reset email:", (error as Error).message);
+    });
+  }
+
+  res.status(200).json(reply);
+});
+
+// @route  POST /api/auth/reset-password
+// @access Public - body: { token, password, confirmPassword }
+export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
+  const errors = validateNewPassword(req.body.password, req.body.confirmPassword);
+  if (errors.length > 0) {
+    throw new AppError(400, errors.join(", "));
+  }
+
+  const token = typeof req.body.token === "string" ? req.body.token.trim() : "";
+  const userId = await consumeAuthToken(token, "RESET_PASSWORD");
+  const user = userId ? await User.findById(userId) : null;
+  if (!user) {
+    throw new AppError(400, "This reset link is invalid or has expired");
+  }
+
+  user.password = req.body.password;
+  // The link proved the person controls the inbox.
+  user.emailVerified = true;
+  // Sign out every existing session - whoever knew the old password is out.
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+  await user.save();
+
+  res.status(200).json({ message: "Password updated - please sign in with your new password" });
 });

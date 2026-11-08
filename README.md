@@ -1,14 +1,59 @@
 # Campus Lost & Found
 
-Phase 1 scaffold: React + TypeScript frontend, Express + TypeScript backend, MongoDB connection.
+React + TypeScript frontend, Express + TypeScript backend, MongoDB.
 
 ## Structure
 
 ```
-campus-lost-found/
-├── backend/     Express + TypeScript API
-└── frontend/    React + TypeScript (Vite)
+backend/src/
+├── app.ts, server.ts   Express app and startup (env check, DB, dev guard seed)
+├── config/             env validation, allowed origins, DB connection
+├── routes/             URL → controller wiring, auth guards
+├── controllers/        request handlers (auth, items, claims + messages, admin desk,
+│                       moderation, notifications)
+├── services/           image storage + photo hashing, matching, alerts + live stream,
+│                       email, expiry sweep, analytics, audit log, auth tokens
+├── models/             Mongoose schemas
+├── validators/         request-body validation
+├── middleware/         auth, uploads, errors, rate limit / origin check
+├── utils/              AppError, JWT helpers, permissions, dev guard seed
+└── scripts/            CLI tools (make-admin)
+backend/tests/          node:test suites (unit, HTTP, DB flows)
+
+frontend/src/
+├── api/                axios client + one module per backend resource
+├── pages/              one component per route
+├── components/         common/, items/, layout/, claims/, guard/
+├── context/ + hooks/   auth, theme and live-notification providers and their hooks
+├── routes/             ProtectedRoute / AdminRoute guards
+├── types/              shared TypeScript types
+└── utils/
 ```
+
+## Features
+
+- **Accounts**: email verification (unverified students can browse but not post),
+  password reset by email, optional campus-domain sign-up (`ALLOWED_EMAIL_DOMAINS`).
+- **Reports**: up to 4 photos each (or take one with the phone camera); found
+  reports can carry an ownership question whose answer only the finder and
+  guards see.
+- **Matching**: lost and found reports are matched both ways using synonyms
+  ("AirPods" = "earbuds") and photo similarity.
+- **Claims**: the finder is alerted to new claims; claimants are alerted to
+  decisions. Each claim has a private message thread. An accepted claim gets a
+  6-character pickup code (with QR) that the finder or guard enters at handover.
+- **Guard desk**: record found items handed in at the desk, look up pickup
+  codes, donate/dispose of unclaimed items, insights (return rate, median days
+  to return, hot spots, weekly volume) and an activity log of who did what.
+- **Expiry**: open reports with no activity for `REPORT_TTL_DAYS` (60) are
+  archived, with a reminder `REPORT_REMINDER_DAYS` (7) before; owners can keep
+  them open or reopen them.
+- **Live alerts**: alerts and messages arrive instantly (Server-Sent Events),
+  optional desktop notifications, and the app is installable (PWA) with an
+  offline shell.
+
+Without SMTP settings, emails (verification, reset, alerts) are printed to the
+backend console in development, so the links still work locally.
 
 ## Setup
 
@@ -57,7 +102,8 @@ Sign out and back in after the role is changed. On the login page, select
 endpoint reject non-admin users.
 
 For local development, the backend creates a demo guard account on startup:
-`guard@pict.edu` / `pict123`. This account is never created in production.
+`guard@pict.edu` / `pict123`. It is created only when `NODE_ENV=development`,
+and the Login page prefills it only in dev builds (`npm run dev`).
 
 ## Match alerts and email notifications
 
@@ -71,12 +117,26 @@ into `backend/.env` and provide your mail provider's SMTP host, port, user,
 password, and sender address. If SMTP is not configured or an email cannot be
 delivered, the in-app alert still remains available to the user.
 
-## Phase 1 Verification Checklist
+## Testing
 
-- [ ] `cd backend && npm run dev` logs `MongoDB connected: ...` and `Server running on port 5000`
-- [ ] Visiting `http://localhost:5000/api/health` in a browser returns a JSON status message
-- [ ] `cd frontend && npm run dev` starts without errors
-- [ ] Visiting `http://localhost:5173` shows the "Campus Lost & Found" page with a **green "connected"** badge (proves frontend → backend → CORS all work)
-- [ ] Stopping the backend and refreshing the frontend shows a **red "error"** badge (proves error handling works, not just the happy path)
+From `backend`:
 
-Once all boxes are checked, we're ready for Phase 2 (Authentication).
+```bash
+npm test          # unit + HTTP tests, no database needed
+npm run test:db   # end-to-end flows against a throwaway MongoDB database
+npm run typecheck
+```
+
+`test:db` uses `MONGO_URI_TEST` (default `mongodb://127.0.0.1:27017/clf-flows-test`),
+refuses to run unless the database name contains `test`, and drops it afterwards.
+
+From `frontend`: `npm run lint` and `npm run build`.
+
+## Security notes
+
+- Login and register are rate limited per IP (20 attempts / 15 min). Behind a
+  reverse proxy, set `TRUST_PROXY=1` so the limiter sees real client IPs.
+- Logging out revokes every token issued to that account (all devices).
+- Anonymous visitors don't see reporters' emails; claimant and return details
+  are visible only to the report owner and guards.
+- Uploads are checked by file content (JPEG, PNG, WebP or GIF only).

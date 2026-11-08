@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets - commit the .env.example files instead
+.env
+.env.*
+!.env.example
+
+# User-uploaded images
+backend/uploads/
+
+# Local knowledge graph
+graphify-out/

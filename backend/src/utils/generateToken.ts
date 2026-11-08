@@ -1,15 +1,11 @@
-/**
- * Shared backend utility helpers used across the application.
- *
- * File: backend/src/utils/generateToken.ts
- */
-
 import jwt, { SignOptions } from 'jsonwebtoken';
 import type { UserRole } from '../models/User.model';
 
 export interface JwtPayload {
   id: string;
   role: UserRole;
+  /** Must match User.tokenVersion; bumping it on logout revokes every token. */
+  ver: number;
 }
 
 const getJwtSecret = (
@@ -25,7 +21,7 @@ const getJwtSecret = (
 };
 
 /**
- * Signs a JWT containing the user's id and role.
+ * Signs a JWT containing the user's id, role and token version.
  * Keeping the payload minimal (no email/name) reduces what leaks
  * if a token is ever decoded outside the app.
  */
@@ -58,3 +54,7 @@ export const verifyAccessToken = (token: string): JwtPayload => {
 export const verifyRefreshToken = (token: string): JwtPayload => {
   return jwt.verify(token, getJwtSecret('JWT_REFRESH_SECRET')) as JwtPayload;
 };
+
+/** Tokens issued before tokenVersion existed carry no `ver`; treat them as 0. */
+export const tokenMatchesUser = (decoded: JwtPayload, user: { tokenVersion?: number }) =>
+  (decoded.ver ?? 0) === (user.tokenVersion ?? 0);

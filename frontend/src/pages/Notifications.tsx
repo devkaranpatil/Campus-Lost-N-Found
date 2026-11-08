@@ -1,19 +1,15 @@
-/**
- * Frontend page component rendered by the application router.
- *
- * File: frontend/src/pages/Notifications.tsx
- */
-
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
+import Icon, { type IconName } from '../components/common/Icon';
 import {
   getNotificationsRequest,
   markAllNotificationsReadRequest,
   markNotificationReadRequest,
 } from '../api/notifications';
-import type { Notification } from '../types/notification';
+import { useNotifications } from '../hooks/useNotifications';
+import { notificationLink, type Notification, type NotificationType } from '../types/notification';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 const formatDate = (value: string) =>
@@ -25,19 +21,27 @@ const formatDate = (value: string) =>
     minute: '2-digit',
   }).format(new Date(value));
 
-const getItemId = (item: Notification['sourceItem']) =>
-  typeof item === 'string' ? item : item?._id;
+const TYPE_META: Record<NotificationType, { icon: IconName; action: string }> = {
+  MATCH_FOUND: { icon: 'sparkle', action: 'View found item' },
+  CLAIM_RECEIVED: { icon: 'clipboard', action: 'Review claim' },
+  CLAIM_ACCEPTED: { icon: 'check', action: 'See pickup code' },
+  CLAIM_REJECTED: { icon: 'x-circle', action: 'View my claims' },
+  MESSAGE_RECEIVED: { icon: 'mail', action: 'Open conversation' },
+  ITEM_AT_DESK: { icon: 'shield', action: 'See pickup code' },
+  ITEM_RETURNED: { icon: 'check', action: 'View my claims' },
+  REPORT_EXPIRING: { icon: 'calendar', action: 'Keep it open' },
+  REPORT_ARCHIVED: { icon: 'box', action: 'Manage report' },
+};
 
 const Notifications = () => {
+  const { subscribe, refreshUnread, desktopAlerts, enableDesktopAlerts } = useNotifications();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [markingAll, setMarkingAll] = useState(false);
-  const loaded = useRef(false);
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     setError('');
-    setLoading(true);
     try {
       const result = await getNotificationsRequest();
       setNotifications(result.notifications);
@@ -46,13 +50,20 @@ const Notifications = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
     void loadNotifications();
-  }, []);
+  }, [loadNotifications]);
+
+  // New alerts appear here as they arrive.
+  useEffect(
+    () =>
+      subscribe((event) => {
+        if (event.event === 'notification') void loadNotifications();
+      }),
+    [subscribe, loadNotifications]
+  );
 
   const markRead = async (notification: Notification) => {
     if (notification.readAt) return;
@@ -63,6 +74,7 @@ const Notifications = () => {
           item._id === notification._id ? { ...item, readAt: new Date().toISOString() } : item
         )
       );
+      void refreshUnread();
     } catch (err) {
       setError(getErrorMessage(err, 'Could not update notification'));
     }
@@ -74,6 +86,7 @@ const Notifications = () => {
       await markAllNotificationsReadRequest();
       const readAt = new Date().toISOString();
       setNotifications((current) => current.map((item) => ({ ...item, readAt: item.readAt || readAt })));
+      void refreshUnread();
     } catch (err) {
       setError(getErrorMessage(err, 'Could not update notifications'));
     } finally {
@@ -90,14 +103,22 @@ const Notifications = () => {
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Alerts</p>
             <h1 className="mt-2 text-3xl font-semibold text-slate-950">Your notifications</h1>
-            <p className="mt-2 text-sm text-slate-600">We alert you when a newly reported found item may match one of your lost reports.</p>
+            <p className="mt-2 text-sm text-slate-600">Matches for your lost reports, claim decisions, messages and reminders - updated live.</p>
           </div>
-          {unreadCount > 0 && (
-            <Button variant="secondary" loading={markingAll} onClick={() => void markAllRead()}>
-              Mark all as read
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {desktopAlerts === 'default' && (
+              <Button variant="secondary" onClick={() => void enableDesktopAlerts()}>Enable desktop alerts</Button>
+            )}
+            {unreadCount > 0 && (
+              <Button variant="secondary" loading={markingAll} onClick={() => void markAllRead()}>
+                Mark all as read
+              </Button>
+            )}
+          </div>
         </div>
+        {desktopAlerts === 'denied' && (
+          <p className="mt-3 text-xs text-slate-500">Desktop alerts are blocked for this site in your browser settings.</p>
+        )}
 
         {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
 
@@ -107,23 +128,23 @@ const Notifications = () => {
           ) : notifications.length === 0 ? (
             <EmptyState
               title="No alerts yet"
-              message="When we find a likely match for one of your lost reports, it will appear here and can also be sent to your email."
+              message="When a found item may match your lost report, someone claims your report, or a claim is decided, it will appear here and can also be sent to your email."
               action={<Link to="/report/lost"><Button>Report a lost item</Button></Link>}
             />
           ) : (
             notifications.map((notification) => {
-              const itemId = getItemId(notification.sourceItem);
+              const meta = TYPE_META[notification.type] ?? TYPE_META.MATCH_FOUND;
               return (
                 <article
                   key={notification._id}
-                  className={`rounded-lg border p-5 shadow-sm transition ${
-                    notification.readAt ? 'border-slate-200 bg-white' : 'border-slate-300 bg-slate-100'
-                  }`}
+                  className={`rounded-lg border bg-white p-5 shadow-sm ${notification.readAt ? 'border-slate-200' : 'border-slate-900'}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 gap-3">
-                      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm text-white" aria-hidden="true">!</span>
-                      <div>
+                      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white" aria-hidden="true">
+                        <Icon name={meta.icon} size={16} />
+                      </span>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="font-semibold text-slate-950">{notification.title}</h2>
                           {!notification.readAt && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">New</span>}
@@ -132,11 +153,9 @@ const Notifications = () => {
                         <p className="mt-2 text-xs text-slate-400">{formatDate(notification.createdAt)}</p>
                       </div>
                     </div>
-                    {itemId && (
-                      <Link to={`/items/${itemId}`} onClick={() => void markRead(notification)}>
-                        <Button variant="secondary">View found item</Button>
-                      </Link>
-                    )}
+                    <Link to={notificationLink(notification)} onClick={() => void markRead(notification)}>
+                      <Button variant="secondary">{meta.action}</Button>
+                    </Link>
                   </div>
                 </article>
               );

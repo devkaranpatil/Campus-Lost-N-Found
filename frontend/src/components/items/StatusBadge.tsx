@@ -1,9 +1,3 @@
-/**
- * Reusable React UI component used by the frontend pages.
- *
- * File: frontend/src/components/items/StatusBadge.tsx
- */
-
 import type { ItemStatus, ItemType } from '../../types/item';
 
 interface StatusBadgeProps {
@@ -15,6 +9,7 @@ const statusStyles: Record<ItemStatus, string> = {
   OPEN: 'status-badge--open',
   CLAIMED: 'status-badge--claimed',
   RETURNED: 'status-badge--returned',
+  ARCHIVED: 'status-badge--archived',
 };
 
 const typeStyles: Record<ItemType, string> = {

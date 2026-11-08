@@ -7,14 +7,11 @@ import StatusBadge from '../components/items/StatusBadge';
 import ClaimThread from '../components/claims/ClaimThread';
 import PickupCode from '../components/claims/PickupCode';
 import { useAuth } from '../hooks/useAuth';
-import type { Claim, ClaimStatus } from '../types/claim';
-import type { ItemStatus, ItemType } from '../types/item';
+import type { Claim } from '../types/claim';
+import type { ItemType } from '../types/item';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 type ClaimFilter = 'ALL' | ItemType;
-
-const claimBadgeStatus = (status: ClaimStatus): ItemStatus =>
-  status === 'PENDING' ? 'OPEN' : status === 'ACCEPTED' ? 'CLAIMED' : 'RETURNED';
 
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat('en-IN', {
@@ -133,10 +130,7 @@ const MyClaims = () => {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <StatusBadge status={claimBadgeStatus(claim.status)} />
-                        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          {claim.status}
-                        </span>
+                        <StatusBadge claim={claim.status} />
                         {item && (
                           <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                             {item.type === 'LOST' ? 'Lost report' : 'Found report'}

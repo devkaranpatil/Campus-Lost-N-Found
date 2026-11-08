@@ -46,9 +46,16 @@ const fields = (payload: Partial<ItemPayload>) => {
   return row;
 };
 
+/**
+ * Signed-out visitors may read reports but not claims or secrets, and asking
+ * PostgREST to embed a table the role can't read fails the whole request.
+ */
+const signedIn = async () => Boolean((await supabase.auth.getSession()).data.session);
+const listSelect = async (): Promise<string> => (await signedIn() ? ITEM_WITH_CLAIMS_SELECT : ITEM_SELECT);
+
 /** One page of reports, newest first. Owners and guards also get claim details (RLS decides). */
 export const getItemsPageRequest = async (filters: ItemFilters = {}, page = 1, limit = 24): Promise<ItemPage> => {
-  let query = supabase.from('items').select(ITEM_WITH_CLAIMS_SELECT, { count: 'exact' });
+  let query = supabase.from('items').select(await listSelect(), { count: 'exact' });
   if (filters.type) query = query.eq('type', filters.type);
   if (filters.category) query = query.eq('category', filters.category);
   if (filters.location) query = query.eq('location', filters.location);
@@ -58,7 +65,7 @@ export const getItemsPageRequest = async (filters: ItemFilters = {}, page = 1, l
   if (filters.search?.trim()) query = query.textSearch('search', filters.search.trim(), { type: 'websearch', config: 'english' });
   const from = (page - 1) * limit;
   const result = await query.order('created_at', { ascending: false }).range(from, from + limit - 1);
-  const rows = check(result) as ItemRow[];
+  const rows = check(result) as unknown as ItemRow[];
   const total = result.count ?? rows.length;
   return { items: rows.map(toItem), page, limit, total, totalPages: Math.max(Math.ceil(total / limit), 1) };
 };
@@ -88,7 +95,7 @@ export const getMyItemsRequest = async (): Promise<Item[]> => {
 
 export const getItemRequest = async (id: string): Promise<Item> => {
   const row = check(
-    await supabase.from('items').select(`${ITEM_WITH_CLAIMS_SELECT}, item_secrets(verification_secret)`).eq('id', id).maybeSingle()
+    await supabase.from('items').select((await signedIn() ? `${ITEM_WITH_CLAIMS_SELECT}, item_secrets(verification_secret)` : ITEM_SELECT) as string).eq('id', id).maybeSingle()
   ) as ItemRow | null;
   if (!row) throw new ApiError('Report not found');
   return toItem(row);

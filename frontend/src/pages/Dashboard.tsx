@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getMyClaimsRequest, withdrawClaimRequest } from '../api/claims';
+import { getIncomingClaimsRequest, getMyClaimsRequest, withdrawClaimRequest } from '../api/claims';
 import { deleteItemRequest, getMyItemsRequest } from '../api/items';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
@@ -8,7 +8,7 @@ import Icon from '../components/common/Icon';
 import ItemCard from '../components/items/ItemCard';
 import StatusBadge from '../components/items/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
-import type { Claim, ClaimStatus } from '../types/claim';
+import type { Claim } from '../types/claim';
 import type { Item, ItemStatus } from '../types/item';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
@@ -18,9 +18,6 @@ const STATUS_TABS: { label: string; value: ItemStatus | 'ALL' }[] = [
   { label: 'Claimed', value: 'CLAIMED' },
   { label: 'Returned', value: 'RETURNED' },
 ];
-
-const claimBadgeStatus = (status: ClaimStatus): ItemStatus =>
-  status === 'PENDING' ? 'OPEN' : status === 'ACCEPTED' ? 'CLAIMED' : 'RETURNED';
 
 const formatDate = (value: string) => new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric',
@@ -37,6 +34,7 @@ const Dashboard = () => {
   const [claimsLoading, setClaimsLoading] = useState(true);
   const [claimsError, setClaimsError] = useState('');
   const [withdrawingId, setWithdrawingId] = useState('');
+  const [incoming, setIncoming] = useState<Claim[]>([]);
 
   const loadItems = async () => {
     setError('');
@@ -49,7 +47,11 @@ const Dashboard = () => {
   const loadMyClaims = async () => {
     setClaimsError('');
     setClaimsLoading(true);
-    try { setMyClaims(await getMyClaimsRequest()); }
+    try {
+      const [mine, onMyReports] = await Promise.all([getMyClaimsRequest(), getIncomingClaimsRequest()]);
+      setMyClaims(mine);
+      setIncoming(onMyReports);
+    }
     catch (err) { setClaimsError(getErrorMessage(err, 'Could not load your claims')); }
     finally { setClaimsLoading(false); }
   };
@@ -111,7 +113,7 @@ const Dashboard = () => {
         <div className="dashboard-metrics">
           <div className="metric-card metric-card--brand"><span className="metric-icon"><Icon name="file" size={19} /></span><span><small>Reports on the desk</small><strong>{items.length}</strong><em>All your posts</em></span></div>
           <div className="metric-card metric-card--teal"><span className="metric-icon"><Icon name="sparkle" size={19} /></span><span><small>Still open</small><strong>{statusCounts.OPEN || 0}</strong><em>Waiting for a match</em></span></div>
-          <div className="metric-card metric-card--amber"><span className="metric-icon"><Icon name="clipboard" size={19} /></span><span><small>Active claims</small><strong>{activeClaims.length}</strong><em>Need your attention</em></span></div>
+          <div className="metric-card metric-card--amber"><span className="metric-icon"><Icon name="clipboard" size={19} /></span><span><small>Claims to review</small><strong>{incoming.length}</strong><em>{incoming.length ? 'Someone asked about your report' : `${activeClaims.length} of yours in progress`}</em></span></div>
           <Link to="/notifications" className="metric-card metric-card--dark"><span className="metric-icon"><Icon name="bell" size={19} /></span><span><small>Keep looking</small><strong>Alerts</strong><em>View your likely matches <Icon name="arrow-right" size={12} /></em></span></Link>
         </div>
 
@@ -152,6 +154,32 @@ const Dashboard = () => {
           </div>
         </section>
 
+        {incoming.length > 0 && (
+          <section className="dashboard-section dashboard-claims-section">
+            <div className="dashboard-section-head">
+              <div><p className="section-eyebrow">Waiting on you</p><h2>Claims on your reports</h2><p>Check each answer, then accept the right person or turn the claim down.</p></div>
+            </div>
+            <div className="claim-summary-list">
+              {incoming.map((claim) => {
+                const claimItem = typeof claim.item === 'object' ? claim.item : null;
+                return (
+                  <article key={claim._id} className="claim-summary-card">
+                    <span className="claim-summary-icon"><Icon name="user" size={18} /></span>
+                    <div className="claim-summary-copy">
+                      <div><StatusBadge claim={claim.status} /></div>
+                      <h3>{claim.studentName} wants {claimItem?.title || 'your report'}</h3>
+                      <p>Asked {formatDate(claim.createdAt)}{claim.message ? ` · “${claim.message}”` : ''}</p>
+                    </div>
+                    <div className="claim-summary-actions">
+                      {claimItem && <Link to={`/items/${claimItem._id}/manage`}><Button>Review claim</Button></Link>}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <section className="dashboard-section dashboard-claims-section">
           <div className="dashboard-section-head">
             <div><p className="section-eyebrow">Requests you have made</p><h2>Claims in motion</h2><p>Track every request and withdraw one while it is still pending.</p></div>
@@ -162,7 +190,7 @@ const Dashboard = () => {
           {claimsLoading ? (
             <div className="claims-loading" />
           ) : myClaims.length === 0 ? (
-            <EmptyState title="No claims yet" message="When you ask to claim an item—or someone asks about one of yours—it will show up here." action={<Link to="/browse"><Button variant="secondary">Explore reports</Button></Link>} />
+            <EmptyState title="No claims yet" message="When you ask to claim an item, the request and its progress show up here." action={<Link to="/browse"><Button variant="secondary">Explore reports</Button></Link>} />
           ) : (
             <div className="claim-summary-list">
               {[...activeClaims, ...pastClaims].map((claim) => {
@@ -171,7 +199,7 @@ const Dashboard = () => {
                   <article key={claim._id} className="claim-summary-card">
                     <span className="claim-summary-icon"><Icon name={claim.status === 'PENDING' ? 'clipboard' : claim.status === 'ACCEPTED' ? 'check' : 'file'} size={18} /></span>
                     <div className="claim-summary-copy">
-                      <div><StatusBadge status={claimBadgeStatus(claim.status)} /><span className="claim-summary-status">{claim.status}</span></div>
+                      <div><StatusBadge claim={claim.status} /></div>
                       <h3>{claimItem?.title || 'Report no longer available'}</h3>
                       <p>Submitted {formatDate(claim.createdAt)}{claim.decisionNote ? ` · ${claim.decisionNote}` : ''}</p>
                     </div>

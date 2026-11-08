@@ -1,37 +1,42 @@
+import type { ClaimStatus } from '../../types/claim';
 import type { ItemStatus, ItemType } from '../../types/item';
 
 interface StatusBadgeProps {
   status?: ItemStatus;
   type?: ItemType;
+  /** A claim's own state; never shown as an item status. */
+  claim?: ClaimStatus;
 }
 
-const statusStyles: Record<ItemStatus, string> = {
-  OPEN: 'status-badge--open',
-  CLAIMED: 'status-badge--claimed',
-  RETURNED: 'status-badge--returned',
-  ARCHIVED: 'status-badge--archived',
+const statusBadges: Record<ItemStatus, [string, string]> = {
+  OPEN: ['Open', 'status-badge--open'],
+  CLAIMED: ['Claimed', 'status-badge--claimed'],
+  RETURNED: ['Returned', 'status-badge--returned'],
+  ARCHIVED: ['Archived', 'status-badge--archived'],
 };
 
-const typeStyles: Record<ItemType, string> = {
-  LOST: 'status-badge--lost',
-  FOUND: 'status-badge--found',
+const typeBadges: Record<ItemType, [string, string]> = {
+  LOST: ['Lost', 'status-badge--lost'],
+  FOUND: ['Found', 'status-badge--found'],
 };
 
-const StatusBadge = ({ status, type }: StatusBadgeProps) => {
-  const label = status || type;
-  const className = status
-    ? statusStyles[status]
-    : type
-      ? typeStyles[type]
-      : 'bg-slate-100 text-slate-600 ring-slate-200';
+const claimBadges: Record<ClaimStatus, [string, string]> = {
+  PENDING: ['Pending review', 'status-badge--claimed'],
+  ACCEPTED: ['Accepted', 'status-badge--open'],
+  REJECTED: ['Not accepted', 'status-badge--rejected'],
+  WITHDRAWN: ['Withdrawn', 'status-badge--archived'],
+};
 
-  return (
-    <span
-      className={`status-badge ${className}`}
-    >
-      {label}
-    </span>
-  );
+const StatusBadge = ({ status, type, claim }: StatusBadgeProps) => {
+  const [label, className] = claim
+    ? claimBadges[claim]
+    : status
+      ? statusBadges[status]
+      : type
+        ? typeBadges[type]
+        : ['', ''];
+
+  return <span className={`status-badge ${className}`}>{label}</span>;
 };
 
 export default StatusBadge;

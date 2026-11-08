@@ -36,6 +36,18 @@ export const getMyClaimsRequest = async (): Promise<Claim[]> => {
   return (rows as ClaimRow[]).map(toClaim);
 };
 
+/** Pending claims other students made on the caller's own reports. */
+export const getIncomingClaimsRequest = async (): Promise<Claim[]> => {
+  const userId = (await supabase.auth.getUser()).data.user?.id ?? '';
+  const rows = check(await supabase
+    .from('claims')
+    .select(`*, items!inner(${ITEM_SELECT}), claim_codes(pickup_code)`)
+    .eq('items.reporter_id', userId)
+    .eq('status', 'PENDING')
+    .order('created_at', { ascending: false }));
+  return (rows as ClaimRow[]).map(toClaim);
+};
+
 export const getClaimsForItemRequest = async (itemId: string): Promise<Claim[]> => {
   const rows = check(await supabase.from('claims').select(CLAIM_SELECT).eq('item_id', itemId).order('created_at', { ascending: false }));
   return (rows as ClaimRow[]).map(toClaim);

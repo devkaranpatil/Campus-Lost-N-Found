@@ -125,7 +125,7 @@ const ManageReport = () => {
     <article key={claim._id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2"><StatusBadge status={claim.status === 'ACCEPTED' ? 'CLAIMED' : claim.status === 'PENDING' ? 'OPEN' : 'RETURNED'} /><span className="text-xs font-semibold text-slate-500">{claim.status}</span></div>
+          <div className="flex items-center gap-2"><StatusBadge claim={claim.status} /></div>
           <h2 className="mt-3 font-semibold text-slate-950">{claim.studentName}{claim.rollNumber ? ` (${claim.rollNumber})` : ''}</h2>
           <p className="mt-1 text-sm text-slate-500">Submitted {formatDate(claim.createdAt)}</p>
         </div>

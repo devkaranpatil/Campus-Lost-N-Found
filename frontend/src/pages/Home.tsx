@@ -1,170 +1,175 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { getItemsPageRequest } from '../api/items';
 import Button from '../components/common/Button';
-import Icon from '../components/common/Icon';
+import Icon, { type IconName } from '../components/common/Icon';
 import EmptyState from '../components/common/EmptyState';
+import MatchStage from '../components/home/MatchStage';
+import ReturnJourney from '../components/home/ReturnJourney';
+import { useAuth } from '../hooks/useAuth';
 import type { Item } from '../types/item';
+import './home.css';
 
-const steps = [
-  { n: '01', title: 'Report', copy: 'Report what you lost or found.' },
-  { n: '02', title: 'Discover', copy: 'Browse reports around campus.' },
-  { n: '03', title: 'Match', copy: 'Receive relevant match alerts.' },
-  { n: '04', title: 'Return', copy: 'Complete the claim and hand-off.' },
+const EASE = [0.16, 1, 0.3, 1] as const;
+
+const benefits: { icon: IconName; title: string; copy: string }[] = [
+  { icon: 'location', title: 'Campus-specific', copy: "Built around PICT's buildings, labs and hostels, not a generic form." },
+  { icon: 'sparkle', title: 'Matches by meaning', copy: '“Black brolly near the canteen” finds “dark umbrella, food court”.' },
+  { icon: 'key', title: 'Proof before handover', copy: 'Owners answer a question only they would know, then pick up with a one-time code.' },
+  { icon: 'bell', title: 'Alerts that reach you', copy: 'Get told the moment a report looks like yours, in the app or by email.' },
 ];
 
-const benefits = [
-  { icon: 'location' as const, title: 'Campus-specific', copy: "Built around PICT's buildings, labs and hostels, not a generic form." },
-  { icon: 'plus' as const, title: 'Easy reporting', copy: 'Post a lost or found item in under a minute.' },
-  { icon: 'bell' as const, title: 'Match alerts', copy: 'Get notified when a report looks like a fit.' },
-  { icon: 'clipboard' as const, title: 'Claim tracking', copy: 'Know exactly where every claim stands.' },
-];
+const HEADLINE = ['Lost', 'something', 'on', 'campus?'];
 
 const Home = () => {
+  const { user } = useAuth();
+  const { hash } = useLocation();
+  const reduceMotion = useReducedMotion();
   const [recent, setRecent] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const reportTarget = user ? '/report/lost' : '/register';
+  const reportLabel = user ? 'Report an item' : 'Get started free';
+
   useEffect(() => {
     let cancelled = false;
-    // The API returns newest first, so the first page of 4 is all we need.
+    // Newest first, so the first page of 4 is all the strip needs.
     getItemsPageRequest({}, 1, 4)
-      .then(({ items }) => {
-        if (!cancelled) setRecent(items);
-      })
-      .catch(() => setRecent([]))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
+      .then(({ items }) => { if (!cancelled) setRecent(items); })
+      .catch(() => { if (!cancelled) setRecent([]); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, []);
 
-  return (
-    <main className="app-page home-page">
-      <section className="page-frame">
-        <div className="home-hero">
-          <div className="home-hero-content">
-            <p className="home-overline">PICT lost &amp; found</p>
-            <h1 className="home-title">Lost something on campus?<br /><em>Let&rsquo;s get it back.</em></h1>
-            <p className="home-copy">
-              CampusFind helps PICT students report lost and found items, discover relevant reports,
-              and safely reconnect belongings with their owners.
-            </p>
-            <div className="hero-actions">
-              <Link to="/login">
-                <Button icon={<Icon name="plus" size={16} />}>Report an item</Button>
-              </Link>
-              <Link to="/browse">
-                <Button variant="secondary" icon={<Icon name="search" size={16} />}>Browse reports</Button>
-              </Link>
-            </div>
-          </div>
+  // Router links like /#how-it-works don't scroll on their own.
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [hash, reduceMotion]);
 
-          <div className="home-hero-panel" aria-label="Recent campus reports">
-            {loading ? (
-              <div className="hero-case-stack">
-                {[0, 1, 2].map((i) => <div className="hero-case hero-case--loading" key={i} />)}
-              </div>
-            ) : recent.length > 0 ? (
-              <div className="hero-case-stack">
-                {recent.slice(0, 3).map((item) => (
-                  <Link to={`/items/${item._id}`} className="hero-case" key={item._id}>
-                    <span className="hero-case-art"><Icon name={item.type === 'LOST' ? 'search' : 'box'} size={22} /></span>
-                    <span>
-                      <p>{item.type === 'LOST' ? 'Lost report' : 'Found report'}</p>
-                      <strong>{item.title}</strong>
-                      <small>{item.location}</small>
-                    </span>
-                    <span className="hero-case-status">{item.status}</span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="hero-case-empty">
-                <Icon name="box" size={22} />
-                <p>No reports yet, be the first to post one.</p>
-              </div>
-            )}
-            <p className="hero-trust"><span><Icon name="shield" size={15} /></span> A trusted hand-off starts here.</p>
-          </div>
+  const rise: Variants = {
+    hidden: { opacity: 0, y: reduceMotion ? 0 : 18 },
+    show: (i: number = 0) => ({ opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE, delay: reduceMotion ? 0 : i * 0.07 } }),
+  };
+
+  return (
+    <main className="app-page hm-page">
+      <section className="hm-hero">
+        <div className="hm-hero-copy">
+          <h1 className="hm-title">
+            <span className="sr-only">Lost something on campus? Let’s get it back.</span>
+            <span aria-hidden="true">
+              {HEADLINE.map((word, index) => (
+                <span className="hm-word" key={word}>
+                  <motion.span
+                    initial={{ y: reduceMotion ? 0 : '105%' }}
+                    animate={{ y: 0 }}
+                    transition={{ duration: 0.8, ease: EASE, delay: reduceMotion ? 0 : 0.08 + index * 0.07 }}
+                  >
+                    {word}
+                  </motion.span>
+                </span>
+              ))}
+              <br />
+              <span className="hm-word">
+                <motion.em
+                  initial={{ y: reduceMotion ? 0 : '105%' }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.8, ease: EASE, delay: reduceMotion ? 0 : 0.45 }}
+                >
+                  Let’s get it back.
+                </motion.em>
+              </span>
+            </span>
+          </h1>
+
+          <motion.p className="hm-lede" variants={rise} initial="hidden" animate="show" custom={6}>
+            Report what you lost or found, get matched with the right person, and hand it over safely at the
+            guard desk. Made for PICT.
+          </motion.p>
+
+          <motion.div className="hero-actions" variants={rise} initial="hidden" animate="show" custom={7}>
+            <Link to={reportTarget}><Button icon={<Icon name="plus" size={16} />}>{reportLabel}</Button></Link>
+            <Link to="/browse"><Button variant="secondary" icon={<Icon name="search" size={16} />}>Browse reports</Button></Link>
+          </motion.div>
         </div>
 
-        <section className="home-section" id="how-it-works">
-          <div className="section-heading">
-            <div>
-              <p className="section-eyebrow">How it works</p>
-              <h2>Four steps, one returned item</h2>
-            </div>
-          </div>
-          <div className="home-steps home-steps--landing">
-            {steps.map((step) => (
-              <div className="home-step" key={step.n}>
-                <span>{step.n}</span>
-                <div><strong>{step.title}</strong><small>{step.copy}</small></div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="home-section">
-          <div className="section-heading">
-            <div>
-              <p className="section-eyebrow">Why CampusFind</p>
-              <h2>Built for how PICT actually loses things</h2>
-            </div>
-          </div>
-          <div className="category-grid">
-            {benefits.map((b) => (
-              <div className="category-card category-card--static" key={b.title}>
-                <span><Icon name={b.icon} size={18} /></span>
-                <strong>{b.title}</strong>
-                <small>{b.copy}</small>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="home-section">
-          <div className="section-heading">
-            <div>
-              <p className="section-eyebrow">Live around campus</p>
-              <h2>Fresh on the desk</h2>
-            </div>
-            <Link className="text-link" to="/browse">See all reports <Icon name="arrow-right" size={15} /></Link>
-          </div>
-          {loading ? (
-            <div className="live-feed">
-              {[0, 1].map((i) => <div className="live-report live-report--loading" key={i} />)}
-            </div>
-          ) : recent.length > 0 ? (
-            <div className="live-feed">
-              {recent.map((item) => (
-                <Link to={`/items/${item._id}`} className={`live-report live-report--${item.type.toLowerCase()}`} key={item._id}>
-                  <span className="live-report-mark"><Icon name={item.type === 'LOST' ? 'search' : 'box'} size={19} /></span>
-                  <span><span className="live-report-type">{item.type === 'LOST' ? 'Lost' : 'Found'}</span><strong>{item.title}</strong><small><Icon name="location" size={11} /> {item.location}</small></span>
-                  <Icon name="arrow-up-right" size={17} />
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon="box"
-              title="Nothing posted yet"
-              message="Reports from around campus will show up here as students post them."
-              action={<Link to="/login"><Button icon={<Icon name="plus" size={16} />}>Report an item</Button></Link>}
-            />
-          )}
-        </section>
-
-        <section className="home-final-cta">
-          <div>
-            <h2>Lost something?<br />Start looking.</h2>
-            <div className="hero-actions">
-              <Link to="/browse"><Button variant="secondary">Browse reports</Button></Link>
-              <Link to="/login"><Button>Report an item</Button></Link>
-            </div>
-          </div>
-        </section>
+        <motion.div
+          className="hm-hero-stage"
+          initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.9, ease: EASE, delay: reduceMotion ? 0 : 0.25 }}
+        >
+          <MatchStage />
+        </motion.div>
       </section>
+
+      <section className="hm-section hm-fresh" aria-labelledby="fresh-title">
+        <div className="hm-section-head">
+          <h2 id="fresh-title">Fresh on the desk</h2>
+          <Link className="text-link" to="/browse">See all reports <Icon name="arrow-right" size={15} /></Link>
+        </div>
+        {loading ? (
+          <div className="hm-fresh-grid">
+            {[0, 1, 2, 3].map((i) => <div className="hm-fresh-card hm-fresh-card--loading" key={i} />)}
+          </div>
+        ) : recent.length > 0 ? (
+          <motion.div className="hm-fresh-grid" initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.3 }}>
+            {recent.map((item, index) => (
+              <motion.div key={item._id} variants={rise} custom={index}>
+                <Link to={`/items/${item._id}`} className={`hm-fresh-card hm-fresh-card--${item.type.toLowerCase()}`}>
+                  <span className="hm-fresh-type">
+                    <Icon name={item.type === 'LOST' ? 'search' : 'box'} size={14} /> {item.type === 'LOST' ? 'Lost' : 'Found'}
+                  </span>
+                  <strong>{item.title}</strong>
+                  <small><Icon name="location" size={12} /> {item.location}</small>
+                  <span className="hm-fresh-go"><Icon name="arrow-up-right" size={17} /></span>
+                </Link>
+              </motion.div>
+            ))}
+          </motion.div>
+        ) : (
+          <EmptyState
+            icon="box"
+            title="Nothing posted yet"
+            message="Reports from around campus show up here as students post them."
+            action={<Link to={reportTarget}><Button icon={<Icon name="plus" size={16} />}>Post the first report</Button></Link>}
+          />
+        )}
+      </section>
+
+      <ReturnJourney />
+
+      <section className="hm-section hm-why" aria-labelledby="why-title">
+        <h2 id="why-title">Built for how PICT actually loses things.</h2>
+        <motion.ul className="hm-why-list" initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.25 }}>
+          {benefits.map((benefit, index) => (
+            <motion.li key={benefit.title} variants={rise} custom={index}>
+              <span className="hm-why-icon"><Icon name={benefit.icon} size={18} /></span>
+              <div>
+                <strong>{benefit.title}</strong>
+                <p>{benefit.copy}</p>
+              </div>
+            </motion.li>
+          ))}
+        </motion.ul>
+      </section>
+
+      <motion.section
+        className="hm-final"
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.4 }}
+        transition={{ duration: 0.7, ease: EASE }}
+      >
+        <h2>Lost something? Start looking.</h2>
+        <p>The sooner it is reported, the sooner the person holding it can find you.</p>
+        <div className="hero-actions">
+          <Link to={reportTarget}><Button icon={<Icon name="plus" size={16} />}>{reportLabel}</Button></Link>
+          <Link to="/browse"><Button variant="secondary">Browse reports</Button></Link>
+        </div>
+      </motion.section>
 
       <footer className="home-footer">
         <div className="home-footer-inner">
@@ -172,11 +177,10 @@ const Home = () => {
             <strong>CampusFind</strong>
             <p>PICT Lost &amp; Found</p>
           </div>
-          <nav>
+          <nav aria-label="Footer">
             <Link to="/browse">Browse</Link>
-            <a href="#how-it-works">How It Works</a>
-            <Link to="/login">Sign In</Link>
-            <Link to="/register">Create Account</Link>
+            <Link to="/#how-it-works">How it works</Link>
+            {user ? <Link to="/account">Your account</Link> : <><Link to="/login">Sign in</Link><Link to="/register">Create account</Link></>}
           </nav>
         </div>
       </footer>

@@ -24,6 +24,7 @@ import Account from './pages/Account';
 import VerifyEmail from './pages/VerifyEmail';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import NotFound from './pages/NotFound';
 
 const AppRoutes = () => {
   const { pathname } = useLocation();
@@ -59,6 +60,8 @@ const AppRoutes = () => {
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<GuardDashboard />} />
           </Route>
+
+          <Route path="*" element={<NotFound />} />
           </Routes>
           {/* Inside .app-content so the helper picks up the theme mappings. */}
           {!authPage && <AssistantChat />}

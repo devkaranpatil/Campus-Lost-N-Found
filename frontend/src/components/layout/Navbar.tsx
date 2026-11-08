@@ -1,10 +1,10 @@
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { useTheme } from '../../hooks/useTheme';
 import { useNotifications } from '../../hooks/useNotifications';
 import Icon, { type IconName } from '../common/Icon';
 import Logo from '../common/Logo';
 import TopNav from './TopNav';
+import UserMenu from './UserMenu';
 
 type NavItem = {
   to: string;
@@ -28,7 +28,6 @@ const studentGroups: NavGroup[] = [
   {
     caption: 'My activity',
     items: [
-      { to: '/dashboard', label: 'My reports', icon: 'file' },
       { to: '/notifications', label: 'Alerts', icon: 'bell' },
       { to: '/claims', label: 'My claims', icon: 'clipboard' },
     ],
@@ -66,28 +65,15 @@ const guardMobileItems: NavItem[] = [
 ];
 
 const Navbar = () => {
-  const { user, logout, loading } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { user, loading } = useAuth();
   const { unreadCount } = useNotifications();
   const unreadLabel = unreadCount > 99 ? '99+' : String(unreadCount);
-  const navigate = useNavigate();
   const { pathname } = useLocation();
 
   if (pathname === '/login' || pathname === '/register') return null;
   if (!loading && !user) return <TopNav />;
 
-  const handleLogout = async () => {
-    await logout();
-    navigate('/');
-  };
-
   const isAdmin = user?.role === 'ADMIN';
-  const initials = user?.name
-    .split(' ')
-    .map((name) => name[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
   const groups = isAdmin ? guardGroups : studentGroups;
   const visibleMobileItems = isAdmin ? guardMobileItems : mobileItems;
   const reportTarget = user ? '/report/lost' : '/login';
@@ -137,28 +123,7 @@ const Navbar = () => {
             <span className="sidebar-help-icon"><Icon name="shield" size={16} /></span>
             <div><strong>Better together</strong><small>Every report helps someone get home.</small></div>
           </div>
-          <button type="button" className="sidebar-link sidebar-control" onClick={toggleTheme}>
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
-            <span>{theme === 'dark' ? 'Use light theme' : 'Use dark theme'}</span>
-          </button>
-
-          {loading ? null : user ? (
-            <div className="sidebar-profile-wrap">
-              <Link className="sidebar-profile" to="/account">
-                <span className="avatar">{initials}</span>
-                <span><strong>{user.name}</strong><small>{user.role === 'ADMIN' ? 'Campus security' : 'Campus member'}</small></span>
-              </Link>
-              <button type="button" className="profile-logout" onClick={() => void handleLogout()} aria-label="Log out">
-                <Icon name="log-out" size={17} />
-              </button>
-            </div>
-          ) : (
-            <div className="sidebar-guest">
-              <p>Post reports, receive match alerts, and help your campus.</p>
-              <Link to="/login">Sign in</Link>
-              <Link to="/register">Create free account</Link>
-            </div>
-          )}
+          {!loading && <UserMenu placement="up" showName />}
         </div>
       </aside>
 

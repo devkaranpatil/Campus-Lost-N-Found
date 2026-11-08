@@ -1,30 +1,26 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { resetPasswordRequest } from '../api/auth';
-import { clearTokens } from '../api/tokenStore';
 import Button from '../components/common/Button';
 import FormInput from '../components/common/FormInput';
 import { useAuth } from '../hooks/useAuth';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
+/** The emailed reset link opens this page with a short-lived recovery session. */
 const ResetPassword = () => {
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token') || '';
   const { setUser } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState(token ? '' : 'This link is missing its token. Request a new one.');
+  const [error, setError] = useState('');
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
     setError('');
     try {
-      setMessage(await resetPasswordRequest({ token, password, confirmPassword }));
-      // The server signed every session out; reflect that here too.
-      clearTokens();
+      setMessage(await resetPasswordRequest({ password, confirmPassword }));
       setUser(null);
     } catch (err) {
       setError(getErrorMessage(err, 'Could not reset your password'));
@@ -47,7 +43,7 @@ const ResetPassword = () => {
             <FormInput id="password" label="New password" type="password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} />
             <FormInput id="confirmPassword" label="Confirm new password" type="password" required minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <Button type="submit" loading={submitting} disabled={!token} className="w-full">Update password</Button>
+            <Button type="submit" loading={submitting} className="w-full">Update password</Button>
             <p className="text-xs text-slate-500">Updating your password signs you out on every device.</p>
           </form>
         )}

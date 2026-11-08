@@ -6,6 +6,7 @@ import Button from '../components/common/Button';
 import Logo from '../components/common/Logo';
 import Icon from '../components/common/Icon';
 import { getErrorMessage } from '../utils/getErrorMessage';
+import { resendVerificationRequest } from '../api/auth';
 
 // The demo guard account only exists on development backends, so its
 // credentials are prefilled in dev builds only and never shipped to production.
@@ -18,6 +19,8 @@ const Login = () => {
   const [searchParams] = useSearchParams();
 
   const guardLogin = searchParams.get('mode') === 'guard';
+  const registeredEmail = searchParams.get('registered');
+  const [resendStatus, setResendStatus] = useState('');
   const [email, setEmail] = useState(guardLogin ? demoGuard?.email ?? '' : '');
   const [password, setPassword] = useState(guardLogin ? demoGuard?.password ?? '' : '');
   const [error, setError] = useState('');
@@ -94,6 +97,24 @@ const Login = () => {
             onChange={(e) => setPassword(e.target.value)}
             placeholder={guardLogin ? 'Enter your guard password' : 'Password'}
           />
+
+          {registeredEmail && !guardLogin && (
+            <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+              <p><strong>Check your inbox.</strong> We sent a confirmation link to {registeredEmail}. Click it, then sign in here.</p>
+              <button
+                type="button"
+                className="mt-2 text-xs font-semibold underline"
+                onClick={() => {
+                  resendVerificationRequest(registeredEmail)
+                    .then(setResendStatus)
+                    .catch((err) => setResendStatus(getErrorMessage(err, 'Could not resend - try again in a minute')));
+                }}
+              >
+                Resend the link
+              </button>
+              {resendStatus && <span className="ml-2 text-xs">{resendStatus}</span>}
+            </div>
+          )}
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 

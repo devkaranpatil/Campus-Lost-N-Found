@@ -9,6 +9,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "mongodb": "^7.0.0"
+    "@supabase/supabase-js": "2.119.0"
   }
 }

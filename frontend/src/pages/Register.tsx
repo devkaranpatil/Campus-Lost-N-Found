@@ -28,7 +28,8 @@ const Register = () => {
     setSubmitting(true);
     try {
       await register(name, email, password, confirmPassword);
-      navigate('/dashboard', { replace: true });
+      // Supabase emails a confirmation link; sign-in works once it's clicked.
+      navigate(`/login?registered=${encodeURIComponent(email)}`, { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Registration failed'));
     } finally {

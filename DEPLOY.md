@@ -1,49 +1,61 @@
-# Deploying Campus Lost & Found
+# Deploying Campus Lost & Found (Supabase)
 
-The app is two pieces: an Express API (`backend/`) and a static React build
-(`frontend/`). `render.yaml` describes both for [Render](https://render.com);
-any Node host plus any static host works the same way.
+The app is a static React build (`frontend/`) on top of Supabase: Postgres
+with row-level security, Auth, Storage, Realtime and two Edge Functions.
+Everything server-side lives in `supabase/`.
 
-## 1. Database: MongoDB Atlas
+This project shares its Supabase project (and therefore its user logins)
+with another app. Campus data is kept in its own `campus` schema; campus
+sign-ups get a profile, and existing users join the first time they sign in.
 
-1. Create a free cluster at <https://www.mongodb.com/atlas>.
-2. Add a database user and allow your host's outbound IPs (or `0.0.0.0/0`).
-3. Copy the connection string into `MONGO_URI`, e.g.
-   `mongodb+srv://<user>:<password>@<cluster>/campus-lost-found`.
+## 1. Database, storage and functions
 
-On first start the API creates the indexes it needs (`syncIndexes`).
+Run from the repo root (CLI v3 targets the local stack unless you pass `--remote`):
 
-## 2. Photos: Cloudinary
+```bash
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase db push --remote          # migrations: schema, RLS, functions, bucket, cron job
+npx supabase functions deploy assistant embed-item --remote
+npx supabase db advisors --remote      # should report nothing
+```
 
-Most hosts wipe the local disk on every deploy, so set `CLOUDINARY_URL`
-(`cloudinary://<api-key>:<api-secret>@<cloud-name>`, from the Cloudinary
-dashboard). Photos then go to the `campus-lost-found/items` folder. Without it,
-photos are written to `backend/uploads` (fine locally, lost on redeploy).
+## 2. Dashboard settings (one time)
 
-## 3. Email (verification, password reset, alerts)
+- **Data API > Exposed schemas**: add `campus`.
+- **Authentication > URL configuration**: set the Site URL to the deployed
+  frontend and add `https://<your-site>/**` to the redirect URLs.
+- **Authentication > Sign In / Providers > Email**: keep "Confirm email" on.
+- **Authentication > Hooks > Before User Created**: Postgres function
+  `campus_private.hook_before_user_created`. It only affects campus sign-ups.
+  Limit campus sign-ups to your domain with
+  `update campus_private.settings set value = '["pict.edu"]' where key = 'allowed_email_domains';`
+- **Authentication > SMTP**: Supabase's built-in sender is heavily rate-limited;
+  set a provider (e.g. Resend) before real students sign up.
 
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`.
-In production there is no console fallback: without SMTP, students cannot
-receive their verification link.
+## 3. First guard
 
-## 4. Render
+Sign up and confirm, then in the SQL editor:
 
-1. Push this repo to GitHub and choose **New > Blueprint** in Render.
-2. Fill in the `sync: false` variables:
-   - API: `MONGO_URI`, `FRONTEND_URL` (the static site URL), `CLOUDINARY_URL`,
-     SMTP settings, optionally `ALLOWED_EMAIL_DOMAINS=pict.edu`.
-   - Web: `VITE_API_BASE_URL` = `https://<api-service>.onrender.com/api`.
-3. Deploy. `TRUST_PROXY=1` is preset so per-IP rate limits see real clients.
+```sql
+update campus.profiles set role = 'ADMIN' where email = 'you@pict.edu';
+```
 
-## 5. After the first deploy
+After that, guards promote others from the People tab.
 
-- Register your own account, verify it, then promote it to guard from your
-  machine: `MONGO_URI=<atlas uri> npm run make-admin -- you@pict.edu`
-  (or from the guard UI once one guard exists).
-- The demo guard (`guard@pict.edu`) is never created when `NODE_ENV=production`.
+## 4. Frontend
 
-## Notes
+Any static host (Vercel, Netlify, Render static site). Build with:
 
-- Live alerts (Server-Sent Events) keep one connection per open tab. Run a
-  single API instance, or add a shared pub/sub (e.g. Redis) before scaling out.
-- The expiry sweep runs inside the API process every hour.
+```
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Serve `index.html` for every path (single-page app).
+
+## Not yet on the Supabase version
+
+- **Email and push delivery of alerts.** Alerts are created, shown in the app
+  and pushed live over Realtime (plus desktop notifications while the app is
+  open). Sending them by email or Web Push needs a dispatcher Edge Function.

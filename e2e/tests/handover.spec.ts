@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import path from 'path';
-import { PASSWORD, emailFor, registerViaApi, signIn, verifyEmail } from './helpers';
+import { PASSWORD, confirmationLinkFor, emailFor, registerViaApi, signIn } from './helpers';
 
 const PHOTO = path.join(__dirname, '..', 'fixtures', 'photo.png');
 
@@ -21,12 +21,12 @@ test('found item: report, claim, accept, desk handover', async ({ browser, reque
   await finder.locator('#password').fill(PASSWORD);
   await finder.locator('#confirmPassword').fill(PASSWORD);
   await finder.locator('form button[type=submit]').click();
-  await expect(finder).toHaveURL(/\/dashboard$/);
-  await expect(finder.getByRole('status')).toContainText('Confirm your email');
+  await expect(finder).toHaveURL(/\/login\?registered=/);
+  await expect(finder.getByRole('status')).toContainText('Check your inbox');
 
-  await verifyEmail(emailFor('Fiona'));
-  await finder.reload();
-  await expect(finder.getByText('Confirm your email')).toHaveCount(0);
+  // The real confirmation email (local Mailpit) signs the finder in.
+  await finder.goto(await confirmationLinkFor(emailFor('Fiona')));
+  await expect(finder.getByText(/Your email is confirmed/)).toBeVisible();
 
   // --- report a found item with a photo and an ownership question ----------
   await finder.goto('/report/found');
@@ -38,13 +38,12 @@ test('found item: report, claim, accept, desk handover', async ({ browser, reque
   await finder.locator('#verificationQuestion').fill('What name is on the sticker?');
   await finder.locator('#verificationSecret').fill('Omkar');
   await finder.locator('form button[type=submit]').click();
-  await expect(finder).toHaveURL(/\/items\/[a-f0-9]{24}$/);
+  await expect(finder).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
   const itemUrl = new URL(finder.url()).pathname;
   await expect(finder.locator('.case-file-media img')).toBeVisible();
 
   // --- the owner claims it, answering the question --------------------------
   await registerViaApi(request, 'Omkar');
-  await verifyEmail(emailFor('Omkar'));
   await signIn(owner, emailFor('Omkar'));
   await owner.goto(itemUrl);
   await owner.getByLabel('Contact number').fill('98765 00000');

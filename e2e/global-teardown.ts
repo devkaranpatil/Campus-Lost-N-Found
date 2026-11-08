@@ -1,13 +1,15 @@
-import { MongoClient } from 'mongodb';
-import { E2E_MONGO_URI } from './env';
+import { createClient } from '@supabase/supabase-js';
+import { SECRET_KEY, SUPABASE_URL } from './env';
 
-/** Drops the throwaway e2e database after the run. */
+/** Deletes every test account (and, by cascade, its campus data). */
 export default async function globalTeardown() {
-  const client = new MongoClient(E2E_MONGO_URI);
-  try {
-    await client.connect();
-    await client.db().dropDatabase();
-  } finally {
-    await client.close();
+  const admin = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
+  for (let page = 1; page < 20; page += 1) {
+    const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    const users = data?.users ?? [];
+    for (const user of users) {
+      if (user.email?.endsWith('@e2e.test')) await admin.auth.admin.deleteUser(user.id);
+    }
+    if (users.length < 200) break;
   }
 }

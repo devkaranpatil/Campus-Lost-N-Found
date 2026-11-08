@@ -1,5 +1,10 @@
 import { createContext } from 'react';
-import type { LiveEvent } from '../api/liveStream';
+
+/** A live event pushed over Supabase Realtime. */
+export interface LiveEvent {
+  event: 'notification' | 'message';
+  data: unknown;
+}
 
 export interface NotificationsContextValue {
   unreadCount: number;

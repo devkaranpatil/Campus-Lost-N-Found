@@ -1,22 +1,28 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { API_URL } from '../env';
-import { PASSWORD, emailFor, registerViaApi, verifyEmail } from './helpers';
+import { expect, test } from '@playwright/test';
+import { PUBLISHABLE_KEY, SUPABASE_URL } from '../env';
+import { PASSWORD, clientFor, emailFor, registerViaApi } from './helpers';
 
-/** A verified finder posts a found report straight through the API. */
-const postFoundReport = async (request: APIRequestContext, name: string, body: Record<string, string>) => {
-  await registerViaApi(request, name);
-  await verifyEmail(emailFor(name));
-  const login = await request.post(`${API_URL}/auth/login`, { data: { email: emailFor(name), password: PASSWORD } });
-  const { accessToken } = await login.json();
-  const created = await request.post(`${API_URL}/items`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    data: { type: 'FOUND', itemDate: new Date().toISOString().slice(0, 10), contactInfo: 'Guard desk', ...body },
+/** A finder posts a found report and runs embed-item, like the app does. */
+const postFoundReport = async (name: string, body: Record<string, string>) => {
+  await registerViaApi(null, name);
+  const client = await clientFor(name);
+  const { data, error } = await client
+    .from('items')
+    .insert({ type: 'FOUND', item_date: new Date().toISOString().slice(0, 10), contact_info: 'Guard desk', ...body })
+    .select('id')
+    .single();
+  expect(error).toBeNull();
+  const token = (await client.auth.getSession()).data.session!.access_token;
+  const embedded = await fetch(`${SUPABASE_URL}/functions/v1/embed-item`, {
+    method: 'POST',
+    headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ item_id: data!.id }),
   });
-  expect(created.status()).toBe(201);
+  expect(embedded.status).toBe(200);
 };
 
-test('campus map shows where reports are and filters the list', async ({ page, request }) => {
-  await postFoundReport(request, 'Mapper', {
+test('campus map shows where reports are and filters the list', async ({ page }) => {
+  await postFoundReport('Mapper', {
     title: 'Map test red umbrella',
     description: 'Red folding umbrella left near the library entrance',
     category: 'Accessories',
@@ -35,15 +41,14 @@ test('campus map shows where reports are and filters the list', async ({ page, r
   await expect(page.getByLabel('Filter by location')).not.toHaveValue('');
 });
 
-test('chat helper finds a match and pre-fills a lost report', async ({ page, request }) => {
-  await postFoundReport(request, 'Helper', {
+test('chat helper finds a match by meaning and pre-fills a lost report', async ({ page }) => {
+  await postFoundReport('Helper', {
     title: 'Grey Casio calculator',
     description: 'Grey Casio scientific calculator found on a library desk',
     category: 'Electronics',
     location: 'Library',
   });
-  await registerViaApi(request, 'Seeker');
-  await verifyEmail(emailFor('Seeker'));
+  await registerViaApi(null, 'Seeker');
   await page.goto('/login');
   await page.locator('input[type=email]').fill(emailFor('Seeker'));
   await page.locator('input[type=password]').fill(PASSWORD);

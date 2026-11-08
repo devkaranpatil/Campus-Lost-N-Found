@@ -1,29 +1,49 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { MongoClient } from 'mongodb';
-import { API_URL, E2E_MONGO_URI } from '../env';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { MAILPIT_URL, PUBLISHABLE_KEY, SECRET_KEY, SUPABASE_URL } from '../env';
 
 /** Unique per run, so reruns never collide with leftover accounts. */
 export const runId = Date.now().toString(36);
 export const emailFor = (name: string) => `${name.toLowerCase()}-${runId}@e2e.test`;
 export const PASSWORD = 'password123';
 
-/** Marks an account verified directly in the test database (stands in for clicking the emailed link). */
-export const verifyEmail = async (email: string) => {
-  const client = new MongoClient(E2E_MONGO_URI);
-  try {
-    await client.connect();
-    const result = await client.db().collection('users').updateOne({ email }, { $set: { emailVerified: true } });
-    expect(result.matchedCount).toBe(1);
-  } finally {
-    await client.close();
-  }
+const admin = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
+
+/** A confirmed campus account, created directly (stands in for sign-up + email link). */
+export const registerViaApi = async (_request: APIRequestContext | null, name: string) => {
+  const { error } = await admin.auth.admin.createUser({
+    email: emailFor(name),
+    password: PASSWORD,
+    email_confirm: true,
+    user_metadata: { app: 'campus', name },
+  });
+  expect(error).toBeNull();
 };
 
-export const registerViaApi = async (request: APIRequestContext, name: string) => {
-  const response = await request.post(`${API_URL}/auth/register`, {
-    data: { name, email: emailFor(name), password: PASSWORD, confirmPassword: PASSWORD },
-  });
-  expect(response.status()).toBe(201);
+/** Kept for older specs: accounts from registerViaApi are already confirmed. */
+export const verifyEmail = async (_email: string) => undefined;
+
+/** A supabase-js client signed in as a test user (for setting up data quickly). */
+export const clientFor = async (name: string): Promise<SupabaseClient> => {
+  const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false }, db: { schema: 'campus' } });
+  const { error } = await client.auth.signInWithPassword({ email: emailFor(name), password: PASSWORD });
+  expect(error).toBeNull();
+  return client;
+};
+
+/** The confirmation link Supabase emailed to this address (local Mailpit inbox). */
+export const confirmationLinkFor = async (email: string): Promise<string> => {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const search = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`).then((res) => res.json());
+    const id = search.messages?.[0]?.ID;
+    if (id) {
+      const message = await fetch(`${MAILPIT_URL}/api/v1/message/${id}`).then((res) => res.json());
+      const link = (message.Text as string).match(/https?:\/\/\S+verify\S+/)?.[0];
+      if (link) return link;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`No confirmation email for ${email}`);
 };
 
 export const signIn = async (page: Page, email: string, password = PASSWORD, guard = false) => {

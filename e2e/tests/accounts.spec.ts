@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { emailFor, registerViaApi, signIn, verifyEmail } from './helpers';
+import { emailFor, registerViaApi, signIn } from './helpers';
 
 test('account settings: rename, alert preferences, change password', async ({ page, request }) => {
   await registerViaApi(request, 'Priya');
-  await verifyEmail(emailFor('Priya'));
   await signIn(page, emailFor('Priya'));
 
   await page.goto('/account');
@@ -30,7 +29,6 @@ test('account settings: rename, alert preferences, change password', async ({ pa
 
 test('guard suspends a student, who can no longer sign in', async ({ browser, request }) => {
   await registerViaApi(request, 'Rohan');
-  await verifyEmail(emailFor('Rohan'));
 
   const guard = await (await browser.newContext()).newPage();
   await signIn(guard, '', '', true);
@@ -40,7 +38,7 @@ test('guard suspends a student, who can no longer sign in', async ({ browser, re
   await expect(guard.getByText(emailFor('Rohan'))).toBeVisible();
 
   guard.once('dialog', (dialog) => void dialog.accept('Repeated fake claims'));
-  await guard.getByRole('button', { name: 'Suspend' }).click();
+  await guard.getByRole('row', { name: new RegExp(emailFor('Rohan')) }).getByRole('button', { name: 'Suspend' }).click();
   await expect(guard.getByText(/^Suspended /)).toBeVisible();
 
   const student = await (await browser.newContext()).newPage();
@@ -48,5 +46,7 @@ test('guard suspends a student, who can no longer sign in', async ({ browser, re
   await student.locator('input[type=email]').fill(emailFor('Rohan'));
   await student.locator('input[type=password]').fill('password123');
   await student.locator('form button[type=submit]').click();
-  await expect(student.getByText(/suspended: Repeated fake claims/)).toBeVisible();
+  // Suspension is campus-only (the login is shared with another app): the
+  // student gets in but sees why they can't post.
+  await expect(student.getByRole('status')).toContainText('Repeated fake claims');
 });

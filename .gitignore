@@ -12,3 +12,8 @@ backend/uploads/
 
 # Local knowledge graph
 graphify-out/
+
+# Playwright output
+e2e/test-results/
+e2e/playwright-report/
+.playwright-mcp/

@@ -2,6 +2,7 @@ import { mkdir, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { Jimp } from 'jimp';
+import { v2 as cloudinary } from 'cloudinary';
 import { AppError } from '../utils/AppError';
 import type { ItemImage } from '../models/Item.model';
 import { getUploadsRoot } from '../config/env';
@@ -73,34 +74,59 @@ export const hammingDistance = (a: string, b: string) => {
   return count;
 };
 
-/** Writes an uploaded image to backend/uploads/items and returns its public URL. */
+/**
+ * Photos go to Cloudinary when CLOUDINARY_URL is set (needed on hosts with
+ * an ephemeral disk, e.g. Render or Vercel), otherwise to the local uploads
+ * folder. The SDK reads CLOUDINARY_URL from the environment itself.
+ */
+export const usingCloudinary = () => Boolean(process.env.CLOUDINARY_URL);
+
+const CLOUDINARY_FOLDER = 'campus-lost-found/items';
+
+const uploadToCloudinary = (buffer: Buffer) =>
+  new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
+    cloudinary.uploader
+      .upload_stream({ folder: CLOUDINARY_FOLDER, resource_type: 'image' }, (error, result) => {
+        if (error || !result) reject(error ?? new Error('Cloudinary upload failed'));
+        else resolve(result);
+      })
+      .end(buffer);
+  });
+
+/** Stores an uploaded image and returns its public URL, storage id and visual hash. */
 export const saveItemImage = async (file: Express.Multer.File): Promise<ItemImage> => {
   const extension = detectImageExtension(file.buffer);
   if (!extension) {
     throw new AppError(400, 'Images must be JPEG, PNG, WebP or GIF files');
   }
-  const publicId = `${randomUUID()}${extension}`;
+  const hash = await computeImageHash(file.buffer);
 
+  if (usingCloudinary()) {
+    const uploaded = await uploadToCloudinary(file.buffer);
+    return { url: uploaded.secure_url, publicId: uploaded.public_id, hash };
+  }
+
+  const publicId = `${randomUUID()}${extension}`;
   await mkdir(itemsDir(), { recursive: true });
   await writeFile(path.join(itemsDir(), publicId), file.buffer);
 
   const imageBaseUrl = process.env.IMAGE_BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
-  return {
-    url: `${imageBaseUrl}/uploads/items/${publicId}`,
-    publicId,
-    hash: await computeImageHash(file.buffer),
-  };
+  return { url: `${imageBaseUrl}/uploads/items/${publicId}`, publicId, hash };
 };
 
-/** Removes a stored item image. A missing file is not an error. */
-export const deleteItemImage = async (publicId?: string) => {
-  if (!publicId) return;
+/** Removes a stored item image from wherever it lives. A missing file is not an error. */
+export const deleteItemImage = async (image?: Pick<ItemImage, 'url' | 'publicId'>) => {
+  if (!image?.publicId) return;
 
   try {
-    await unlink(path.join(itemsDir(), path.basename(publicId)));
+    if (image.url.includes('res.cloudinary.com')) {
+      await cloudinary.uploader.destroy(image.publicId);
+      return;
+    }
+    await unlink(path.join(itemsDir(), path.basename(image.publicId)));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.error('Failed to delete local image:', (error as Error).message);
+      console.error('Failed to delete image:', (error as Error).message);
     }
   }
 };

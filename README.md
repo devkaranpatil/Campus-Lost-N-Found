@@ -19,6 +19,7 @@ backend/src/
 ├── utils/              AppError, JWT helpers, permissions, dev guard seed
 └── scripts/            CLI tools (make-admin)
 backend/tests/          node:test suites (unit, HTTP, DB flows)
+e2e/                    Playwright browser tests (own API + frontend + test DB)
 
 frontend/src/
 ├── api/                axios client + one module per backend resource
@@ -131,6 +132,23 @@ npm run typecheck
 refuses to run unless the database name contains `test`, and drops it afterwards.
 
 From `frontend`: `npm run lint` and `npm run build`.
+
+Browser tests (Playwright) start their own API and frontend against a
+throwaway database (`E2E_MONGO_URI`, default `clf-e2e-test`, dropped after):
+
+```bash
+cd e2e
+npm install
+npx playwright install chromium   # first time only
+npm test                          # or npm run test:headed to watch
+```
+
+CI (`.github/workflows/ci.yml`) runs all of the above on every push.
+
+## Deploying
+
+See [DEPLOY.md](DEPLOY.md): MongoDB Atlas, Cloudinary for photos, SMTP, and a
+Render blueprint (`render.yaml`).
 
 ## Security notes
 

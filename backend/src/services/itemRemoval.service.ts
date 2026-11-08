@@ -41,6 +41,6 @@ export const removeItem = async (
         },
       }
     ),
-    ...itemImages(item).map((image) => deleteItemImage(image.publicId)),
+    ...itemImages(item).map((image) => deleteItemImage(image)),
   ]);
 };

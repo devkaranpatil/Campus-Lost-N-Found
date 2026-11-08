@@ -1,0 +1,14 @@
+{
+  "name": "campus-lost-found-e2e",
+  "private": true,
+  "description": "Browser tests: start a throwaway API + frontend and click through real flows.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "mongodb": "^7.0.0"
+  }
+}

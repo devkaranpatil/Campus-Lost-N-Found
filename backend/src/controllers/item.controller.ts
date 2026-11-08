@@ -284,7 +284,7 @@ export const updateItem = asyncHandler(async (req: Request, res: Response) => {
 
   await item.save();
   // Only drop old files once the new set is safely saved.
-  await Promise.all(removed.map((image) => deleteItemImage(image.publicId)));
+  await Promise.all(removed.map((image) => deleteItemImage(image)));
 
   await item.populate('reporter', reporterSelect);
   res.status(200).json({ item: serializeItem(item, req.user) });

@@ -9,7 +9,8 @@ import {
   updateDraft,
   type AssistantDraft,
 } from '../_shared/assistantParser.ts';
-import { callerClient, corsHeaders, embed, json, toVector } from '../_shared/clients.ts';
+import { callerClient, corsHeaders, embed, getCaller, json, toVector } from '../_shared/clients.ts';
+import { allow, cached, callerKey, hashKey } from '../_shared/redis.ts';
 
 /** Keeps only valid, known values from the draft the client sends back. */
 const readDraft = (value: unknown): AssistantDraft => {
@@ -29,6 +30,11 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
 
+  const user = await getCaller(req);
+  if (!(await allow('assistant', callerKey(req, user?.id), 20, '1 m'))) {
+    return json({ error: 'You are sending messages too quickly. Wait a minute and try again.' }, 429);
+  }
+
   const body = await req.json().catch(() => ({}));
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   if (!text) return json({ error: 'Tell me what you lost or found' }, 400);
@@ -38,7 +44,9 @@ Deno.serve(async (req) => {
 
   // Semantic search: lost -> look among found reports, and vice versa.
   const wantType = draft.type === 'LOST' ? 'FOUND' : draft.type === 'FOUND' ? 'LOST' : null;
-  const vector = await embed(`${draft.title ?? ''}. ${draft.category ?? ''}. ${draft.description ?? text}`);
+  // Embeddings are deterministic, so identical questions reuse the cached vector.
+  const query = `${draft.title ?? ''}. ${draft.category ?? ''}. ${draft.description ?? text}`;
+  const vector = await cached(`emb:${await hashKey(query)}`, 60 * 60 * 24, () => embed(query));
   const client = callerClient(req);
   const { data: hits, error: matchError } = await client.rpc('match_items', {
     query_embedding: toVector(vector),

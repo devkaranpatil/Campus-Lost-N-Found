@@ -54,6 +54,34 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 Serve `index.html` for every path (single-page app).
 
+## Redis (Upstash)
+
+The Edge Functions use an Upstash Redis database (`campusfind`, Mumbai) to
+rate-limit the chat helper (20/min per visitor) and matching (30/min per
+user), and to cache chat embeddings for a day. Set the secrets once:
+
+```bash
+npx supabase secrets set --env-file supabase/functions/.env --remote
+```
+
+`supabase/functions/.env` (not committed) holds `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN`. Without them the functions still work, with no
+limits or caching.
+
+## Connection pooling
+
+Nothing in the app holds database connections: the frontend and Edge
+Functions use Supabase's HTTP APIs (PostgREST, Auth, Storage, Realtime), which
+pool internally. Anything that connects to Postgres directly (scripts,
+serverless jobs) should use the Supavisor pooler, not port 5432:
+
+- Transaction mode (serverless, short queries): `...pooler.supabase.com:6543`
+- Session mode (long-lived servers, prepared statements): `...pooler.supabase.com:5432`
+
+Copy both from Project Settings > Database > Connection string. Production
+pool settings: 15 connections per user/database pair, 200 clients max
+(`[db.pooler]` in `supabase/config.toml`).
+
 ## Not yet on the Supabase version
 
 - **Email and push delivery of alerts.** Alerts are created, shown in the app

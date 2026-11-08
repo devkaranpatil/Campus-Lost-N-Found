@@ -1,6 +1,7 @@
 // Computes a report's meaning vector (gte-small) and creates match alerts.
 // The app calls this right after a report is created or its text is edited.
 import { corsHeaders, embed, getCaller, json, serviceClient, toVector } from '../_shared/clients.ts';
+import { allow } from '../_shared/redis.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -8,6 +9,9 @@ Deno.serve(async (req) => {
 
   const user = await getCaller(req);
   if (!user) return json({ error: 'Sign in first' }, 401);
+  if (!(await allow('embed-item', user.id, 30, '1 m'))) {
+    return json({ error: 'Too many requests. Try again in a minute.' }, 429);
+  }
 
   const { item_id: itemId } = await req.json().catch(() => ({}));
   if (typeof itemId !== 'string' || !/^[0-9a-f-]{36}$/i.test(itemId)) {

@@ -3,6 +3,7 @@ import User from '../models/User.model';
 import { sendMatchEmail } from './email.service';
 import { hammingDistance, itemImages } from './imageStorage.service';
 import { notify } from './notification.service';
+import { wantsAlert } from './notificationPrefs';
 
 const STOP_WORDS = new Set(['the', 'and', 'with', 'from', 'that', 'this', 'was', 'were', 'for', 'near', 'lost', 'found', 'item', 'has', 'have', 'its', 'one']);
 
@@ -103,7 +104,7 @@ export const matchScore = (lost: MatchFields, found: MatchFields) => {
   return score;
 };
 
-type Recipient = { _id: unknown; name: string; email: string };
+type Recipient = { _id: unknown; name: string; email: string; emailAlerts?: Map<string, boolean> };
 
 /**
  * Creates one notification per new, likely lost/found match. Works in both
@@ -124,12 +125,12 @@ export const createMatchAlerts = async (newItem: IItem) => {
     status: 'OPEN',
     category: newItem.category,
     reporter: { $ne: newItem.reporter },
-  }).populate('reporter', 'name email');
+  }).populate('reporter', 'name email emailAlerts');
 
   // For a new LOST report the recipient is always its own reporter.
   const lostOwner = isFound
     ? null
-    : await User.findById(newItem.reporter).select('name email');
+    : await User.findById(newItem.reporter).select('name email emailAlerts');
 
   let created = 0;
   for (const candidate of candidates) {
@@ -152,6 +153,7 @@ export const createMatchAlerts = async (newItem: IItem) => {
     if (!notification) continue;
 
     created += 1;
+    if (!wantsAlert({ emailAlerts: recipient.emailAlerts }, 'email', 'MATCH_FOUND')) continue;
     void sendMatchEmail({
       recipientEmail: recipient.email,
       recipientName: recipient.name,

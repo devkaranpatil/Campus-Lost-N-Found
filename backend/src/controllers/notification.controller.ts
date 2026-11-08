@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 import Notification from '../models/Notification.model';
 import { AppError } from '../utils/AppError';
 import { addSubscriber } from '../services/liveEvents.service';
+import PushSubscription from '../models/PushSubscription.model';
+import { getVapidPublicKey } from '../services/push.service';
 
 const itemSelect = 'title type category location status image';
 
@@ -63,3 +65,34 @@ export const streamNotifications = (req: Request, res: Response) => {
     unsubscribe();
   });
 };
+
+// @route  GET /api/notifications/push/key
+// @access Private - null when the server has no VAPID keys (push disabled)
+export const getPushKey = (_req: Request, res: Response) => {
+  res.status(200).json({ publicKey: getVapidPublicKey() });
+};
+
+// @route  POST /api/notifications/push/subscribe   body: PushSubscriptionJSON
+// @access Private
+export const subscribePush = asyncHandler(async (req: Request, res: Response) => {
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
+  const keys = req.body?.keys as { p256dh?: unknown; auth?: unknown } | undefined;
+  if (!/^https:\/\//.test(endpoint) || typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string') {
+    throw new AppError(400, 'Invalid push subscription');
+  }
+  // An endpoint belongs to one browser; re-subscribing moves it to this user.
+  await PushSubscription.findOneAndUpdate(
+    { endpoint },
+    { $set: { user: req.user!._id, keys: { p256dh: keys.p256dh, auth: keys.auth } } },
+    { upsert: true }
+  );
+  res.status(201).json({ message: 'Push notifications enabled on this device' });
+});
+
+// @route  POST /api/notifications/push/unsubscribe   body: { endpoint }
+// @access Private
+export const unsubscribePush = asyncHandler(async (req: Request, res: Response) => {
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
+  await PushSubscription.deleteOne({ endpoint, user: req.user!._id });
+  res.status(200).json({ message: 'Push notifications turned off on this device' });
+});

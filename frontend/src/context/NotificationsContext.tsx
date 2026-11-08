@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getNotificationsRequest } from '../api/notifications';
 import { openLiveStream, type LiveEvent } from '../api/liveStream';
 import { useAuth } from '../hooks/useAuth';
+import { isPushEnabledHere } from '../push/webPush';
 import { NotificationsContext, type NotificationsContextValue } from './notifications.context';
 
 type LiveNotification = { title: string; message: string; link?: string };
@@ -12,7 +13,8 @@ const permissionState = (): NotificationsContextValue['desktopAlerts'] =>
 
 /** Shows a system notification while the tab is in the background. */
 const showDesktopAlert = async (alert: LiveNotification, open: (link: string) => void) => {
-  if (permissionState() !== 'granted' || !document.hidden) return;
+  // With push enabled the service worker already shows it - don't show it twice.
+  if (permissionState() !== 'granted' || !document.hidden || isPushEnabledHere()) return;
   const link = alert.link || '/notifications';
   const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
   if (registration) {

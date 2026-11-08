@@ -50,6 +50,9 @@ export const protect = asyncHandler(
         "Not authorized, invalid or expired access token",
       );
     }
+    if (user.suspendedAt) {
+      throw new AppError(403, "This account has been suspended. Contact campus security.");
+    }
 
     req.user = user;
     next();
@@ -66,7 +69,7 @@ export const optionalAuth = asyncHandler(
     const token = readBearerToken(req);
     if (token) {
       const user = await resolveUser(token);
-      if (user) req.user = user;
+      if (user && !user.suspendedAt) req.user = user;
     }
     next();
   },

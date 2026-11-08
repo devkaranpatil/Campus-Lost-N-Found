@@ -12,6 +12,12 @@ import {
   lookupPickup,
   markAtDesk,
 } from '../controllers/admin.controller';
+import {
+  getUserHistory,
+  listUsers,
+  setUserRole,
+  setUserSuspension,
+} from '../controllers/users.controller';
 import { authorize, protect } from '../middleware/auth.middleware';
 import { rateLimit } from '../middleware/requestSecurity.middleware';
 
@@ -31,5 +37,9 @@ router.patch('/items/:id/desk', markAtDesk);
 router.patch('/items/:id/dispose', disposeItem);
 router.get('/analytics', getAnalytics);
 router.get('/audit', getAuditLog);
+router.get('/users', listUsers);
+router.get('/users/:id', getUserHistory);
+router.patch('/users/:id/role', setUserRole);
+router.patch('/users/:id/suspend', setUserSuspension);
 
 export default router;

@@ -16,6 +16,7 @@ import Button from '../components/common/Button';
 import ActivityLog from '../components/guard/ActivityLog';
 import Insights from '../components/guard/Insights';
 import PickupDesk from '../components/guard/PickupDesk';
+import PeopleManager from '../components/guard/PeopleManager';
 import UnclaimedItems from '../components/guard/UnclaimedItems';
 import StatusBadge from '../components/items/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
@@ -25,7 +26,7 @@ import type { Item, ItemStatus } from '../types/item';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 type GuardTab = 'ALL' | 'OPEN' | 'CLAIMED' | 'RETURNED' | 'ARCHIVED';
-type AdminSection = 'ITEMS' | 'REPORTS' | 'PICKUP' | 'UNCLAIMED' | 'INSIGHTS' | 'ACTIVITY';
+type AdminSection = 'ITEMS' | 'REPORTS' | 'PICKUP' | 'UNCLAIMED' | 'PEOPLE' | 'INSIGHTS' | 'ACTIVITY';
 
 const tabs: GuardTab[] = ['ALL', 'OPEN', 'CLAIMED', 'RETURNED', 'ARCHIVED'];
 
@@ -34,6 +35,7 @@ const sectionLabels: Record<AdminSection, string> = {
   REPORTS: 'Reported posts',
   PICKUP: 'Pickup desk',
   UNCLAIMED: 'Unclaimed items',
+  PEOPLE: 'People',
   INSIGHTS: 'Insights',
   ACTIVITY: 'Activity log',
 };
@@ -573,6 +575,8 @@ const GuardDashboard = () => {
           <PickupDesk onChanged={() => { void loadItems(); void loadStats(); }} />
         ) : section === 'UNCLAIMED' ? (
           <UnclaimedItems />
+        ) : section === 'PEOPLE' ? (
+          <PeopleManager />
         ) : section === 'INSIGHTS' ? (
           <Insights />
         ) : (

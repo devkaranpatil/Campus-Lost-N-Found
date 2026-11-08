@@ -11,10 +11,13 @@ export const AUDIT_ACTIONS = [
   'HANDOVER_COMPLETED',
   'REPORT_RESOLVED',
   'REPORT_DISMISSED',
+  'USER_ROLE_CHANGED',
+  'USER_SUSPENDED',
+  'USER_REINSTATED',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export const AUDIT_TARGETS = ['ITEM', 'CLAIM', 'MODERATION_REPORT'] as const;
+export const AUDIT_TARGETS = ['ITEM', 'CLAIM', 'MODERATION_REPORT', 'USER'] as const;
 export type AuditTarget = (typeof AUDIT_TARGETS)[number];
 
 /** Append-only record of who changed what, for guard accountability. */

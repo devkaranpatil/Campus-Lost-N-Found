@@ -3,6 +3,8 @@ import Notification, { type NotificationType } from '../models/Notification.mode
 import User from '../models/User.model';
 import { appUrl, sendEmailInBackground } from './email.service';
 import { publishToUser } from './liveEvents.service';
+import { sendPushToUser } from './push.service';
+import { wantsAlert } from './notificationPrefs';
 
 type Ref = Types.ObjectId | string;
 
@@ -52,14 +54,20 @@ export const notify = async (input: NotifyInput) => {
     createdAt: notification.createdAt,
   });
 
-  if (input.email) {
-    const user = await User.findById(input.recipient).select('name email');
-    if (user) {
+  // Email and push follow the recipient's alert settings.
+  const user = await User.findById(input.recipient).select('name email emailAlerts pushAlerts');
+  if (user) {
+    if (input.email && wantsAlert(user, 'email', input.type)) {
       sendEmailInBackground({
         to: user.email,
         subject: input.title,
         text: `Hi ${user.name},\n\n${input.message}\n\nOpen: ${appUrl(input.link)}\n\nCampus Lost & Found`,
       });
+    }
+    if (wantsAlert(user, 'push', input.type)) {
+      void sendPushToUser(recipientId, { title: input.title, body: input.message, link: input.link }).catch(
+        (error: unknown) => console.error('Push failed:', (error as Error).message)
+      );
     }
   }
 

@@ -77,3 +77,53 @@ export const getMeRequest = async (): Promise<User> => {
   const { data } = await api.get<{ user: User }>('/auth/me');
   return data.user;
 };
+
+export interface AlertPreference {
+  type: string;
+  emailAvailable: boolean;
+  email: boolean;
+  push: boolean;
+}
+
+export const updateProfileRequest = async (name: string): Promise<User> => {
+  const { data } = await api.patch<{ user: User }>('/auth/me', { name });
+  return data.user;
+};
+
+/** Changes the password; this device gets fresh tokens, other devices are signed out. */
+export const changePasswordRequest = async (payload: {
+  currentPassword: string;
+  password: string;
+  confirmPassword: string;
+}): Promise<User> => {
+  const { data } = await api.post<AuthResponse>('/auth/change-password', payload);
+  return applyTokens(data);
+};
+
+export const getAlertPreferencesRequest = async (): Promise<AlertPreference[]> => {
+  const { data } = await api.get<{ preferences: AlertPreference[] }>('/auth/me/preferences');
+  return data.preferences;
+};
+
+export const updateAlertPreferencesRequest = async (
+  changes: { email?: Record<string, boolean>; push?: Record<string, boolean> }
+): Promise<AlertPreference[]> => {
+  const { data } = await api.patch<{ preferences: AlertPreference[] }>('/auth/me/preferences', changes);
+  return data.preferences;
+};
+
+/** Downloads everything stored about the account as a JSON file. */
+export const downloadMyDataRequest = async (): Promise<void> => {
+  const { data } = await api.get('/auth/me/export', { responseType: 'blob' });
+  const url = URL.createObjectURL(data as Blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'campusfind-my-data.json';
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+export const deleteAccountRequest = async (password: string): Promise<void> => {
+  await api.delete('/auth/me', { data: { password } });
+  clearTokens();
+};

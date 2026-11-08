@@ -11,6 +11,12 @@ export interface IUser extends Document {
   tokenVersion: number;
   /** false until the address is confirmed; missing on legacy accounts (treated as verified). */
   emailVerified?: boolean;
+  /** Set by a guard; suspended accounts cannot sign in. */
+  suspendedAt?: Date;
+  suspendedReason?: string;
+  /** Per alert type: false turns that channel off. Missing = on. */
+  emailAlerts?: Map<string, boolean>;
+  pushAlerts?: Map<string, boolean>;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -51,6 +57,14 @@ const userSchema = new Schema<IUser>(
     // No default on purpose: accounts created before verification existed
     // have no value and are treated as verified (see isEmailVerified).
     emailVerified: Boolean,
+    suspendedAt: Date,
+    suspendedReason: {
+      type: String,
+      trim: true,
+      maxlength: [300, 'Reason cannot exceed 300 characters'],
+    },
+    emailAlerts: { type: Map, of: Boolean },
+    pushAlerts: { type: Map, of: Boolean },
   },
   { timestamps: true }
 );

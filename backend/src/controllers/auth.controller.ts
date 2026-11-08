@@ -20,6 +20,8 @@ import {
   VERIFY_EMAIL_TTL_MS,
 } from "../services/authToken.service";
 import { appUrl, sendEmail } from "../services/email.service";
+import { deleteAccount, exportAccountData } from "../services/account.service";
+import { describePrefs, readPrefsUpdate } from "../services/notificationPrefs";
 
 const toPublicUser = (user: Pick<IUser, "_id" | "name" | "email" | "role" | "emailVerified">) => ({
   id: String(user._id),
@@ -112,6 +114,10 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw new AppError(401, "Invalid email or password");
   }
 
+  if (user.suspendedAt) {
+    throw new AppError(403, `This account has been suspended${user.suspendedReason ? `: ${user.suspendedReason}` : ''}. Contact campus security.`);
+  }
+
   if (guardLogin && user.role !== 'ADMIN') {
     throw new AppError(403, 'This account is not authorised for guard access');
   }
@@ -140,7 +146,7 @@ export const refresh = asyncHandler(async (req: Request, res: Response) => {
   if (!user) {
     throw new AppError(401, "Not authorized, user no longer exists");
   }
-  if (!tokenMatchesUser(decoded, user)) {
+  if (!tokenMatchesUser(decoded, user) || user.suspendedAt) {
     throw new AppError(401, "Not authorized, session has been signed out");
   }
 
@@ -263,4 +269,69 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
   await user.save();
 
   res.status(200).json({ message: "Password updated - please sign in with your new password" });
+});
+
+// @route  PATCH /api/auth/me   body: { name }
+// @access Private
+export const updateProfile = asyncHandler(async (req: Request, res: Response) => {
+  const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+  if (name.length < 2 || name.length > 60) {
+    throw new AppError(400, "Name must be between 2 and 60 characters");
+  }
+  const user = req.user!;
+  user.name = name;
+  await user.save();
+  res.status(200).json({ user: toPublicUser(user) });
+});
+
+// @route  POST /api/auth/change-password   body: { currentPassword, password, confirmPassword }
+// @access Private - signs out other devices, keeps this one signed in
+export const changePassword = asyncHandler(async (req: Request, res: Response) => {
+  const errors = validateNewPassword(req.body.password, req.body.confirmPassword);
+  if (errors.length > 0) {
+    throw new AppError(400, errors.join(", "));
+  }
+  const user = await User.findById(req.user!._id).select("+password");
+  if (!user || typeof req.body.currentPassword !== "string" || !(await user.comparePassword(req.body.currentPassword))) {
+    throw new AppError(400, "Your current password is incorrect");
+  }
+
+  user.password = req.body.password;
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+  await user.save();
+
+  res.status(200).json({ user: toPublicUser(user), ...issueTokens(user), message: "Password changed" });
+});
+
+// @route  GET /api/auth/me/preferences
+// @access Private
+export const getAlertPreferences = asyncHandler(async (req: Request, res: Response) => {
+  res.status(200).json({ preferences: describePrefs(req.user!) });
+});
+
+// @route  PATCH /api/auth/me/preferences   body: { email?: {TYPE: bool}, push?: {TYPE: bool} }
+// @access Private
+export const updateAlertPreferences = asyncHandler(async (req: Request, res: Response) => {
+  const updates = readPrefsUpdate(req.body ?? {});
+  const user = await User.findByIdAndUpdate(req.user!._id, { $set: updates }, { returnDocument: "after" });
+  res.status(200).json({ preferences: describePrefs(user!) });
+});
+
+// @route  GET /api/auth/me/export
+// @access Private - JSON download of everything stored about the account
+export const exportMyData = asyncHandler(async (req: Request, res: Response) => {
+  const data = await exportAccountData(req.user!);
+  res.setHeader("Content-Disposition", 'attachment; filename="campusfind-my-data.json"');
+  res.status(200).json(data);
+});
+
+// @route  DELETE /api/auth/me   body: { password }
+// @access Private - permanent
+export const deleteMyAccount = asyncHandler(async (req: Request, res: Response) => {
+  const user = await User.findById(req.user!._id).select("+password");
+  if (!user || typeof req.body?.password !== "string" || !(await user.comparePassword(req.body.password))) {
+    throw new AppError(400, "Enter your password to confirm");
+  }
+  await deleteAccount(user);
+  res.status(200).json({ message: "Your account and personal data were deleted" });
 });

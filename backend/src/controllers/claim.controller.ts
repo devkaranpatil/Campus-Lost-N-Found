@@ -12,6 +12,7 @@ import { validateClaimInput } from '../validators/claim.validator';
 import { notify } from '../services/notification.service';
 import { recordAudit } from '../services/audit.service';
 import { publishToUser } from '../services/liveEvents.service';
+import { getMaxDailyClaims, getMaxPendingClaims } from '../config/env';
 
 const claimantSelect = 'name email role';
 const itemSummarySelect = 'title type category location status image images reporter contactInfo custody verificationQuestion';
@@ -74,6 +75,18 @@ export const createClaim = asyncHandler(async (req: Request, res: Response) => {
   });
   if (existingPending) {
     throw new AppError(400, 'You already have a pending claim on this item');
+  }
+
+  // Abuse limits: a few open claims at a time, and a daily cap.
+  const [pendingCount, recentCount] = await Promise.all([
+    Claim.countDocuments({ claimant: req.user!._id, status: 'PENDING' }),
+    Claim.countDocuments({ claimant: req.user!._id, createdAt: { $gte: new Date(Date.now() - 86_400_000) } }),
+  ]);
+  if (pendingCount >= getMaxPendingClaims()) {
+    throw new AppError(429, `You can have at most ${getMaxPendingClaims()} pending claims at a time. Wait for a decision or withdraw one.`);
+  }
+  if (recentCount >= getMaxDailyClaims()) {
+    throw new AppError(429, `You've reached today's limit of ${getMaxDailyClaims()} claims. Try again tomorrow.`);
   }
 
   const claim = await Claim.create({

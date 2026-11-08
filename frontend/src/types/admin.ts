@@ -33,3 +33,24 @@ export interface PickupLookup extends Omit<Claim, 'item' | 'claimant'> {
   item: (Pick<Item, '_id' | 'title' | 'type' | 'category' | 'location' | 'status' | 'custody' | 'image' | 'images' | 'verificationQuestion' | 'verificationSecret'>) | null;
   claimant: { _id: string; name: string; email: string } | null;
 }
+
+export interface ManagedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: 'USER' | 'ADMIN';
+  emailVerified: boolean;
+  suspendedAt?: string;
+  suspendedReason?: string;
+  createdAt: string;
+  reports?: number;
+  claims?: number;
+  rejectedClaims?: number;
+}
+
+export interface UserHistory {
+  user: ManagedUser;
+  claims: (Omit<Claim, 'item'> & { item: { _id: string; title: string; type: string; status: string } | null })[];
+  reports: { _id: string; title: string; type: string; status: string; createdAt: string }[];
+  flagsFiled: number;
+}

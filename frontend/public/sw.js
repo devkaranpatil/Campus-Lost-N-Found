@@ -1,11 +1,13 @@
 /* CampusFind service worker: offline app shell + notification clicks.
    API requests (another origin) are never cached. */
 const CACHE = 'campusfind-v1';
+// Registered as /sw.js?dev=1 by the dev server: push only, no caching.
+const DEV = new URL(self.location.href).searchParams.has('dev');
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+  if (!DEV) event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
 });
 
 self.addEventListener('activate', (event) => {
@@ -19,7 +21,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  if (DEV || request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
@@ -51,6 +53,24 @@ self.addEventListener('fetch', (event) => {
       )
     );
   }
+});
+
+// Web Push: alerts that arrive while CampusFind is closed.
+self.addEventListener('push', (event) => {
+  let payload = { title: 'CampusFind', body: 'You have a new alert', link: '/notifications' };
+  try {
+    payload = { ...payload, ...event.data.json() };
+  } catch {
+    // Keep the defaults for an empty or non-JSON push.
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { link: payload.link },
+    })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

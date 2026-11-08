@@ -10,7 +10,8 @@
     "make-admin": "tsx src/scripts/make-admin.ts",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "test:db": "tsx --test tests/flows.db.ts"
+    "test:db": "tsx --test tests/flows.db.ts",
+    "vapid": "tsx src/scripts/generate-vapid.ts"
   },
   "keywords": [],
   "author": "",
@@ -28,7 +29,8 @@
     "mongoose": "^9.9.1",
     "morgan": "^1.11.0",
     "multer": "^2.2.0",
-    "nodemailer": "^9.0.4"
+    "nodemailer": "^9.0.4",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -40,6 +42,7 @@
     "@types/multer": "^2.2.0",
     "@types/node": "^26.1.2",
     "@types/nodemailer": "^8.0.1",
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.23.5",
     "typescript": "^7.0.2"
   }

@@ -49,6 +49,17 @@ frontend/src/
 - **Expiry**: open reports with no activity for `REPORT_TTL_DAYS` (60) are
   archived, with a reminder `REPORT_REMINDER_DAYS` (7) before; owners can keep
   them open or reopen them.
+- **Accounts**: edit your name, change your password (other devices signed out),
+  choose which alerts are emailed or pushed, download your data, delete your
+  account (reports removed, past claims anonymised).
+- **Guard tools**: a People tab to search accounts, see a student's claim and
+  report history, promote or demote guards, and suspend or reinstate students
+  (suspension signs them out and withdraws pending claims). Students can have
+  at most `MAX_PENDING_CLAIMS` (3) open claims and `MAX_DAILY_CLAIMS` (10) per day.
+  The pickup desk can scan the student's QR code with the device camera.
+- **Push notifications**: alerts reach a phone or desktop even when the app is
+  closed, once a student turns them on in Account. Needs VAPID keys: run
+  `npm run vapid` in `backend` and paste the output into `backend/.env`.
 - **Live alerts**: alerts and messages arrive instantly (Server-Sent Events),
   optional desktop notifications, and the app is installable (PWA) with an
   offline shell.

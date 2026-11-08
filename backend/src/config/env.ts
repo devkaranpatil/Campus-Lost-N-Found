@@ -49,6 +49,12 @@ const readPositiveInt = (name: string, fallback: number) => {
 /** Folder that holds uploaded files; UPLOADS_DIR overrides it (tests use a temp dir). */
 export const getUploadsRoot = () => process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads");
 
+/** Most pending claims one student may have open at once. */
+export const getMaxPendingClaims = () => readPositiveInt("MAX_PENDING_CLAIMS", 3);
+
+/** Most claims one student may file in 24 hours. */
+export const getMaxDailyClaims = () => readPositiveInt("MAX_DAILY_CLAIMS", 10);
+
 /** Open reports with no activity for this many days are archived. */
 export const getReportTtlDays = () => readPositiveInt("REPORT_TTL_DAYS", 60);
 

@@ -15,6 +15,9 @@ const ACTION_LABELS: Record<string, string> = {
   HANDOVER_COMPLETED: 'Handover',
   REPORT_RESOLVED: 'Resolved flag',
   REPORT_DISMISSED: 'Dismissed flag',
+  USER_ROLE_CHANGED: 'Changed role',
+  USER_SUSPENDED: 'Suspended account',
+  USER_REINSTATED: 'Reinstated account',
 };
 
 const formatDateTime = (value: string) =>

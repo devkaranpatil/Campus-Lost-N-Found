@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
+import QrScanner from './QrScanner';
 import { completePickupRequest, lookupPickupRequest } from '../../api/admin';
 import type { PickupLookup } from '../../types/admin';
 import { getErrorMessage } from '../../utils/getErrorMessage';
@@ -12,21 +13,32 @@ const PickupDesk = ({ onChanged }: { onChanged: () => void }) => {
   const [completing, setCompleting] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const [scanning, setScanning] = useState(false);
 
-  const lookup = async (event: FormEvent) => {
-    event.preventDefault();
+  const runLookup = useCallback(async (value: string) => {
     setLooking(true);
     setError('');
     setDone('');
     setClaim(null);
     try {
-      setClaim(await lookupPickupRequest(code));
+      setClaim(await lookupPickupRequest(value));
     } catch (err) {
       setError(getErrorMessage(err, 'Could not look up that code'));
     } finally {
       setLooking(false);
     }
+  }, []);
+
+  const lookup = (event: FormEvent) => {
+    event.preventDefault();
+    void runLookup(code);
   };
+
+  const handleScan = useCallback((scanned: string) => {
+    setScanning(false);
+    setCode(scanned);
+    void runLookup(scanned);
+  }, [runLookup]);
 
   const complete = async () => {
     if (!claim) return;
@@ -47,9 +59,9 @@ const PickupDesk = ({ onChanged }: { onChanged: () => void }) => {
 
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-[360px_1fr]">
-      <form onSubmit={(event) => void lookup(event)} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <form onSubmit={lookup} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-base font-semibold text-slate-950">Pickup desk</h2>
-        <p className="mt-1 text-sm text-slate-500">Ask the student for the 6-character code from their My Claims page, or scan their QR code with any scanner app.</p>
+        <p className="mt-1 text-sm text-slate-500">Type the 6-character code from the student's My Claims page, or scan their QR code.</p>
         <label htmlFor="pickup-code" className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">Pickup code</label>
         <div className="mt-1 flex gap-2">
           <input
@@ -63,6 +75,11 @@ const PickupDesk = ({ onChanged }: { onChanged: () => void }) => {
           />
           <Button type="submit" loading={looking} disabled={code.trim().length !== 6} className="shrink-0 whitespace-nowrap">Look up</Button>
         </div>
+        {scanning ? (
+          <QrScanner onCode={handleScan} onClose={() => setScanning(false)} />
+        ) : (
+          <Button type="button" variant="secondary" className="mt-3" onClick={() => setScanning(true)}>Scan QR code with camera</Button>
+        )}
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
         {done && <p className="mt-3 text-sm font-medium text-emerald-700">{done}</p>}
       </form>

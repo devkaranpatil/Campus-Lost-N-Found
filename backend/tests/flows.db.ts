@@ -24,6 +24,8 @@ delete process.env.ALLOWED_EMAIL_DOMAINS;
 // Uploaded test photos go to a temp folder, never backend/uploads.
 const uploadsDir = mkdtempSync(path.join(tmpdir(), 'clf-test-uploads-'));
 process.env.UPLOADS_DIR = uploadsDir;
+// Many accounts sign in from one IP here; the real limit is tested in http.test.ts.
+process.env.AUTH_RATE_LIMIT = '1000';
 
 let server: Server;
 let base = '';
@@ -293,6 +295,8 @@ test('sign-up can be limited to campus email domains', async () => {
 // Uploaded test photos go to a temp folder, never backend/uploads.
 const uploadsDir = mkdtempSync(path.join(tmpdir(), 'clf-test-uploads-'));
 process.env.UPLOADS_DIR = uploadsDir;
+// Many accounts sign in from one IP here; the real limit is tested in http.test.ts.
+process.env.AUTH_RATE_LIMIT = '1000';
   }
 });
 
@@ -498,4 +502,137 @@ test('alerts are pushed live over the notification stream', async () => {
   await call('POST', '/claims', { token: carol.accessToken, body: { itemId: item.data.item._id, studentName: 'Carol', contactNumber: '9' } });
   assert.ok(await waitFor(/event: notification[\s\S]*CLAIM_RECEIVED/));
   controller.abort();
+});
+
+// --- account settings, abuse controls, guard management, push ------------------
+
+const login = async (email: string, password = 'password123') =>
+  call('POST', '/auth/login', { body: { email, password } });
+
+test('profile edit and password change keep this device signed in', async () => {
+  const gina = await register('Gina');
+  assert.equal((await call('PATCH', '/auth/me', { token: gina.accessToken, body: { name: 'G' } })).status, 400);
+  const renamed = await call('PATCH', '/auth/me', { token: gina.accessToken, body: { name: 'Gina Patil' } });
+  assert.equal(renamed.data.user.name, 'Gina Patil');
+
+  const wrong = await call('POST', '/auth/change-password', { token: gina.accessToken, body: { currentPassword: 'nope', password: 'brandnew123', confirmPassword: 'brandnew123' } });
+  assert.equal(wrong.status, 400);
+  const changed = await call('POST', '/auth/change-password', { token: gina.accessToken, body: { currentPassword: 'password123', password: 'brandnew123', confirmPassword: 'brandnew123' } });
+  assert.equal(changed.status, 200);
+  // Old session is out, the new tokens from the response work.
+  assert.equal((await call('GET', '/auth/me', { token: gina.accessToken })).status, 401);
+  assert.equal((await call('GET', '/auth/me', { token: changed.data.accessToken })).status, 200);
+  assert.equal((await login('gina@test.local', 'brandnew123')).status, 200);
+});
+
+test('alert preferences can switch email and push off per type', async () => {
+  const prefs = await call('GET', '/auth/me/preferences', { token: alice.accessToken });
+  const claimAccepted = prefs.data.preferences.find((entry: { type: string }) => entry.type === 'CLAIM_ACCEPTED');
+  assert.equal(claimAccepted.email, true);
+  assert.equal(claimAccepted.push, true);
+
+  const updated = await call('PATCH', '/auth/me/preferences', {
+    token: alice.accessToken,
+    body: { email: { CLAIM_ACCEPTED: false, NOT_A_TYPE: false }, push: { MESSAGE_RECEIVED: false } },
+  });
+  const byType = Object.fromEntries(updated.data.preferences.map((entry: { type: string }) => [entry.type, entry]));
+  assert.equal(byType.CLAIM_ACCEPTED.email, false);
+  assert.equal(byType.MESSAGE_RECEIVED.push, false);
+  assert.equal(byType.MATCH_FOUND.email, true);
+});
+
+test('students are limited in how many claims they can have open', async () => {
+  process.env.MAX_PENDING_CLAIMS = '2';
+  try {
+    const hank = await register('Hank');
+    const ids = [];
+    for (const title of ['Limit test pen one', 'Limit test pen two', 'Limit test pen three']) {
+      ids.push((await call('POST', '/items', { token: bob.accessToken, body: itemBody('FOUND', title, { category: 'Stationery' }) })).data.item._id);
+    }
+    assert.equal((await call('POST', '/claims', { token: hank.accessToken, body: { itemId: ids[0], studentName: 'Hank', contactNumber: '1' } })).status, 201);
+    assert.equal((await call('POST', '/claims', { token: hank.accessToken, body: { itemId: ids[1], studentName: 'Hank', contactNumber: '1' } })).status, 201);
+    const third = await call('POST', '/claims', { token: hank.accessToken, body: { itemId: ids[2], studentName: 'Hank', contactNumber: '1' } });
+    assert.equal(third.status, 429);
+    assert.match(third.data.message, /at most 2 pending claims/);
+  } finally {
+    delete process.env.MAX_PENDING_CLAIMS;
+  }
+});
+
+test('guards can review history, suspend and reinstate students', async () => {
+  const ivy = await register('Ivy');
+  const item = await call('POST', '/items', { token: bob.accessToken, body: itemBody('FOUND', 'Suspicious claim target', { category: 'Wallets' }) });
+  await call('POST', '/claims', { token: ivy.accessToken, body: { itemId: item.data.item._id, studentName: 'Ivy', contactNumber: '1' } });
+
+  assert.equal((await call('GET', '/admin/users', { token: ivy.accessToken })).status, 403);
+  const found = await call('GET', '/admin/users?search=ivy@', { token: guard.accessToken });
+  assert.equal(found.data.users.length, 1);
+  assert.equal(found.data.users[0].claims, 1);
+  const history = await call('GET', `/admin/users/${ivy.user.id}`, { token: guard.accessToken });
+  assert.equal(history.data.claims[0].item.title, 'Suspicious claim target');
+
+  const guardId = (await call('GET', '/auth/me', { token: guard.accessToken })).data.user.id;
+  assert.equal((await call('PATCH', `/admin/users/${guardId}/suspend`, { token: guard.accessToken, body: { suspended: true } })).status, 400);
+
+  const suspended = await call('PATCH', `/admin/users/${ivy.user.id}/suspend`, { token: guard.accessToken, body: { suspended: true, reason: 'Fake claims' } });
+  assert.equal(suspended.status, 200);
+  assert.equal((await call('GET', '/auth/me', { token: ivy.accessToken })).status, 401);
+  const blocked = await login('ivy@test.local');
+  assert.equal(blocked.status, 403);
+  assert.match(blocked.data.message, /Fake claims/);
+  const claims = await call('GET', `/claims/item/${item.data.item._id}`, { token: bob.accessToken });
+  assert.equal(claims.data.claims[0].status, 'WITHDRAWN');
+
+  await call('PATCH', `/admin/users/${ivy.user.id}/suspend`, { token: guard.accessToken, body: { suspended: false } });
+  assert.equal((await login('ivy@test.local')).status, 200);
+
+  const audit = await call('GET', '/admin/audit', { token: guard.accessToken });
+  const actions = audit.data.entries.map((entry: { action: string }) => entry.action);
+  assert.ok(actions.includes('USER_SUSPENDED'));
+  assert.ok(actions.includes('USER_REINSTATED'));
+});
+
+test('guards can promote students to guards (but not change themselves)', async () => {
+  const jay = await register('Jay');
+  const guardId = (await call('GET', '/auth/me', { token: guard.accessToken })).data.user.id;
+  assert.equal((await call('PATCH', `/admin/users/${guardId}/role`, { token: guard.accessToken, body: { role: 'USER' } })).status, 400);
+  assert.equal((await call('PATCH', `/admin/users/${jay.user.id}/role`, { token: guard.accessToken, body: { role: 'KING' } })).status, 400);
+
+  const promoted = await call('PATCH', `/admin/users/${jay.user.id}/role`, { token: guard.accessToken, body: { role: 'ADMIN' } });
+  assert.equal(promoted.data.user.role, 'ADMIN');
+  const relogin = await login('jay@test.local');
+  assert.equal(relogin.data.user.role, 'ADMIN');
+  assert.equal((await call('GET', '/admin/stats', { token: relogin.data.accessToken })).status, 200);
+});
+
+test('push subscriptions are stored per device', async () => {
+  const key = await call('GET', '/notifications/push/key', { token: carol.accessToken });
+  assert.equal(key.status, 200);
+  assert.ok('publicKey' in key.data);
+  assert.equal((await call('POST', '/notifications/push/subscribe', { token: carol.accessToken, body: { endpoint: 'not-a-url' } })).status, 400);
+  const subscription = { endpoint: 'https://push.example.test/abc', keys: { p256dh: 'p'.repeat(20), auth: 'a'.repeat(10) } };
+  assert.equal((await call('POST', '/notifications/push/subscribe', { token: carol.accessToken, body: subscription })).status, 201);
+  assert.equal((await call('POST', '/notifications/push/unsubscribe', { token: carol.accessToken, body: { endpoint: subscription.endpoint } })).status, 200);
+});
+
+test('students can export and permanently delete their account', async () => {
+  const kim = await register('Kim');
+  const report = await call('POST', '/items', { token: kim.accessToken, body: itemBody('LOST', 'Kim lost umbrella', { category: 'Accessories' }) });
+  const target = await call('POST', '/items', { token: bob.accessToken, body: itemBody('FOUND', 'Kim claim target', { category: 'Keys' }) });
+  await call('POST', '/claims', { token: kim.accessToken, body: { itemId: target.data.item._id, studentName: 'Kim Real Name', contactNumber: '555', rollNumber: 'R77' } });
+
+  const exported = await call('GET', '/auth/me/export', { token: kim.accessToken });
+  assert.equal(exported.data.account.email, 'kim@test.local');
+  assert.equal(exported.data.reports.length, 1);
+  assert.equal(exported.data.claims.length, 1);
+
+  assert.equal((await call('DELETE', '/auth/me', { token: kim.accessToken, body: { password: 'wrong' } })).status, 400);
+  assert.equal((await call('DELETE', '/auth/me', { token: kim.accessToken, body: { password: 'password123' } })).status, 200);
+
+  assert.equal((await login('kim@test.local')).status, 401);
+  assert.equal((await call('GET', `/items/${report.data.item._id}`)).status, 404);
+  const claims = await call('GET', `/claims/item/${target.data.item._id}`, { token: bob.accessToken });
+  assert.equal(claims.data.claims[0].studentName, 'Deleted account');
+  assert.equal(claims.data.claims[0].rollNumber, undefined);
+  assert.equal(claims.data.claims[0].status, 'WITHDRAWN');
 });

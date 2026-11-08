@@ -239,8 +239,10 @@ otp_expiry = 3600
 # Real emails through Resend (key in supabase/.env, not committed).
 # Without a verified domain Resend only sends from onboarding@resend.dev to
 # the Resend account owner's address; add a domain to email real students.
+# CAMPUS_SMTP_ENABLED in supabase/.env switches it: true = Resend, false =
+# the local Mailpit inbox (needed by the browser tests and CI).
 [auth.email.smtp]
-enabled = true
+enabled = "env(CAMPUS_SMTP_ENABLED)"
 host = "smtp.resend.com"
 port = 465
 user = "resend"

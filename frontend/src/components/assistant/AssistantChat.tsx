@@ -98,10 +98,10 @@ const AssistantChat = () => {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 right-4 z-[1000] flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 md:bottom-6 md:right-6"
+          className="fixed bottom-24 right-4 z-[1000] flex items-center gap-2 rounded-full bg-slate-900 p-3.5 text-sm sm:px-4 sm:py-3 font-semibold text-white shadow-lg transition hover:bg-slate-800 md:bottom-6 md:right-6"
           aria-label="Open the lost and found helper"
         >
-          <Icon name="search" size={18} /> Describe an item
+          <Icon name="search" size={18} /> <span className="hidden sm:inline">Describe an item</span>
         </button>
       )}
       {open && (

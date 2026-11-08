@@ -60,8 +60,9 @@ const AppRoutes = () => {
             <Route path="/admin" element={<GuardDashboard />} />
           </Route>
           </Routes>
+          {/* Inside .app-content so the helper picks up the theme mappings. */}
+          {!authPage && <AssistantChat />}
       </div>
-      {!authPage && <AssistantChat />}
     </div>
   );
 };

@@ -63,7 +63,9 @@ npm run dev                 # http://localhost:5173
 ```
 
 Local auth emails (confirmation, password reset) land in Mailpit at
-http://127.0.0.1:55324. The demo guard is guard@pict.edu / pict123 (local only).
+http://127.0.0.1:55324 while `supabase/.env` has `CAMPUS_SMTP_ENABLED=false`
+(required for `npm test` in `e2e/`). Set it to `true` with a `RESEND_API_KEY` to
+send real email through Resend instead, then `supabase stop && supabase start`. The demo guard is guard@pict.edu / pict123 (local only).
 
 ## Guard access
 

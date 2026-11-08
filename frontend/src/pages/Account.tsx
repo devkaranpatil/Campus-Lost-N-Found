@@ -155,8 +155,8 @@ const Account = () => {
   return (
     <main className="min-h-[calc(100vh-73px)] bg-slate-50">
       <section className="mx-auto max-w-3xl px-6 py-10">
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Account</p>
-        <h1 className="mt-2 text-3xl font-semibold text-slate-950">Your settings</h1>
+        <p className="page-kicker">Account</p>
+        <h1 className="page-title">Your settings</h1>
         <p className="mt-2 text-sm text-slate-600">
           {user?.role === 'ADMIN' ? 'Guard / admin account' : 'Student account'} · {user?.email}
         </p>

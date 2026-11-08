@@ -73,8 +73,8 @@ const MyClaims = () => {
   return (
     <main className="min-h-[calc(100vh-73px)] bg-slate-50">
       <section className="mx-auto max-w-4xl px-6 py-10">
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">My claims</p>
-        <h1 className="mt-2 text-3xl font-semibold text-slate-950">Claim details</h1>
+        <p className="page-kicker">My claims</p>
+        <h1 className="page-title">Claim details</h1>
         <p className="mt-2 text-sm text-slate-600">
           Review every claim you submitted for lost and found reports.
         </p>

@@ -29,6 +29,9 @@ jobs:
     # Local Supabase stack in Docker: migrations, RLS/rule tests, advisors,
     # Edge Functions, then the browser tests against it.
     runs-on: ubuntu-latest
+    env:
+      # Auth emails go to the local Mailpit inbox, which the browser tests read.
+      CAMPUS_SMTP_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -259,10 +259,10 @@ const GuardDashboard = () => {
       <section className="mx-auto max-w-6xl px-6 py-10">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            <p className="page-kicker">
               Guard desk
             </p>
-            <h1 className="mt-2 text-3xl font-semibold text-slate-950">
+            <h1 className="page-title">
               Guard dashboard
             </h1>
             <p className="mt-2 text-sm text-slate-600">
@@ -301,7 +301,7 @@ const GuardDashboard = () => {
 
         {!loading && locationBreakdown.length > 0 && (
           <div className="mt-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            <h2 className="text-xl text-slate-950">
               Reports by location
             </h2>
             <div className="mt-4 space-y-3">
@@ -357,7 +357,7 @@ const GuardDashboard = () => {
                           : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      {tab} ({countFor(tab)})
+                      {tab.charAt(0) + tab.slice(1).toLowerCase()} ({countFor(tab)})
                     </button>
                   ))}
                 </div>

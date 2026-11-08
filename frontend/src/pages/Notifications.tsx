@@ -101,8 +101,8 @@ const Notifications = () => {
       <section className="mx-auto max-w-4xl px-6 py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Alerts</p>
-            <h1 className="mt-2 text-3xl font-semibold text-slate-950">Your notifications</h1>
+            <p className="page-kicker">Alerts</p>
+            <h1 className="page-title">Your notifications</h1>
             <p className="mt-2 text-sm text-slate-600">Matches for your lost reports, claim decisions, messages and reminders - updated live.</p>
           </div>
           <div className="flex flex-wrap gap-2">

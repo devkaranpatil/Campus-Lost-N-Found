@@ -6,7 +6,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 test('signed-out visitors see reports, and the account menu switches theme', async ({ page }) => {
   await registerViaApi(null, 'Gita');
   const gita = await clientFor('Gita');
-  const { error } = await gita.from('items').insert({ type: 'FOUND', title: 'Grey hoodie', description: 'Grey hoodie left in lab 3', category: 'Clothing', location: 'Library', item_date: today(), contact_info: 'Guard desk' });
+  const { error } = await gita.from('items').insert({ type: 'FOUND', title: 'Grey hoodie', description: 'Grey hoodie left in lab 3', category: 'Clothing', building_code: 'A2', floor_level: 1, item_date: today(), contact_info: 'Guard desk' });
   expect(error).toBeNull();
 
   await page.goto('/');
@@ -27,7 +27,7 @@ test('dashboard: one active nav link, claims on my reports, honest claim badges,
   await registerViaApi(null, 'Isha');
   const hari = await clientFor('Hari');
   const isha = await clientFor('Isha');
-  const { data: item } = await hari.from('items').insert({ type: 'FOUND', title: 'Steel bottle', description: 'Steel bottle by the canteen', category: 'Other', location: 'Canteen', item_date: today(), contact_info: 'Guard desk' }).select('id').single();
+  const { data: item } = await hari.from('items').insert({ type: 'FOUND', title: 'Steel bottle', description: 'Steel bottle by the canteen', category: 'Other', building_code: 'CANTEEN', floor_level: 0, item_date: today(), contact_info: 'Guard desk' }).select('id').single();
   const claim = await isha.from('claims').insert({ item_id: item!.id, student_name: 'Isha', contact_number: '9000000000' });
   expect(claim.error).toBeNull();
 

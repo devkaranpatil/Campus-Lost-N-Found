@@ -1,14 +1,28 @@
 import { expect, test } from '@playwright/test';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { PUBLISHABLE_KEY, SUPABASE_URL } from '../env';
 import { PASSWORD, clientFor, emailFor, registerViaApi } from './helpers';
 
-/** A finder posts a found report and runs embed-item, like the app does. */
+/** The library: A2 building, 1st floor, area "Library". */
+const libraryPlace = async (client: SupabaseClient) => {
+  const { data, error } = await client.from('areas').select('id').eq('building_code', 'A2').eq('level', 1).eq('name', 'Library').single();
+  expect(error).toBeNull();
+  return { building_code: 'A2', floor_level: 1, area_id: data!.id as string };
+};
+
+/** A finder posts a found report in the library and runs embed-item, like the app does. */
 const postFoundReport = async (name: string, body: Record<string, string>) => {
   await registerViaApi(null, name);
   const client = await clientFor(name);
   const { data, error } = await client
     .from('items')
-    .insert({ type: 'FOUND', item_date: new Date().toISOString().slice(0, 10), contact_info: 'Guard desk', ...body })
+    .insert({
+      type: 'FOUND',
+      item_date: new Date().toISOString().slice(0, 10),
+      contact_info: 'Guard desk',
+      ...(await libraryPlace(client)),
+      ...body,
+    })
     .select('id')
     .single();
   expect(error).toBeNull();
@@ -26,7 +40,6 @@ test('campus map shows where reports are and filters the list', async ({ page })
     title: 'Map test red umbrella',
     description: 'Red folding umbrella left near the library entrance',
     category: 'Accessories',
-    location: 'Library',
   });
 
   await page.goto('/browse');
@@ -46,7 +59,6 @@ test('chat helper finds a match by meaning and pre-fills a lost report', async (
     title: 'Grey Casio calculator',
     description: 'Grey Casio scientific calculator found on a library desk',
     category: 'Electronics',
-    location: 'Library',
   });
   await registerViaApi(null, 'Seeker');
   await page.goto('/login');

@@ -64,7 +64,8 @@ const report = async (who: Session, fields: Record<string, unknown> = {}) => {
       title: 'Blue water bottle',
       description: 'Steel bottle with a sticker on it',
       category: 'Accessories',
-      location: 'Library',
+      building_code: 'A2',
+      floor_level: 1,
       item_date: today,
       contact_info: 'Library desk',
       ...fields,
@@ -72,7 +73,7 @@ const report = async (who: Session, fields: Record<string, unknown> = {}) => {
     .select()
     .single();
   assert.ifError(error);
-  return data as { id: string; title: string; status: string; reporter_name: string };
+  return data as { id: string; title: string; status: string; reporter_name: string; location: string };
 };
 
 const claim = (who: Session, itemId: string, fields: Record<string, unknown> = {}) =>
@@ -110,7 +111,7 @@ test('campus sign-ups get a profile; other apps sharing the project do not', asy
   // ...and a non-member can't report until they join.
   const blocked = await voter.client.from('items').insert({
     type: 'LOST', title: 'Voter wallet', description: 'A brown leather wallet', category: 'Wallets',
-    location: 'Library', item_date: today, contact_info: 'x',
+    building_code: 'A2', floor_level: 1, item_date: today, contact_info: 'x',
   });
   assert.ok(blocked.error);
 
@@ -144,7 +145,7 @@ test('anyone reads reports; members create them; status is server-controlled', a
 
   const sneaky = await finder.client.from('items').insert({
     type: 'FOUND', title: 'Sneaky status', description: 'Trying to skip claim review', category: 'Keys',
-    location: 'Library', item_date: today, contact_info: 'x', status: 'RETURNED',
+    building_code: 'A2', floor_level: 1, item_date: today, contact_info: 'x', status: 'RETURNED',
   });
   assert.ok(sneaky.error, 'status column must not be insertable');
   assert.ok((await finder.client.from('items').update({ status: 'CLAIMED' }).eq('id', item.id)).error);
@@ -278,7 +279,7 @@ test('guards suspend and reinstate students; suspended students cannot act', asy
   const { data: withdrawn } = await finder.client.from('claims').select('status').eq('id', pending.id).single();
   assert.equal(withdrawn?.status, 'WITHDRAWN');
   assert.ok((await ivy.client.from('items').insert({
-    type: 'LOST', title: 'Ivy keys', description: 'Bunch of three keys', category: 'Keys', location: 'Hostel', item_date: today, contact_info: 'x',
+    type: 'LOST', title: 'Ivy keys', description: 'Bunch of three keys', category: 'Keys', building_code: 'BH', floor_level: 0, item_date: today, contact_info: 'x',
   })).error);
 
   assert.ifError((await guard.client.rpc('set_user_suspension', { user_id: ivy.id, suspend: false })).error);
@@ -363,12 +364,113 @@ test('guards manage areas; members cannot; names are unique per floor', async ()
   assert.ok((await guard.client.from('areas').delete().eq('id', added.data.id)).error, 'areas are retired, never deleted');
 });
 
+test('a new report needs a building and a floor; outdoor places take neither', async () => {
+  const base = { type: 'FOUND', title: 'Place rules pen', description: 'Blue ball pen with a cap', category: 'Stationery', item_date: today, contact_info: 'x' };
+  const insert = (place: Record<string, unknown>) =>
+    finder.client.from('items').insert({ ...base, ...place }).select('location').single();
+
+  assert.match((await insert({})).error!.message, /Choose where on campus/);
+  assert.match((await insert({ building_code: 'A3' })).error!.message, /Choose a floor/);
+  assert.match((await insert({ building_code: 'A2', floor_level: 5 })).error!.message, /not in this building/);
+  assert.match((await insert({ building_code: 'LAWN', floor_level: 0 })).error!.message, /has no floors/);
+  assert.match((await insert({ building_code: 'NOPE', floor_level: 0 })).error!.message, /Unknown campus place/);
+
+  assert.equal((await insert({ building_code: 'A3', floor_level: 2 })).data!.location, 'A3 building, 2nd floor');
+  assert.equal((await insert({ building_code: 'F', floor_level: -1 })).data!.location, 'F building, Basement');
+  assert.equal((await insert({ building_code: 'BASKETBALL' })).data!.location, 'Basketball court');
+  assert.equal((await insert({ building_code: 'OTHER' })).data!.location, 'Not sure / somewhere else');
+});
+
+test('an area must be on the chosen floor, and the database writes the label', async () => {
+  const { data: library } = await anon.from('areas').select('id').eq('building_code', 'A2').eq('level', 1).eq('name', 'Library').single();
+  const item = await report(finder, { title: 'Library label book', category: 'Books', area_id: library!.id });
+  assert.equal(item.location, 'A2 building, 1st floor, Library');
+
+  assert.match((await finder.client.from('items').update({ floor_level: 2 }).eq('id', item.id)).error!.message, /area is not on this floor/);
+  assert.ok((await finder.client.from('items').update({ location: 'Anywhere I like' }).eq('id', item.id)).error, 'location is not client-writable');
+  assert.ok((await finder.client.from('items').insert({
+    type: 'FOUND', title: 'Sneaky label', description: 'Trying to write the label', category: 'Keys',
+    building_code: 'A2', floor_level: 1, location: 'Moon', item_date: today, contact_info: 'x',
+  })).error, 'location cannot be inserted either');
+
+  // Moving the report re-labels it.
+  assert.ifError((await finder.client.from('items').update({ building_code: 'GROUND', floor_level: null, area_id: null }).eq('id', item.id)).error);
+  assert.equal((await anon.from('items').select('location').eq('id', item.id).single()).data!.location, 'Volleyball / cricket ground');
+});
+
+test('renaming an area re-labels its reports; a retired area stays on old reports only', async () => {
+  const area = (await guard.client.from('areas').insert({ building_code: 'A3', level: 3, name: `Lab A ${run}` }).select().single()).data!;
+  const item = await report(finder, { title: 'Area rename charger', category: 'Electronics', building_code: 'A3', floor_level: 3, area_id: area.id });
+
+  assert.ifError((await guard.client.from('areas').update({ name: `Lab B ${run}` }).eq('id', area.id)).error);
+  assert.equal((await anon.from('items').select('location').eq('id', item.id).single()).data!.location, `A3 building, 3rd floor, Lab B ${run}`);
+
+  assert.ifError((await guard.client.from('areas').update({ active: false }).eq('id', area.id)).error);
+  // The old report can still be edited...
+  assert.ifError((await finder.client.from('items').update({ title: 'Area rename charger (white)' }).eq('id', item.id)).error);
+  // ...but nobody can newly pick the retired area.
+  const fresh = await finder.client.from('items').insert({
+    type: 'FOUND', title: 'Retired area pen', description: 'Pen left in a retired area', category: 'Stationery',
+    building_code: 'A3', floor_level: 3, area_id: area.id, item_date: today, contact_info: 'x',
+  });
+  assert.match(fresh.error!.message, /area is not on this floor/);
+});
+
+/** A report as it existed before places: an old location name and no building. */
+const legacyReport = async (who: Session, location: string, title: string) => {
+  const [row] = await sql.begin(async (tx) => {
+    // With the write trigger off, the row looks exactly like one saved before this change.
+    await tx`alter table campus.items disable trigger items_before_write`;
+    const inserted = await tx`
+      insert into campus.items (reporter_id, reporter_name, type, title, description, category, location, item_date, contact_info)
+      values (${who.id}, 'Legacy', 'FOUND', ${title}, 'Reported before the campus model existed', 'Other', ${location}, ${today}, 'x')
+      returning id`;
+    await tx`alter table campus.items enable trigger items_before_write`;
+    return inserted;
+  });
+  return row.id as string;
+};
+
+test('old reports are placed only when the old location is unambiguous', async () => {
+  const library = await legacyReport(finder, 'Library', `Legacy library ${run}`);
+  const canteen = await legacyReport(finder, 'Canteen Area', `Legacy canteen ${run}`);
+  const hostel = await legacyReport(finder, 'Hostel', `Legacy hostel ${run}`);
+  const parking = await legacyReport(finder, 'Parking', `Legacy parking ${run}`);
+  const [{ updated_at: before }] = await sql`select updated_at from campus.items where id = ${library}`;
+
+  await sql`select campus_private.place_legacy_items()`;
+
+  const rows = await sql`select id, location, building_code, floor_level, updated_at from campus.items where id in ${sql([library, canteen, hostel, parking])}`;
+  const byId = new Map(rows.map((row) => [row.id as string, row]));
+  assert.equal(byId.get(library)!.location, 'A2 building, 1st floor, Library');
+  assert.deepEqual(byId.get(library)!.updated_at, before, 'placing old reports does not touch updated_at');
+  assert.equal(byId.get(canteen)!.building_code, 'CANTEEN');
+  assert.equal(byId.get(canteen)!.floor_level, null, 'the canteen spans two floors, so no floor is guessed');
+  assert.equal(byId.get(canteen)!.location, 'Canteen building');
+  assert.equal(byId.get(hostel)!.building_code, null);
+  assert.equal(byId.get(hostel)!.location, 'Hostel', 'ambiguous places keep their old text');
+  assert.equal(byId.get(parking)!.location, 'Parking');
+
+  // An unplaced report still works everywhere.
+  assert.ifError((await finder.client.from('items').update({ title: `Legacy hostel ${run} (edited)` }).eq('id', hostel)).error);
+  assert.equal((await anon.from('items').select('location').eq('id', hostel).single()).data!.location, 'Hostel');
+  assert.ifError((await finder.client.rpc('set_item_status', { item_id: parking, new_status: 'RETURNED' })).error);
+  assert.equal((await anon.from('items').select('location, status').eq('id', parking).single()).data!.location, 'Parking');
+  // A half-placed one (canteen, no floor) can be edited without choosing a floor.
+  assert.ifError((await finder.client.from('items').update({ title: `Legacy canteen ${run} (edited)` }).eq('id', canteen)).error);
+
+  // Placing it later applies the normal rules.
+  assert.match((await finder.client.from('items').update({ building_code: 'BH' }).eq('id', hostel)).error!.message, /Choose a floor/);
+  assert.ifError((await finder.client.from('items').update({ building_code: 'BH', floor_level: 2 }).eq('id', hostel)).error);
+  assert.equal((await anon.from('items').select('location').eq('id', hostel).single()).data!.location, "Boys' hostel, 2nd floor");
+});
+
 // --- map, insights, expiry ------------------------------------------------------------
 
 test('map summary is public; insights are guard-only', async () => {
   const { data, error } = await anon.rpc('map_summary', { status_filter: 'ALL' });
   assert.ifError(error);
-  const library = data.find((row: { location: string }) => row.location === 'Library');
+  const library = data.find((row: { location: string }) => row.location.startsWith('A2 building'));
   assert.ok(library.total >= 1);
   assert.equal(Number(library.total), Number(library.lost) + Number(library.found));
 
@@ -411,14 +513,14 @@ const callFunction = async (name: string, body: unknown, who?: Session) => {
 
 test('meaning-based matching alerts the owner even with different words', async () => {
   const found = await report(finder, {
-    title: 'White earbuds charging case', category: 'Electronics', location: 'Canteen',
+    title: 'White earbuds charging case', category: 'Electronics', building_code: 'CANTEEN', floor_level: 0,
     description: 'Small white wireless earphone case found on a canteen table',
   });
   assert.equal((await callFunction('embed-item', { item_id: found.id }, other)).status, 403, 'only the reporter can embed');
   assert.equal((await callFunction('embed-item', { item_id: found.id }, finder)).status, 200);
 
   const lost = await report(owner, {
-    type: 'LOST', title: 'Lost my AirPods', category: 'Electronics', location: 'Canteen',
+    type: 'LOST', title: 'Lost my AirPods', category: 'Electronics', building_code: 'CANTEEN', floor_level: 0,
     description: 'Apple AirPods Pro in their white case, left after lunch',
   });
   const embedded = await callFunction('embed-item', { item_id: lost.id }, owner);
@@ -430,7 +532,7 @@ test('meaning-based matching alerts the owner even with different words', async 
 
   // An unrelated report in the same category does not match.
   const unrelated = await report(other, {
-    type: 'LOST', title: 'Lost Casio calculator', category: 'Electronics', location: 'Labs',
+    type: 'LOST', title: 'Lost Casio calculator', category: 'Electronics', building_code: 'A3', floor_level: 2,
     description: 'Scientific calculator with a cracked screen, model fx-991',
   });
   assert.equal((await callFunction('embed-item', { item_id: unrelated.id }, other)).data.alerts_created, 0);

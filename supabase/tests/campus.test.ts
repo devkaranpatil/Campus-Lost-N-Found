@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import postgres from 'postgres';
+import { PLACES } from '../functions/_shared/assistantParser.ts';
 
 const env = Object.fromEntries(
   execSync('npx supabase status -o env', { encoding: 'utf8' })
@@ -465,6 +466,18 @@ test('old reports are placed only when the old location is unambiguous', async (
   assert.equal((await anon.from('items').select('location').eq('id', hostel).single()).data!.location, "Boys' hostel, 2nd floor");
 });
 
+test("the chat helper's place list matches the database", async () => {
+  const { data: buildings } = await anon.from('buildings').select('code, name');
+  const { data: floors } = await anon.from('floors').select('building_code, level').order('level');
+  const fromDatabase = Object.fromEntries(
+    buildings!.map((building) => [
+      building.code,
+      { name: building.name, levels: floors!.filter((floor) => floor.building_code === building.code).map((floor) => floor.level) },
+    ])
+  );
+  assert.deepEqual(fromDatabase, PLACES);
+});
+
 // --- map, insights, expiry ------------------------------------------------------------
 
 test('campus heat is public and counts by place; insights are guard-only', async () => {
@@ -571,6 +584,9 @@ test('the chat assistant finds reports by meaning', async () => {
   assert.equal(chat.status, 200);
   assert.equal(chat.data.draft.type, 'LOST');
   assert.equal(chat.data.draft.category, 'Electronics');
+  assert.equal(chat.data.draft.building, 'CANTEEN');
+  assert.deepEqual(chat.data.missing, ['level']);
+  assert.match(chat.data.reply, /Which floor of the Canteen building\?/);
   assert.ok(chat.data.matches.some((item: { title: string }) => item.title === 'White earbuds charging case'),
     `matches were ${JSON.stringify(chat.data.matches.map((item: { title: string }) => item.title))}`);
 });

@@ -38,6 +38,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      - run: npm run test:unit
       - run: npx supabase start
       - run: npx supabase db advisors --level warn
       - run: npm run test:db

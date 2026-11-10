@@ -2,10 +2,40 @@
 // Ported unchanged from the Express backend (backend/src/services/assistant.service.ts).
 
 export const ITEM_CATEGORIES = ['Electronics', 'ID Cards', 'Wallets', 'Keys', 'Books', 'Study Material', 'Stationery', 'Bags', 'Clothing', 'Accessories', 'Other'] as const;
-export const CAMPUS_LOCATIONS = ['Library', 'Canteen', 'Canteen Area', 'Main Building', 'Labs', 'Computer Lab', 'Auditorium', 'Parking', 'Parking Lot', 'Sports Ground', 'Sports Field', 'Hostel', 'Other'] as const;
 export type ItemType = 'LOST' | 'FOUND';
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
-export type CampusLocation = (typeof CAMPUS_LOCATIONS)[number];
+
+/**
+ * Campus places the helper understands: building code -> name and levels
+ * (-1 basement, 0 ground...). Outdoor places have no levels. Kept in sync
+ * with campus.buildings / campus.floors; a database test compares the two.
+ */
+export const PLACES: Record<string, { name: string; levels: number[] }> = {
+  A1: { name: 'A1 building', levels: [0, 1, 2, 3, 4, 5] },
+  A2: { name: 'A2 building', levels: [0, 1, 2, 3] },
+  A3: { name: 'A3 building', levels: [0, 1, 2, 3, 4, 5] },
+  F: { name: 'F building', levels: [-1, 0, 1, 2, 3, 4, 5] },
+  CANTEEN: { name: 'Canteen building', levels: [0, 1, 2, 3, 4, 5] },
+  GH: { name: "Girls' hostel", levels: [0, 1, 2, 3, 4, 5] },
+  BH: { name: "Boys' hostel", levels: [0, 1, 2, 3, 4, 5] },
+  FABLAB: { name: 'Fab Lab', levels: [0] },
+  EDC: { name: 'Sports dept / EDC', levels: [0] },
+  BASKETBALL: { name: 'Basketball court', levels: [] },
+  GROUND: { name: 'Volleyball / cricket ground', levels: [] },
+  LAWN: { name: 'Lawn', levels: [] },
+  GATE: { name: 'Main gate', levels: [] },
+  OTHER: { name: 'Not sure / somewhere else', levels: [] },
+};
+
+export const floorLabel = (level: number) =>
+  level < 0 ? 'Basement' : level === 0 ? 'Ground floor' : level === 1 ? '1st floor' : level === 2 ? '2nd floor' : level === 3 ? '3rd floor' : `${level}th floor`;
+
+/** A place the helper picked out. `area` is an area name on that floor. */
+export interface PlaceRef {
+  building: string;
+  level?: number;
+  area?: string;
+}
 
 /**
  * Rule-based reading of a free-text description ("lost my black boAt
@@ -17,7 +47,11 @@ export type CampusLocation = (typeof CAMPUS_LOCATIONS)[number];
 export interface AssistantDraft {
   type?: ItemType;
   category?: ItemCategory;
-  location?: CampusLocation;
+  /** A code from PLACES. */
+  building?: string;
+  level?: number;
+  /** An area name on that floor, e.g. "Library". */
+  area?: string;
   /** yyyy-mm-dd */
   itemDate?: string;
   title?: string;
@@ -47,38 +81,63 @@ const CATEGORY_KEYWORDS: [ItemCategory, string[]][] = [
   ['Accessories', ['watch', 'glasses', 'spectacles', 'specs', 'sunglasses', 'bottle', 'water bottle', 'flask', 'umbrella', 'ring', 'bracelet', 'necklace', 'chain', 'earring', 'belt', 'hairband', 'tiffin', 'lunch box', 'lunchbox']],
 ];
 
-/** Phrase -> campus location. Longer phrases are tried first ("computer lab" before "lab"). */
-const LOCATION_ALIASES: [string, CampusLocation][] = [
-  ['computer lab', 'Computer Lab'],
-  ['cc lab', 'Computer Lab'],
-  ['programming lab', 'Computer Lab'],
-  ['canteen area', 'Canteen Area'],
-  ['main building', 'Main Building'],
-  ['admin building', 'Main Building'],
-  ['admin block', 'Main Building'],
-  ['main gate', 'Main Building'],
-  ['reading room', 'Library'],
-  ['library', 'Library'],
-  ['canteen', 'Canteen'],
-  ['cafeteria', 'Canteen'],
-  ['cafe', 'Canteen'],
-  ['food court', 'Canteen'],
-  ['mess', 'Canteen'],
-  ['laboratory', 'Labs'],
-  ['labs', 'Labs'],
-  ['lab', 'Labs'],
-  ['seminar hall', 'Auditorium'],
-  ['auditorium', 'Auditorium'],
-  ['parking lot', 'Parking Lot'],
-  ['bike stand', 'Parking'],
-  ['parking', 'Parking'],
-  ['sports field', 'Sports Field'],
-  ['sports ground', 'Sports Ground'],
-  ['playground', 'Sports Ground'],
-  ['ground', 'Sports Ground'],
-  ['basketball court', 'Sports Ground'],
-  ['gym', 'Sports Ground'],
-  ['hostel', 'Hostel'],
+/**
+ * Phrase -> place. Order matters: the first phrase found in the message
+ * wins. Building codes come first so "gym bag lost in a3" means A3; later
+ * hits in the same building fill in a floor or area ("a2 library").
+ * The optional third entry lists following words that mean the phrase is
+ * an item, not a place ("library card", "gym bag").
+ */
+export const PLACE_ALIASES: [string, PlaceRef, string[]?][] = [
+  ['a1', { building: 'A1' }],
+  ['a2', { building: 'A2' }],
+  ['a3', { building: 'A3' }],
+  ['f building', { building: 'F' }],
+  ['f block', { building: 'F' }],
+  ['reading hall', { building: 'A2', level: 1, area: 'Reading hall' }],
+  ['reading room', { building: 'A2', level: 1, area: 'Reading hall' }],
+  ['library', { building: 'A2', level: 1, area: 'Library' }, ['card', 'book', 'books']],
+  ['main auditorium', { building: 'F', level: 0, area: 'Main auditorium' }],
+  ['auditorium', { building: 'F', level: 0, area: 'Main auditorium' }],
+  ['table tennis', { building: 'F', level: -1, area: 'Table tennis' }, ['bat', 'racket', 'ball']],
+  ['gymnasium', { building: 'F', level: -1, area: 'Gym' }],
+  ['gym', { building: 'F', level: -1, area: 'Gym' }, ['bag', 'bottle', 'shoes', 'gloves']],
+  ['admin office', { building: 'A1', level: 1, area: 'Admin office' }],
+  ['admin block', { building: 'A1', level: 1, area: 'Admin office' }],
+  ['placement office', { building: 'A1', level: 1, area: 'T&P office' }],
+  ['placement cell', { building: 'A1', level: 1, area: 'T&P office' }],
+  ['t&p', { building: 'A1', level: 1, area: 'T&P office' }],
+  ['tnp', { building: 'A1', level: 1, area: 'T&P office' }],
+  ['fab lab', { building: 'FABLAB', level: 0, area: 'Fab Lab' }],
+  ['fablab', { building: 'FABLAB', level: 0, area: 'Fab Lab' }],
+  ['robotics', { building: 'EDC', level: 0, area: 'Robotics club workshop' }],
+  ['sports department', { building: 'EDC', level: 0, area: 'Sports department' }],
+  ['sports dept', { building: 'EDC', level: 0, area: 'Sports department' }],
+  ['edc', { building: 'EDC', level: 0, area: 'EDC' }],
+  ['canteen', { building: 'CANTEEN' }],
+  ['cafeteria', { building: 'CANTEEN' }],
+  ['cafe', { building: 'CANTEEN' }],
+  ['food court', { building: 'CANTEEN' }],
+  ['mess', { building: 'CANTEEN' }],
+  ['girls hostel', { building: 'GH' }],
+  ["girls' hostel", { building: 'GH' }],
+  ["girl's hostel", { building: 'GH' }],
+  ['ladies hostel', { building: 'GH' }],
+  ['boys hostel', { building: 'BH' }],
+  ["boys' hostel", { building: 'BH' }],
+  ["boy's hostel", { building: 'BH' }],
+  ['basketball court', { building: 'BASKETBALL' }],
+  ['volleyball court', { building: 'GROUND' }],
+  ['volleyball ground', { building: 'GROUND' }],
+  ['cricket ground', { building: 'GROUND' }],
+  ['cricket nets', { building: 'GROUND' }],
+  ['sports ground', { building: 'GROUND' }],
+  ['playground', { building: 'GROUND' }],
+  ['ground', { building: 'GROUND' }, ['floor']],
+  ['lawn', { building: 'LAWN' }],
+  ['garden', { building: 'LAWN' }],
+  ['main gate', { building: 'GATE' }],
+  ['gate', { building: 'GATE' }],
 ];
 
 const COLORS = ['black', 'white', 'grey', 'gray', 'silver', 'gold', 'golden', 'red', 'maroon', 'pink', 'orange', 'yellow', 'green', 'blue', 'navy', 'purple', 'violet', 'brown', 'beige', 'transparent'];
@@ -90,6 +149,10 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const wordRegex = (phrase: string) => new RegExp(`(?:^|[^a-z0-9])${escapeRegex(phrase)}(?=$|[^a-z0-9])`);
+
+/** Like wordRegex, but not when one of `not` follows ("library card"). */
+const aliasRegex = (phrase: string, not?: string[]) =>
+  new RegExp(`${wordRegex(phrase).source}${not ? `(?! (?:${not.map(escapeRegex).join('|')})(?=$|[^a-z0-9]))` : ''}`);
 
 const normalize = (text: string) =>
   ` ${text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ')} `;
@@ -130,12 +193,58 @@ export const parseType = (text: string): ItemType | undefined => {
 
 export const parseCategory = (text: string) => firstHit(normalize(text), CATEGORY_KEYWORDS);
 
-export const parseLocation = (text: string): CampusLocation | undefined => {
+const ORDINALS: Record<string, number> = { first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5 };
+
+/** A floor mentioned in a sentence: "second floor", "4th floor", "floor 3", "basement". */
+export const parseLevel = (text: string): number | undefined => {
   const t = normalize(text);
-  for (const [alias, location] of LOCATION_ALIASES) {
-    if (wordRegex(alias).test(t)) return location;
+  if (/\bbasement\b/.test(t)) return -1;
+  if (/\bground floor\b/.test(t)) return 0;
+  const named = /\b(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th) floor\b/.exec(t);
+  if (named) return ORDINALS[named[1]];
+  const numbered = /\bfloor (?:no\.? ?|number )?(\d)\b/.exec(t) ?? /\b(\d)(?:st|nd|rd|th) floor\b/.exec(t);
+  return numbered ? Number(numbered[1]) : undefined;
+};
+
+/** As parseLevel, plus one-word answers to "Which floor?": "2", "second", "ground". */
+export const parseLevelAnswer = (text: string): number | undefined => {
+  const said = parseLevel(text);
+  if (said !== undefined) return said;
+  const bare = /^(ground|basement|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|\d)$/.exec(text.trim().toLowerCase());
+  if (!bare) return undefined;
+  if (bare[1] === 'ground') return 0;
+  if (bare[1] === 'basement') return -1;
+  return ORDINALS[bare[1]] ?? Number(bare[1]);
+};
+
+export const parsePlace = (text: string): PlaceRef | undefined => {
+  const t = normalize(text);
+  const hits = PLACE_ALIASES.filter(([phrase, , not]) => aliasRegex(phrase, not).test(t)).map(([, place]) => place);
+  if (hits.length === 0) return undefined;
+
+  const place: PlaceRef = { ...hits[0] };
+  for (const other of hits.slice(1)) {
+    if (other.building !== place.building) continue;
+    if (place.level === undefined && other.level !== undefined) place.level = other.level;
+    if (place.area === undefined && other.area !== undefined && other.level === place.level) place.area = other.area;
   }
-  return undefined;
+
+  const levels = PLACES[place.building].levels;
+  if (place.level === undefined) {
+    const said = parseLevel(text);
+    if (said !== undefined && levels.includes(said)) place.level = said;
+    else if (levels.length === 1) place.level = levels[0];
+  }
+  return place;
+};
+
+/** "Library, A2 building, 1st floor" - how the helper says a place back. */
+export const describePlace = (draft: Pick<AssistantDraft, 'building' | 'level' | 'area'>): string | undefined => {
+  if (!draft.building || !Object.hasOwn(PLACES, draft.building)) return undefined;
+  const name = PLACES[draft.building].name;
+  return [draft.area === name ? undefined : draft.area, name, draft.level === undefined ? undefined : floorLabel(draft.level)]
+    .filter(Boolean)
+    .join(', ');
 };
 
 /** Understands today/yesterday/N days ago/weekdays/12 Nov/12-11(-2026). Never returns a future date. */
@@ -200,39 +309,89 @@ export const buildTitle = (text: string, itemPhrase?: string): string | undefine
 
 /** Reads one message and merges it over what the conversation already knows. */
 export const updateDraft = (previous: AssistantDraft, text: string, now = new Date()): AssistantDraft => {
-  const category = parseCategory(text);
-  const parsed: AssistantDraft = {
-    type: parseType(text),
-    category: category?.value,
-    location: parseLocation(text),
-    itemDate: parseDate(text, now),
-    title: buildTitle(text, category?.phrase),
-  };
   const merged: AssistantDraft = { ...previous };
-  for (const [key, value] of Object.entries(parsed) as [keyof AssistantDraft, string | undefined][]) {
-    if (value) (merged as Record<string, string>)[key] = value;
+  const category = parseCategory(text);
+  const type = parseType(text);
+  const itemDate = parseDate(text, now);
+  const title = buildTitle(text, category?.phrase);
+  if (type) merged.type = type;
+  if (category) merged.category = category.value;
+  if (itemDate) merged.itemDate = itemDate;
+  if (title) merged.title = title;
+
+  const place = parsePlace(text);
+  if (place) {
+    merged.building = place.building;
+    delete merged.level;
+    delete merged.area;
+    if (place.level !== undefined) merged.level = place.level;
+    if (place.area !== undefined) merged.area = place.area;
+  } else if (merged.building && merged.level === undefined) {
+    // Answering "Which floor?" with just "2nd floor" or "2".
+    const level = parseLevelAnswer(text);
+    if (level !== undefined && PLACES[merged.building]?.levels.includes(level)) merged.level = level;
   }
+
   const trimmed = text.trim().replace(/\s+/g, ' ');
   merged.description = [previous.description, trimmed].filter(Boolean).join(' ').slice(0, 1000);
   return merged;
 };
 
-export const missingFields = (draft: AssistantDraft) =>
-  (['type', 'category', 'location', 'itemDate'] as const).filter((field) => !draft[field]);
+const needsLevel = (draft: AssistantDraft) =>
+  Boolean(draft.building && PLACES[draft.building]?.levels.length && draft.level === undefined);
 
+export const missingFields = (draft: AssistantDraft): string[] => {
+  const missing: string[] = [];
+  if (!draft.type) missing.push('type');
+  if (!draft.category) missing.push('category');
+  if (!draft.building) missing.push('building');
+  else if (needsLevel(draft)) missing.push('level');
+  if (!draft.itemDate) missing.push('itemDate');
+  return missing;
+};
+
+/** Keeps only valid, known values from the draft the browser sends back. */
+export const sanitizeDraft = (value: unknown): AssistantDraft => {
+  if (!value || typeof value !== 'object') return {};
+  const raw = value as Record<string, unknown>;
+  const draft: AssistantDraft = {};
+  if (raw.type === 'LOST' || raw.type === 'FOUND') draft.type = raw.type;
+  if ((ITEM_CATEGORIES as readonly unknown[]).includes(raw.category)) draft.category = raw.category as ItemCategory;
+  if (typeof raw.building === 'string' && Object.hasOwn(PLACES, raw.building)) {
+    draft.building = raw.building;
+    if (typeof raw.level === 'number' && PLACES[raw.building].levels.includes(raw.level)) draft.level = raw.level;
+    if (draft.level !== undefined && typeof raw.area === 'string' && raw.area.trim()) draft.area = raw.area.trim().slice(0, 60);
+  }
+  if (typeof raw.itemDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.itemDate)) draft.itemDate = raw.itemDate;
+  if (typeof raw.title === 'string') draft.title = raw.title.slice(0, 100);
+  if (typeof raw.description === 'string') draft.description = raw.description.slice(0, 1000);
+  return draft;
+};
 
 const FIELD_QUESTIONS: Record<string, string> = {
   type: 'Did you lose this, or did you find it?',
   category: `What kind of item is it? (for example: ${ITEM_CATEGORIES.slice(0, 5).join(', ').toLowerCase()}…)`,
-  location: `Where on campus? (for example: ${CAMPUS_LOCATIONS.slice(0, 4).join(', ').toLowerCase()}…)`,
+  building: 'Where on campus? (for example: A1, A2, A3, F building, the library, the canteen, a hostel…)',
   itemDate: 'When was it? (today, yesterday, last Friday, 12 Nov…)',
 };
 
+const questionFor = (field: string, draft: AssistantDraft, lastText: string) => {
+  if (field === 'building' && /(?:^|[^a-z0-9])hostels?(?=$|[^a-z0-9])/.test(normalize(lastText))) {
+    return "Which hostel: the girls' hostel or the boys' hostel?";
+  }
+  if (field === 'level' && draft.building) {
+    const place = PLACES[draft.building];
+    return `Which floor of the ${place.name}? (${place.levels.map(floorLabel).join(', ').toLowerCase()})`;
+  }
+  return FIELD_QUESTIONS[field];
+};
+
 /** The assistant's reply text for the current state of the conversation. */
-export const composeReply = (draft: AssistantDraft, matchCount: number) => {
+export const composeReply = (draft: AssistantDraft, matchCount: number, lastText = '') => {
   const known: string[] = [];
   if (draft.title || draft.category) known.push(draft.title ? `"${draft.title}"` : `something in ${draft.category}`);
-  if (draft.location) known.push(`at the ${draft.location}`);
+  const place = describePlace(draft);
+  if (place) known.push(`at ${place}`);
   if (draft.itemDate) known.push(`on ${draft.itemDate}`);
   const verb = draft.type === 'LOST' ? 'You lost' : draft.type === 'FOUND' ? 'You found' : 'Noted';
   const summary = known.length ? `${verb} ${known.join(' ')}.` : "I couldn't pick out the item yet.";
@@ -244,6 +403,6 @@ export const composeReply = (draft: AssistantDraft, matchCount: number) => {
       : draft.category
         ? ' No matching reports yet.'
         : '';
-  const next = missing.length ? ` ${FIELD_QUESTIONS[missing[0]]}` : ' Everything I need is here - you can create the report now.';
+  const next = missing.length ? ` ${questionFor(missing[0], draft, lastText)}` : ' Everything I need is here - you can create the report now.';
   return `${summary}${matches}${next}`;
 };

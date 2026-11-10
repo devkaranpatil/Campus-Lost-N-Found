@@ -467,16 +467,44 @@ test('old reports are placed only when the old location is unambiguous', async (
 
 // --- map, insights, expiry ------------------------------------------------------------
 
-test('map summary is public; insights are guard-only', async () => {
-  const { data, error } = await anon.rpc('map_summary', { status_filter: 'ALL' });
-  assert.ifError(error);
-  const library = data.find((row: { location: string }) => row.location.startsWith('A2 building'));
-  assert.ok(library.total >= 1);
-  assert.equal(Number(library.total), Number(library.lost) + Number(library.found));
+test('campus heat is public and counts by place; insights are guard-only', async () => {
+  type Heat = { building_code: string | null; floor_level: number | null; area_id: string | null; total: number; lost: number; found: number };
+  const { data: library } = await anon.from('areas').select('id').eq('building_code', 'A2').eq('level', 1).eq('name', 'Library').single();
+  const heat = async (args: Record<string, unknown>) => {
+    const { data, error } = await anon.rpc('campus_heat', args);
+    assert.ifError(error);
+    return data as Heat[];
+  };
+  const totalAt = (rows: Heat[], match: (row: Heat) => boolean) =>
+    rows.filter(match).reduce((sum, row) => sum + Number(row.total), 0);
+  const inLibrary = (row: Heat) => row.area_id === library!.id;
+  const onCourt = (row: Heat) => row.building_code === 'BASKETBALL';
+
+  const before = await heat({ status_filter: 'ALL' });
+  await report(finder, { type: 'LOST', title: 'Heat test glasses', area_id: library!.id });
+  await report(finder, { title: 'Heat test bottle', building_code: 'BASKETBALL', floor_level: null });
+  const after = await heat({ status_filter: 'ALL' });
+
+  assert.equal(totalAt(after, inLibrary), totalAt(before, inLibrary) + 1);
+  assert.equal(totalAt(after, onCourt), totalAt(before, onCourt) + 1);
+  const libraryRow = after.find(inLibrary)!;
+  assert.equal(libraryRow.building_code, 'A2');
+  assert.equal(libraryRow.floor_level, 1);
+  assert.equal(Number(libraryRow.total), Number(libraryRow.lost) + Number(libraryRow.found));
+  assert.equal(after.find(onCourt)!.floor_level, null);
+
+  const lostOnly = await heat({ report_type: 'LOST', status_filter: 'OPEN' });
+  assert.ok(lostOnly.length > 0);
+  assert.ok(lostOnly.every((row) => Number(row.found) === 0));
+  assert.ok((await anon.rpc('map_summary', { status_filter: 'ALL' })).error, 'the old map function is gone');
 
   const insights = await guard.client.rpc('guard_analytics', { weeks: 8 });
   assert.equal(insights.data.weekly.length, 8);
   assert.ok(insights.data.returned >= 1);
+  assert.ok(
+    insights.data.hot_spots.some((spot: { label: string }) => spot.label === 'A2 building'),
+    `hot spots are grouped by building, got ${JSON.stringify(insights.data.hot_spots)}`
+  );
   assert.ok((await finder.client.rpc('guard_analytics', {})).error);
 });
 

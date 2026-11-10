@@ -93,6 +93,7 @@ before(async () => {
 
 after(async () => {
   for (const id of createdUsers) await admin.auth.admin.deleteUser(id);
+  await sql`delete from campus.areas where name like ${`%${run}%`}`;
   await sql`update campus_private.settings set value = '[]' where key = 'allowed_email_domains'`;
   await sql.end();
 });
@@ -306,6 +307,60 @@ test('leaving CampusFind removes campus data but keeps the shared login', async 
   assert.deepEqual((await anon.from('items').select('id').eq('id', mine.id)).data, []);
   const { data: authUser } = await admin.auth.admin.getUserById(kim.id);
   assert.equal(authUser.user?.email, kim.email, 'the shared auth account still exists');
+});
+
+// --- campus places -----------------------------------------------------------------
+
+test('the campus structure is public and matches PICT', async () => {
+  const { data: buildings, error } = await anon.from('buildings').select('code, name, kind').order('sort');
+  assert.ifError(error);
+  assert.deepEqual(
+    buildings!.map((building) => building.code),
+    ['A1', 'A2', 'A3', 'F', 'CANTEEN', 'GH', 'BH', 'FABLAB', 'EDC', 'BASKETBALL', 'GROUND', 'LAWN', 'GATE', 'OTHER']
+  );
+  assert.equal(buildings!.find((building) => building.code === 'LAWN')!.kind, 'outdoor');
+  assert.equal(buildings!.find((building) => building.code === 'OTHER')!.kind, 'unplaced');
+
+  const { data: floors } = await anon.from('floors').select('building_code, level, label, departments').order('level');
+  const levels = (code: string) => floors!.filter((floor) => floor.building_code === code).map((floor) => floor.level);
+  assert.deepEqual(levels('A1'), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(levels('A2'), [0, 1, 2, 3]);
+  assert.deepEqual(levels('A3'), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(levels('F'), [-1, 0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(levels('CANTEEN'), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(levels('FABLAB'), [0]);
+  assert.deepEqual(levels('LAWN'), []);
+  const floor = (code: string, level: number) => floors!.find((row) => row.building_code === code && row.level === level)!;
+  assert.equal(floor('F', -1).label, 'Basement');
+  assert.equal(floor('F', 0).label, 'Ground floor');
+  assert.equal(floor('A3', 4).label, '4th floor');
+  assert.equal(floor('A3', 5).departments, 'AI&DS, ECE');
+  assert.equal(floor('A3', 1).departments, '');
+  assert.equal(floor('CANTEEN', 1).departments, 'Canteen');
+
+  const { data: areas } = await anon.from('areas').select('name').eq('building_code', 'A2').eq('level', 1).order('name');
+  assert.deepEqual(areas!.map((area) => area.name), ['Corridor', 'Library', 'Reading hall', 'Staircase', 'Washroom']);
+});
+
+test('guards manage areas; members cannot; names are unique per floor', async () => {
+  const name = `Lab ${run}`;
+  assert.ok((await finder.client.from('areas').insert({ building_code: 'A3', level: 2, name })).error, 'members cannot add areas');
+
+  const added = await guard.client.from('areas').insert({ building_code: 'A3', level: 2, name: `  ${name}  ` }).select().single();
+  assert.ifError(added.error);
+  assert.equal(added.data.name, name, 'names are trimmed');
+
+  const duplicate = await guard.client.from('areas').insert({ building_code: 'A3', level: 2, name: name.toUpperCase() });
+  assert.equal(duplicate.error?.code, '23505', 'same name in different case is a duplicate');
+  assert.ok((await guard.client.from('areas').insert({ building_code: 'A2', level: 9, name })).error, 'the floor must exist');
+  assert.ok((await guard.client.from('areas').insert({ building_code: 'A3', level: 2, name: 'x' })).error, 'names need 2+ characters');
+
+  // A member's update matches no rows under RLS, so the area is unchanged.
+  await finder.client.from('areas').update({ active: false }).eq('id', added.data.id);
+  assert.equal((await anon.from('areas').select('active').eq('id', added.data.id).single()).data!.active, true);
+
+  assert.ifError((await guard.client.from('areas').update({ active: false }).eq('id', added.data.id)).error);
+  assert.ok((await guard.client.from('areas').delete().eq('id', added.data.id)).error, 'areas are retired, never deleted');
 });
 
 // --- map, insights, expiry ------------------------------------------------------------

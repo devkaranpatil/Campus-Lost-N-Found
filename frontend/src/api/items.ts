@@ -59,6 +59,12 @@ export const getItemsPageRequest = async (filters: ItemFilters = {}, page = 1, l
   if (filters.type) query = query.eq('type', filters.type);
   if (filters.category) query = query.eq('category', filters.category);
   if (filters.location) query = query.eq('location', filters.location);
+  if (filters.unplaced) query = query.is('building_code', null);
+  if (filters.buildingCode) query = query.eq('building_code', filters.buildingCode);
+  if (filters.floorLevel === null) query = query.is('floor_level', null);
+  else if (filters.floorLevel !== undefined) query = query.eq('floor_level', filters.floorLevel);
+  if (filters.areaId) query = query.eq('area_id', filters.areaId);
+  if (filters.createdSince) query = query.gte('created_at', filters.createdSince);
   if (filters.status) query = query.eq('status', filters.status);
   if (filters.fromDate) query = query.gte('item_date', filters.fromDate);
   if (filters.toDate) query = query.lte('item_date', filters.toDate);

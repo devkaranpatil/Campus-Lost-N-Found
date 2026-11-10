@@ -1,4 +1,5 @@
 import type { User } from './user';
+import type { PlaceFilter } from './campus';
 
 export const ITEM_TYPES = ['LOST', 'FOUND'] as const;
 export const ITEM_STATUSES = ['OPEN', 'CLAIMED', 'RETURNED', 'ARCHIVED'] as const;
@@ -51,6 +52,10 @@ export interface Item {
   type: ItemType;
   category: ItemCategory;
   location: CampusLocation;
+  /** Where on the campus model. Missing on old reports nobody has placed. */
+  buildingCode?: string;
+  floorLevel?: number;
+  areaId?: string;
   itemDate: string;
   status: ItemStatus;
   contactInfo: string;
@@ -113,7 +118,7 @@ export interface ItemPage {
   totalPages: number;
 }
 
-export interface ItemFilters {
+export interface ItemFilters extends PlaceFilter {
   search?: string;
   type?: ItemType | '';
   category?: ItemCategory | '';
@@ -121,6 +126,8 @@ export interface ItemFilters {
   status?: ItemStatus | '';
   fromDate?: string;
   toDate?: string;
+  /** Only reports created at or after this ISO timestamp. */
+  createdSince?: string;
 }
 
 /** All photos of an item, newest API shape first, legacy single image second. */

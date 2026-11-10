@@ -34,6 +34,9 @@ export interface ItemRow {
   description: string;
   category: Item['category'];
   location: Item['location'];
+  building_code?: string | null;
+  floor_level?: number | null;
+  area_id?: string | null;
   item_date: string;
   status: Item['status'];
   contact_info: string;
@@ -96,6 +99,9 @@ export const toItem = (row: ItemRow): Item => {
     type: row.type,
     category: row.category,
     location: row.location,
+    buildingCode: row.building_code ?? undefined,
+    floorLevel: row.floor_level ?? undefined,
+    areaId: row.area_id ?? undefined,
     itemDate: row.item_date,
     status: row.status,
     contactInfo: row.contact_info,

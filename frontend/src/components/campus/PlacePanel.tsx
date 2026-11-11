@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getItemsPageRequest } from '../../api/items';
 import type { HeatIndex } from '../../campus/heat';
@@ -33,8 +33,12 @@ const PlacePanel = ({ mode, selection, buildings, index, filters }: PlacePanelPr
   const place = selectionToFilter(selection);
   // One string that changes whenever the query does.
   const queryKey = JSON.stringify([place, filters.type, filters.status, filters.createdSince]);
+  // The query currently shown, so a late "Load more" response for an old query can be ignored.
+  const currentQuery = useRef(queryKey);
 
   useEffect(() => {
+    currentQuery.current = queryKey;
+    setLoadingMore(false);
     if (!place) return undefined;
     let cancelled = false;
     setLoading(true);
@@ -62,16 +66,18 @@ const PlacePanel = ({ mode, selection, buildings, index, filters }: PlacePanelPr
   if (!place) return null;
 
   const loadMore = async () => {
+    const startedFor = queryKey;
     setLoadingMore(true);
     try {
       const result = await getItemsPageRequest({ ...place, ...filters }, page + 1, PAGE_SIZE);
+      if (currentQuery.current !== startedFor) return;
       setItems((current) => [...current, ...result.items]);
       setPage(result.page);
       setTotalPages(result.totalPages);
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not load more reports'));
+      if (currentQuery.current === startedFor) setError(getErrorMessage(err, 'Could not load more reports'));
     } finally {
-      setLoadingMore(false);
+      if (currentQuery.current === startedFor) setLoadingMore(false);
     }
   };
 

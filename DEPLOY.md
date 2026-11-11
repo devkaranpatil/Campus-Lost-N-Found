@@ -59,13 +59,27 @@ Serve `index.html` for every path (single-page app).
 Three migrations (`20261110100000` to `20261110102000`) add buildings, floors
 and areas, give each report a building and floor, and replace the old map
 function. After they run, the old frontend's report form is rejected by the
-database, so do these three steps in one sitting:
+database, so do these steps in one sitting.
+
+First, save a copy of every report's location. The push rewrites `location` on
+the reports it places, and there is no down migration. In the SQL editor, run
+this and download the result as CSV:
+
+```sql
+select id, location from campus.items;
+```
+
+Then push, deploy and check:
 
 ```bash
 npx supabase db push --remote
 npx supabase functions deploy assistant --remote
 # then deploy the frontend (section 4)
+npx supabase db advisors --remote      # should report nothing
 ```
+
+People who already have the app open must reload it. Until they do, the old
+report form fails with a permission error.
 
 **Existing reports are kept.** A report is placed on the model only when its
 old location means exactly one place: Library, Auditorium, Canteen, Canteen

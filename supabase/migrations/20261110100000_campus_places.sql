@@ -42,6 +42,7 @@ begin
   return new;
 end;
 $$;
+revoke execute on function campus_private.areas_before_write() from public, anon, authenticated;
 create trigger areas_before_write before insert or update on campus.areas
   for each row execute function campus_private.areas_before_write();
 
@@ -56,6 +57,7 @@ language sql immutable set search_path = '' as $$
     else level || 'th floor'
   end
 $$;
+revoke execute on function campus_private.floor_label(int) from public, anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- Seed data

@@ -633,3 +633,21 @@ test('sign-up sends a real confirmation email (caught by Mailpit)', async () => 
   await fetch(link, { redirect: 'manual' });
   assert.ifError((await newClient().auth.signInWithPassword({ email, password: 'password123' })).error);
 });
+
+test('the private campus functions are not executable by public, anon or authenticated', async () => {
+  const names = ['areas_before_write', 'floor_label', 'place_label', 'items_before_write', 'areas_after_rename', 'place_legacy_items'];
+  const rows = await sql`
+    select p.proname,
+           has_function_privilege('public', p.oid, 'execute') as by_public,
+           has_function_privilege('anon', p.oid, 'execute') as by_anon,
+           has_function_privilege('authenticated', p.oid, 'execute') as by_authenticated
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'campus_private' and p.proname = any(${names})`;
+  assert.deepEqual(rows.map((row) => row.proname).sort(), [...names].sort(), 'all six functions exist');
+  for (const row of rows) {
+    assert.deepEqual(
+      [row.by_public, row.by_anon, row.by_authenticated], [false, false, false],
+      `${row.proname} must not be executable by public, anon or authenticated`
+    );
+  }
+});

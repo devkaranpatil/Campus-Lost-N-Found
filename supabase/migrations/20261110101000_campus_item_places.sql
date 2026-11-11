@@ -40,6 +40,7 @@ language sql stable security definer set search_path = '' as $$
     (select label from campus.floors where building_code = b and level = lvl),
     (select name from campus.areas where id = area))
 $$;
+revoke execute on function campus_private.place_label(text, int, uuid) from public, anon, authenticated;
 
 -- Reporter name, timestamps, place rules and the location label.
 create or replace function campus_private.items_before_write() returns trigger
@@ -101,6 +102,7 @@ begin
   return new;
 end;
 $$;
+revoke execute on function campus_private.items_before_write() from public, anon, authenticated;
 
 -- Renaming an area refreshes the label on its reports.
 create or replace function campus_private.areas_after_rename() returns trigger
@@ -112,6 +114,7 @@ begin
   return null;
 end;
 $$;
+revoke execute on function campus_private.areas_after_rename() from public, anon, authenticated;
 create trigger areas_after_rename after update of name on campus.areas
   for each row when (old.name is distinct from new.name)
   execute function campus_private.areas_after_rename();
@@ -143,6 +146,7 @@ begin
   return placed;
 end;
 $$;
+revoke execute on function campus_private.place_legacy_items() from public, anon, authenticated;
 
 select campus_private.place_legacy_items();
 

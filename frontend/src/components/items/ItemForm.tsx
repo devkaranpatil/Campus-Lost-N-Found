@@ -41,7 +41,7 @@ const ItemForm = ({ type, initialItem, prefill, submitting = false, onSubmit }: 
   const [title, setTitle] = useState(initialItem?.title || prefill?.title || '');
   const [description, setDescription] = useState(initialItem?.description || prefill?.description || '');
   const [category, setCategory] = useState(initialItem?.category || prefill?.category || ITEM_CATEGORIES[0]);
-  const { buildings, loading: placesLoading, error: placesError, reload: reloadPlaces } = useCampusStructure();
+  const { buildings, loading: placesLoading, error: placesError, reload: reloadPlaces } = useCampusStructure({ fresh: true });
   // The place the report had when the form opened (edit only). Old reports may have none.
   const initialPlace = useMemo<PlaceValue | undefined>(
     () => initialItem && { buildingCode: initialItem.buildingCode ?? '', floorLevel: initialItem.floorLevel ?? null, areaId: initialItem.areaId ?? null },

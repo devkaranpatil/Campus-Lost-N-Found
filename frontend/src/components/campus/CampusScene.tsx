@@ -1,6 +1,7 @@
-import { Html, OrbitControls } from '@react-three/drei';
+import { Edges, Html, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { placeForClick } from '../../campus/clicks';
 import { LEVEL_HEIGHT, levelY, shapeFor, type PlaceShape } from '../../campus/geometry';
 import { NO_REPORTS, floorKey, heatColor, type HeatIndex } from '../../campus/heat';
 import { selectedBuildingCode } from '../../campus/selection';
@@ -34,14 +35,34 @@ type PlaceProps = Omit<CampusSceneProps, 'buildings'> & {
 /** A pointer that moved this far between press and release was a drag, not a click. */
 const wasDrag = (event: ThreeEvent<MouseEvent>) => event.delta > 6;
 
-const hover = {
+/** The place a mesh belongs to. The ground has none. */
+const placeOf = (object: { userData: Record<string, unknown> }) => (object.userData.place as string | undefined) ?? null;
+
+const hitsOf = (event: ThreeEvent<MouseEvent | PointerEvent>) => event.intersections.map((hit) => ({ place: placeOf(hit.object) }));
+
+/** Whether this click or hover is for `code`: a faded place lets it through to the open building behind it. */
+const isFor = (event: ThreeEvent<MouseEvent | PointerEvent>, code: string, openCode: string | null) =>
+  placeForClick(hitsOf(event), openCode) === code;
+
+const hoverFor = (code: string, openCode: string | null) => ({
   onPointerOver: (event: ThreeEvent<PointerEvent>) => {
+    if (!isFor(event, code, openCode)) return;
     event.stopPropagation();
     document.body.style.cursor = 'pointer';
   },
-  onPointerOut: () => {
-    document.body.style.cursor = '';
+  onPointerOut: (event: ThreeEvent<PointerEvent>) => {
+    // Moving onto another place keeps the pointer; only leaving every place clears it.
+    if (placeForClick(hitsOf(event), openCode) === null) document.body.style.cursor = '';
   },
+});
+
+/** Outline of the selected place. It leaves the fill, and so the heat colour, alone. */
+const OUTLINE = { light: '#1d4ed8', dark: '#7dd3fc' } as const;
+
+/** Labels of busier places sit above quieter ones; each count has its own band so they never tie. */
+const labelRange = (count: number): [number, number] => {
+  const base = 100 * Math.min(count, 500);
+  return [base + 99, base];
 };
 
 /** Moves smoothly towards `target`. Frames are only drawn while it is moving. */
@@ -65,6 +86,7 @@ const BuildingBlocks = ({ shape, building, index, selection, onSelect, theme, re
   const openCode = selectedBuildingCode(selection);
   const selected = openCode === building.code;
   const faded = openCode !== null && !selected;
+  const hover = hoverFor(building.code, openCode);
   const gap = useEased(selected ? OPEN_GAP : CLOSED_GAP, reducedMotion);
   const totals = index.buildings.get(building.code) ?? NO_REPORTS;
   // The basement is below ground, so it only shows once the building is opened up.
@@ -84,6 +106,7 @@ const BuildingBlocks = ({ shape, building, index, selection, onSelect, theme, re
         const y = levelY(floor.level, minLevel, gap);
         const active = selectedLevel === floor.level;
         const pick = (event: ThreeEvent<MouseEvent>) => {
+          if (!isFor(event, building.code, openCode)) return;
           event.stopPropagation();
           if (wasDrag(event)) return;
           onSelect(
@@ -95,20 +118,14 @@ const BuildingBlocks = ({ shape, building, index, selection, onSelect, theme, re
         return (
           <group key={floor.level}>
             {shape.blocks.map((block, blockIndex) => (
-              <mesh key={blockIndex} position={[block.x, y, block.z]} rotation={[0, block.rotation, 0]} onClick={pick} {...hover}>
+              <mesh key={blockIndex} position={[block.x, y, block.z]} rotation={[0, block.rotation, 0]} userData={{ place: building.code }} onClick={pick} {...hover}>
                 <boxGeometry args={[block.width, LEVEL_HEIGHT - 0.3, block.depth]} />
-                <meshStandardMaterial
-                  color={colour}
-                  transparent
-                  opacity={faded ? 0.25 : 1}
-                  emissive={active ? '#ffffff' : '#000000'}
-                  emissiveIntensity={active ? 0.2 : 0}
-                  roughness={0.85}
-                />
+                <meshStandardMaterial color={colour} transparent opacity={faded ? 0.25 : 1} roughness={0.85} />
+                {active && <Edges color={OUTLINE[theme]} lineWidth={3} />}
               </mesh>
             ))}
             {selected && (
-              <Html portal={labelRoot} pointerEvents="none" position={[anchor.x + anchor.width / 2 + 4, y, anchor.z]} zIndexRange={[20, 0]}>
+              <Html portal={labelRoot} pointerEvents="none" position={[anchor.x + anchor.width / 2 + 4, y, anchor.z]} zIndexRange={labelRange(floorTotals.total)}>
                 <span className={LABEL_CLASS}>{floor.label} · {floorTotals.total}</span>
               </Html>
             )}
@@ -116,7 +133,7 @@ const BuildingBlocks = ({ shape, building, index, selection, onSelect, theme, re
         );
       })}
       {!faded && (
-        <Html portal={labelRoot} pointerEvents="none" position={[anchor.x, top + 4, anchor.z]} center zIndexRange={[20, 0]}>
+        <Html portal={labelRoot} pointerEvents="none" position={[anchor.x, top + 4, anchor.z]} center zIndexRange={labelRange(totals.total)}>
           <span className={LABEL_CLASS}>{shape.label} · {totals.total}</span>
         </Html>
       )}
@@ -132,7 +149,9 @@ const FlatPlace = ({ shape, building, index, selection, onSelect, theme, labelRo
   const totals = index.buildings.get(building.code) ?? NO_REPORTS;
   const colour = totals.total > 0 ? heatColor(totals.total, index.maxBuilding, theme) : shape.base ?? heatColor(0, 0, theme);
   const anchor = shape.blocks[0];
+  const hover = hoverFor(building.code, openCode);
   const pick = (event: ThreeEvent<MouseEvent>) => {
+    if (!isFor(event, building.code, openCode)) return;
     event.stopPropagation();
     if (wasDrag(event)) return;
     onSelect(selected ? { kind: 'campus' } : { kind: 'building', buildingCode: building.code });
@@ -141,20 +160,14 @@ const FlatPlace = ({ shape, building, index, selection, onSelect, theme, labelRo
   return (
     <group>
       {shape.blocks.map((block, blockIndex) => (
-        <mesh key={blockIndex} position={[block.x, 0.25, block.z]} rotation={[0, block.rotation, 0]} onClick={pick} {...hover}>
+        <mesh key={blockIndex} position={[block.x, 0.25, block.z]} rotation={[0, block.rotation, 0]} userData={{ place: building.code }} onClick={pick} {...hover}>
           <boxGeometry args={[block.width, 0.5, block.depth]} />
-          <meshStandardMaterial
-            color={colour}
-            transparent
-            opacity={faded ? 0.3 : 1}
-            emissive={selected ? '#ffffff' : '#000000'}
-            emissiveIntensity={selected ? 0.2 : 0}
-            roughness={0.9}
-          />
+          <meshStandardMaterial color={colour} transparent opacity={faded ? 0.3 : 1} roughness={0.9} />
+          {selected && <Edges color={OUTLINE[theme]} lineWidth={3} />}
         </mesh>
       ))}
       {!faded && (
-        <Html portal={labelRoot} pointerEvents="none" position={[anchor.x, 3, anchor.z]} center zIndexRange={[20, 0]}>
+        <Html portal={labelRoot} pointerEvents="none" position={[anchor.x, 3, anchor.z]} center zIndexRange={labelRange(totals.total)}>
           <span className={LABEL_CLASS}>{shape.label} · {totals.total}</span>
         </Html>
       )}

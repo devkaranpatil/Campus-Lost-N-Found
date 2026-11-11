@@ -1,7 +1,8 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getCampusHeatRequest, type HeatParams } from '../../api/campus';
+import { shapeFor } from '../../campus/geometry';
 import { buildHeatIndex } from '../../campus/heat';
-import { reportCount } from '../../campus/selection';
+import { reportCount, selectedBuildingCode } from '../../campus/selection';
 import { useCampusStructure } from '../../hooks/useCampusStructure';
 import { useTheme } from '../../hooks/useTheme';
 import type { HeatRow, PlaceSelection } from '../../types/campus';
@@ -14,13 +15,20 @@ import PlacePanel from './PlacePanel';
 // three.js is large, so it is fetched only when a campus map is first opened.
 const CampusScene = lazy(() => import('./CampusScene'));
 
+let webglSupport: boolean | undefined;
+
+/** Asked once per page load: the explorer remounts often, and each probe would leave a GL context behind. */
 const supportsWebGL = () => {
+  if (webglSupport !== undefined) return webglSupport;
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+    webglSupport = Boolean(gl);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
-    return false;
+    webglSupport = false;
   }
+  return webglSupport;
 };
 
 /** Shows `fallback` if the scene's code fails to load or the scene throws. */
@@ -92,6 +100,11 @@ const CampusExplorer = ({ mode, heat, caption }: CampusExplorerProps) => {
     [type, status, days]
   );
 
+  // An open building's floors are coloured against the busiest floor; a place without floors stays on the building scale.
+  const openCode = selectedBuildingCode(selection);
+  const open = buildings.find((building) => building.code === openCode);
+  const legendMax = open && open.floors.length > 0 && !shapeFor(open.code)?.flat ? index.maxFloor : index.maxBuilding;
+
   const error = structureError || heatError;
   if (error) {
     return (
@@ -136,7 +149,7 @@ const CampusExplorer = ({ mode, heat, caption }: CampusExplorerProps) => {
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
         {caption && <span>{caption}</span>}
-        <HeatLegend max={index.maxBuilding} />
+        <HeatLegend max={legendMax} />
         {index.unplaced.total > 0 && <span>{reportCount(index.unplaced.total)} from before the campus model are not placed yet.</span>}
       </p>
       <PlacePanel mode={mode} selection={selection} buildings={buildings} index={index} filters={filters} />

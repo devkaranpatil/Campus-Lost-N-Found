@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PUBLISHABLE_KEY, SUPABASE_URL } from '../env';
-import { PASSWORD, clientFor, emailFor, registerViaApi, signIn } from './helpers';
+import { PASSWORD, clientFor, emailFor, registerViaApi, runId, signIn } from './helpers';
 
 /** The library: A2 building, 1st floor, area "Library". */
 const libraryPlace = async (client: SupabaseClient) => {
@@ -120,4 +120,47 @@ test('guards see every report on the campus model and can filter it', async ({ p
 
   await page.getByLabel('Reports to show').selectOption('ARCHIVED');
   await expect(panel.getByRole('heading', { name: 'A2 building' })).toBeVisible();
+});
+
+test('a guard adds, renames and retires an area; reporters see the change', async ({ browser, page }) => {
+  const name = `E2E area ${runId}`;
+  const renamed = `E2E area ${runId} B`;
+  const openEditor = async () => {
+    await page.getByRole('tab', { name: 'Insights' }).click();
+    await page.locator('#area-building').selectOption('A3');
+    await page.locator('#area-floor').selectOption('2');
+  };
+
+  await signIn(page, '', '', true);
+  await openEditor();
+  await page.locator('#new-area-name').fill(name);
+  await page.getByRole('button', { name: 'Add area' }).click();
+  await expect(page.getByRole('button', { name: `Rename ${name}` })).toBeVisible();
+
+  // The same name again (in another case) is refused with a clear message.
+  await page.locator('#new-area-name').fill(name.toUpperCase());
+  await page.getByRole('button', { name: 'Add area' }).click();
+  await expect(page.getByText('That area already exists on this floor')).toBeVisible();
+
+  await page.getByRole('button', { name: `Rename ${name}` }).click();
+  await page.getByLabel(`New name for ${name}`).fill(renamed);
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByRole('button', { name: `Retire ${renamed}` })).toBeVisible();
+
+  // A student filing a report on that floor can pick it.
+  await registerViaApi(null, 'Areapicker');
+  const student = await (await browser.newContext()).newPage();
+  await signIn(student, emailFor('Areapicker'));
+  const areaOption = async () => {
+    await student.goto('/report/found');
+    await student.locator('#building').selectOption('A3');
+    await student.locator('#floor').selectOption('2');
+    return student.locator('#area option', { hasText: renamed });
+  };
+  await expect(await areaOption()).toHaveCount(1);
+
+  // Retired: gone from new reports.
+  await page.getByRole('button', { name: `Retire ${renamed}` }).click();
+  await expect(page.getByRole('button', { name: `Restore ${renamed}` })).toBeVisible();
+  await expect(await areaOption()).toHaveCount(0);
 });

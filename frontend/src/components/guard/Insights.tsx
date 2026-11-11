@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getAnalyticsRequest } from '../../api/admin';
 import type { HeatParams } from '../../api/campus';
 import CampusExplorer from '../campus/CampusExplorer';
+import AreaEditor from './AreaEditor';
 import type { Analytics } from '../../types/admin';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 
@@ -34,6 +35,8 @@ const Insights = () => {
   const [data, setData] = useState<Analytics | null>(null);
   const [error, setError] = useState('');
   const [mapView, setMapView] = useState<{ subject: 'ALL' | 'LOST' | 'FOUND' | 'RETURNED' | 'ARCHIVED'; days: number }>({ subject: 'ALL', days: 90 });
+  // Bumped when areas change, so the campus model reloads its structure.
+  const [campusVersion, setCampusVersion] = useState(0);
   const heat: HeatParams = {
     type: mapView.subject === 'LOST' || mapView.subject === 'FOUND' ? mapView.subject : '',
     status: mapView.subject === 'RETURNED' || mapView.subject === 'ARCHIVED' ? mapView.subject : 'ALL',
@@ -87,11 +90,19 @@ const Insights = () => {
         </div>
         <div className="mt-4">
           <CampusExplorer
+            key={campusVersion}
             mode="guard"
             heat={heat}
             caption="Every report in the chosen period. Use it to plan patrols and where to put notices."
           />
         </div>
+      </div>
+      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Areas on each floor</h3>
+        <p className="mt-1 text-sm text-slate-600">
+          Name the rooms and spots people can pick when they report an item. Retired areas stay on old reports.
+        </p>
+        <AreaEditor onChanged={() => setCampusVersion((version) => version + 1)} />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <RankedList title="Hot spots" rows={data.hotSpots} />

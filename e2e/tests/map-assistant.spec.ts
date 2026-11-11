@@ -87,12 +87,14 @@ test('chat helper finds a match by meaning and pre-fills a lost report', async (
   await helper.getByLabel('Describe the item').fill('I lost my grey casio calculator in the library yesterday');
   await helper.getByRole('button', { name: 'Send' }).click();
 
-  await expect(helper.getByText(/You lost "Grey Casio calculator" at the Library/)).toBeVisible();
+  await expect(helper.getByText(/You lost "Grey Casio calculator" at Library, A2 building, 1st floor/)).toBeVisible();
   await expect(helper.getByRole('link', { name: /Grey Casio calculator/ })).toBeVisible();
 
   await helper.getByRole('button', { name: 'Create lost report with these details' }).click();
   await expect(page).toHaveURL(/\/report\/lost$/);
   await expect(page.locator('#title')).toHaveValue('Grey Casio calculator');
-  await expect(page.locator('#location')).toHaveValue('Library');
+  await expect(page.locator('#building')).toHaveValue('A2');
+  await expect(page.locator('#floor')).toHaveValue('1');
+  await expect(page.locator('#area option:checked')).toHaveText('Library');
   await expect(page.locator('#category')).toHaveValue('Electronics');
 });

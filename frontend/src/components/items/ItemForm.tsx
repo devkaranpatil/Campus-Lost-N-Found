@@ -9,8 +9,11 @@ import {
 import Button from '../common/Button';
 import FormInput from '../common/FormInput';
 import Icon from '../common/Icon';
+import LocationPicker from '../campus/LocationPicker';
+import { placeForSave, resolveAreaId, samePlace } from '../../campus/selection';
+import { useCampusStructure } from '../../hooks/useCampusStructure';
+import { EMPTY_PLACE, type PlaceValue } from '../../types/campus';
 import {
-  CAMPUS_LOCATIONS,
   ITEM_CATEGORIES,
   MAX_ITEM_IMAGES,
   getItemImages,
@@ -23,8 +26,8 @@ import {
 interface ItemFormProps {
   type: ItemType;
   initialItem?: Item;
-  /** Starting values for a new report (from the chat helper). */
-  prefill?: Partial<Pick<ItemPayload, 'title' | 'description' | 'category' | 'location' | 'itemDate'>>;
+  /** Starting values for a new report (from the chat helper). `area` is an area name. */
+  prefill?: Partial<Pick<ItemPayload, 'title' | 'description' | 'category' | 'itemDate'>> & { building?: string; level?: number; area?: string };
   submitting?: boolean;
   onSubmit: (payload: ItemPayload) => Promise<void>;
 }
@@ -38,7 +41,25 @@ const ItemForm = ({ type, initialItem, prefill, submitting = false, onSubmit }: 
   const [title, setTitle] = useState(initialItem?.title || prefill?.title || '');
   const [description, setDescription] = useState(initialItem?.description || prefill?.description || '');
   const [category, setCategory] = useState(initialItem?.category || prefill?.category || ITEM_CATEGORIES[0]);
-  const [location, setLocation] = useState(initialItem?.location || prefill?.location || CAMPUS_LOCATIONS[0]);
+  const { buildings, loading: placesLoading, error: placesError, reload: reloadPlaces } = useCampusStructure();
+  // The place the report had when the form opened (edit only). Old reports may have none.
+  const initialPlace = useMemo<PlaceValue | undefined>(
+    () => initialItem && { buildingCode: initialItem.buildingCode ?? '', floorLevel: initialItem.floorLevel ?? null, areaId: initialItem.areaId ?? null },
+    [initialItem]
+  );
+  const [place, setPlace] = useState<PlaceValue>(
+    () => initialPlace ?? { ...EMPTY_PLACE, buildingCode: prefill?.building ?? '', floorLevel: prefill?.level ?? null }
+  );
+  // An existing report whose place is untouched is saved without one, so old reports stay editable.
+  const placeRequired = !initialPlace || !samePlace(place, initialPlace);
+  // The chat helper names an area; look up its id once the campus has loaded.
+  const pendingArea = useRef(prefill?.area);
+  useEffect(() => {
+    if (!pendingArea.current || buildings.length === 0) return;
+    const areaId = resolveAreaId(buildings, place.buildingCode, place.floorLevel, pendingArea.current);
+    pendingArea.current = undefined;
+    if (areaId) setPlace((current) => ({ ...current, areaId }));
+  }, [buildings, place.buildingCode, place.floorLevel]);
   const [itemDate, setItemDate] = useState(toDateInputValue(initialItem?.itemDate || prefill?.itemDate));
   const [contactInfo, setContactInfo] = useState(initialItem?.contactInfo || '');
   // Photos already saved on the report, and new ones picked in this form.
@@ -92,7 +113,7 @@ const ItemForm = ({ type, initialItem, prefill, submitting = false, onSubmit }: 
         description,
         type,
         category,
-        location,
+        place: placeForSave(place, initialPlace),
         itemDate,
         contactInfo,
         // Ownership questions are for found items; sending '' clears them.
@@ -168,12 +189,25 @@ const ItemForm = ({ type, initialItem, prefill, submitting = false, onSubmit }: 
               {ITEM_CATEGORIES.map((itemCategory) => <option key={itemCategory} value={itemCategory}>{itemCategory}</option>)}
             </select>
           </div>
-          <div className="form-field">
-            <label htmlFor="location">Where was it {type === 'LOST' ? 'lost' : 'found'}?</label>
-            <select id="location" value={location} onChange={(event) => setLocation(event.target.value as typeof location)}>
-              {CAMPUS_LOCATIONS.map((campusLocation) => <option key={campusLocation} value={campusLocation}>{campusLocation}</option>)}
-            </select>
-          </div>
+          {initialItem && !initialItem.buildingCode && (
+            <p className="form-field form-field--full text-sm text-slate-600">
+              This report was saved as “{initialItem.location}” before the campus model existed. Choose a place below to put it on the model, or leave it as it is.
+            </p>
+          )}
+          <LocationPicker
+            buildings={buildings}
+            value={place}
+            onChange={setPlace}
+            verb={type === 'LOST' ? 'lost' : 'found'}
+            required={placeRequired}
+            disabled={placesLoading}
+          />
+          {placesError && (
+            <p className="form-field form-field--full app-error" role="alert">
+              {placesError}{' '}
+              <button type="button" className="underline" onClick={() => void reloadPlaces()}>Try again</button>
+            </p>
+          )}
           <div className="form-field">
             <FormInput id="itemDate" label={type === 'LOST' ? 'Date lost' : 'Date found'} type="date" required value={itemDate} onChange={(event) => setItemDate(event.target.value)} />
           </div>

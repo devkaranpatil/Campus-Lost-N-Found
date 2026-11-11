@@ -5,7 +5,11 @@ import type { Item } from '../types/item';
 export interface AssistantDraft {
   type?: 'LOST' | 'FOUND';
   category?: Item['category'];
-  location?: Item['location'];
+  /** A building code, e.g. "A2". */
+  building?: string;
+  level?: number;
+  /** An area name on that floor, e.g. "Library". */
+  area?: string;
   itemDate?: string;
   title?: string;
   description?: string;

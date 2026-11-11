@@ -39,7 +39,11 @@ const fields = (payload: Partial<ItemPayload>) => {
   if (payload.description !== undefined) row.description = payload.description.trim();
   if (payload.type !== undefined) row.type = payload.type;
   if (payload.category !== undefined) row.category = payload.category;
-  if (payload.location !== undefined) row.location = payload.location;
+  if (payload.place) {
+    row.building_code = payload.place.buildingCode;
+    row.floor_level = payload.place.floorLevel;
+    row.area_id = payload.place.areaId;
+  }
   if (payload.itemDate !== undefined) row.item_date = payload.itemDate;
   if (payload.contactInfo !== undefined) row.contact_info = payload.contactInfo.trim();
   if (payload.verificationQuestion !== undefined) row.verification_question = payload.verificationQuestion.trim() || null;

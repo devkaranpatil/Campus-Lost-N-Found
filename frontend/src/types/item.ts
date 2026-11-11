@@ -1,5 +1,5 @@
 import type { User } from './user';
-import type { PlaceFilter } from './campus';
+import type { PlaceFilter, PlaceValue } from './campus';
 
 export const ITEM_TYPES = ['LOST', 'FOUND'] as const;
 export const ITEM_STATUSES = ['OPEN', 'CLAIMED', 'RETURNED', 'ARCHIVED'] as const;
@@ -51,7 +51,8 @@ export interface Item {
   description: string;
   type: ItemType;
   category: ItemCategory;
-  location: CampusLocation;
+  /** A label written by the database, e.g. "A2 building, 1st floor, Library". */
+  location: string;
   /** Where on the campus model. Missing on old reports nobody has placed. */
   buildingCode?: string;
   floorLevel?: number;
@@ -99,7 +100,8 @@ export interface ItemPayload {
   description: string;
   type: ItemType;
   category: ItemCategory;
-  location: CampusLocation;
+  /** Building, floor and area. Left out when an existing report's place is unchanged. */
+  place?: PlaceValue;
   itemDate: string;
   contactInfo: string;
   verificationQuestion?: string;

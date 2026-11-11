@@ -35,11 +35,14 @@ test('found item: report, claim, accept, desk handover', async ({ browser, reque
   await finder.locator('#title').fill('Blue calculator with name sticker');
   await finder.locator('#description').fill('Casio calculator found in the computer lab, has a sticker on the back.');
   await finder.locator('#contactInfo').fill('Computer lab desk');
+  await finder.locator('#building').selectOption('A3');
+  await finder.locator('#floor').selectOption('2');
   await finder.locator('#verificationQuestion').fill('What name is on the sticker?');
   await finder.locator('#verificationSecret').fill('Omkar');
   await finder.locator('form button[type=submit]').click();
   await expect(finder).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
   const itemUrl = new URL(finder.url()).pathname;
+  await expect(finder.getByText('A3 building, 2nd floor').first()).toBeVisible();
   await expect(finder.locator('.case-file-media img')).toBeVisible();
 
   // --- the owner claims it, answering the question --------------------------

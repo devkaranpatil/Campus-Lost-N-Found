@@ -19,6 +19,7 @@ import PickupDesk from '../components/guard/PickupDesk';
 import PeopleManager from '../components/guard/PeopleManager';
 import UnclaimedItems from '../components/guard/UnclaimedItems';
 import StatusBadge from '../components/items/StatusBadge';
+import { buildingOfLabel } from '../campus/selection';
 import { useAuth } from '../hooks/useAuth';
 import type { ModerationReport } from '../types/moderation';
 import { REPORT_REASON_LABELS } from '../types/moderation';
@@ -133,7 +134,9 @@ const GuardDashboard = () => {
   const locationBreakdown = useMemo(() => {
     const counts = new Map<string, number>();
     items.forEach((item) => {
-      counts.set(item.location, (counts.get(item.location) || 0) + 1);
+      // Labels read "A2 building, 1st floor, Library"; count by the building part.
+      const place = buildingOfLabel(item.location);
+      counts.set(place, (counts.get(place) || 0) + 1);
     });
     const max = Math.max(1, ...counts.values());
     return Array.from(counts.entries())

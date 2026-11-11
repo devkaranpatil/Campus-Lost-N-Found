@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAnalyticsRequest } from '../../api/admin';
-import { getMapSummaryRequest } from '../../api/items';
-import CampusHeatMap from '../map/CampusHeatMap';
-import type { LocationCount } from '../../types/map';
+import type { HeatParams } from '../../api/campus';
+import CampusExplorer from '../campus/CampusExplorer';
 import type { Analytics } from '../../types/admin';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 
@@ -34,19 +33,12 @@ const RankedList = ({ title, rows }: { title: string; rows: Analytics['hotSpots'
 const Insights = () => {
   const [data, setData] = useState<Analytics | null>(null);
   const [error, setError] = useState('');
-  const [mapRows, setMapRows] = useState<LocationCount[]>([]);
-  const [mapView, setMapView] = useState<{ subject: 'ALL' | 'LOST' | 'FOUND' | 'RETURNED'; days: number }>({ subject: 'ALL', days: 90 });
-
-  useEffect(() => {
-    const { subject, days } = mapView;
-    getMapSummaryRequest({
-      type: subject === 'LOST' || subject === 'FOUND' ? subject : '',
-      status: subject === 'RETURNED' ? 'RETURNED' : 'ALL',
-      days,
-    })
-      .then(setMapRows)
-      .catch(() => setMapRows([]));
-  }, [mapView]);
+  const [mapView, setMapView] = useState<{ subject: 'ALL' | 'LOST' | 'FOUND' | 'RETURNED' | 'ARCHIVED'; days: number }>({ subject: 'ALL', days: 90 });
+  const heat: HeatParams = {
+    type: mapView.subject === 'LOST' || mapView.subject === 'FOUND' ? mapView.subject : '',
+    status: mapView.subject === 'RETURNED' || mapView.subject === 'ARCHIVED' ? mapView.subject : 'ALL',
+    days: mapView.days,
+  };
 
   useEffect(() => {
     getAnalyticsRequest()
@@ -83,6 +75,7 @@ const Insights = () => {
               <option value="LOST">Lost reports</option>
               <option value="FOUND">Found reports</option>
               <option value="RETURNED">Returned items</option>
+              <option value="ARCHIVED">Archived items</option>
             </select>
             <select aria-label="Time period" value={mapView.days} onChange={(event) => setMapView((current) => ({ ...current, days: Number(event.target.value) }))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
               <option value={30}>Last 30 days</option>
@@ -93,7 +86,11 @@ const Insights = () => {
           </div>
         </div>
         <div className="mt-4">
-          <CampusHeatMap rows={mapRows} height={460} caption="Hover a circle for its numbers. Use it to plan patrols and where to put notices." />
+          <CampusExplorer
+            mode="guard"
+            heat={heat}
+            caption="Every report in the chosen period. Use it to plan patrols and where to put notices."
+          />
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">

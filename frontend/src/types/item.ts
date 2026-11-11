@@ -17,26 +17,10 @@ export const ITEM_CATEGORIES = [
   'Accessories',
   'Other',
 ] as const;
-export const CAMPUS_LOCATIONS = [
-  'Library',
-  'Canteen',
-  'Canteen Area',
-  'Main Building',
-  'Labs',
-  'Computer Lab',
-  'Auditorium',
-  'Parking',
-  'Parking Lot',
-  'Sports Ground',
-  'Sports Field',
-  'Hostel',
-  'Other',
-] as const;
 
 export type ItemType = (typeof ITEM_TYPES)[number];
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
-export type CampusLocation = (typeof CAMPUS_LOCATIONS)[number];
 export type ItemCustody = 'WITH_REPORTER' | 'AT_DESK';
 export type DisposalOutcome = 'DONATED' | 'DISPOSED';
 
@@ -124,7 +108,6 @@ export interface ItemFilters extends PlaceFilter {
   search?: string;
   type?: ItemType | '';
   category?: ItemCategory | '';
-  location?: CampusLocation | '';
   status?: ItemStatus | '';
   fromDate?: string;
   toDate?: string;

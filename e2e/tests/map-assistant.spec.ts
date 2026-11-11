@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PUBLISHABLE_KEY, SUPABASE_URL } from '../env';
-import { PASSWORD, clientFor, emailFor, registerViaApi } from './helpers';
+import { PASSWORD, clientFor, emailFor, registerViaApi, signIn } from './helpers';
 
 /** The library: A2 building, 1st floor, area "Library". */
 const libraryPlace = async (client: SupabaseClient) => {
@@ -97,4 +97,27 @@ test('chat helper finds a match by meaning and pre-fills a lost report', async (
   await expect(page.locator('#floor')).toHaveValue('1');
   await expect(page.locator('#area option:checked')).toHaveText('Library');
   await expect(page.locator('#category')).toHaveValue('Electronics');
+});
+
+test('guards see every report on the campus model and can filter it', async ({ page }) => {
+  await postFoundReport('Insighter', {
+    title: 'Insights test steel flask',
+    description: 'Steel flask left on a library table',
+    category: 'Accessories',
+  });
+
+  await signIn(page, '', '', true);
+  await page.getByRole('tab', { name: 'Insights' }).click();
+  const places = page.getByRole('navigation', { name: 'Campus places' });
+  const panel = page.getByRole('region', { name: 'Reports at this place' });
+
+  await places.getByRole('button', { name: /^A2 building, \d+ reports?$/ }).click();
+  await expect(panel.getByRole('link', { name: 'Insights test steel flask' }).first()).toBeVisible();
+
+  // Lost reports only: the found flask drops out of the list.
+  await page.getByLabel('Reports to show').selectOption('LOST');
+  await expect(panel.getByRole('link', { name: 'Insights test steel flask' })).toHaveCount(0);
+
+  await page.getByLabel('Reports to show').selectOption('ARCHIVED');
+  await expect(panel.getByRole('heading', { name: 'A2 building' })).toBeVisible();
 });

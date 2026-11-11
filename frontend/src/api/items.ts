@@ -10,7 +10,6 @@ import {
   type ItemRow,
 } from './supabase';
 import type { Item, ItemFilters, ItemPage, ItemPayload, ItemStatus } from '../types/item';
-import type { LocationCount } from '../types/map';
 
 /** Uploads photos into the user's folder and records them on the report. */
 const addPhotos = async (itemId: string, files: File[], startAt: number) => {
@@ -62,7 +61,6 @@ export const getItemsPageRequest = async (filters: ItemFilters = {}, page = 1, l
   let query = supabase.from('items').select(await listSelect(), { count: 'exact' });
   if (filters.type) query = query.eq('type', filters.type);
   if (filters.category) query = query.eq('category', filters.category);
-  if (filters.location) query = query.eq('location', filters.location);
   if (filters.unplaced) query = query.is('building_code', null);
   if (filters.buildingCode) query = query.eq('building_code', filters.buildingCode);
   if (filters.floorLevel === null) query = query.is('floor_level', null);
@@ -160,20 +158,4 @@ export const deleteItemRequest = async (id: string): Promise<void> => {
   const photos = check(await supabase.from('item_images').select('storage_path').eq('item_id', id)) as { storage_path: string }[];
   check(await supabase.from('items').delete().eq('id', id));
   if (photos.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos.map((photo) => photo.storage_path));
-};
-
-/** Reports per campus location, for the heat maps. status 'ALL' includes closed reports. */
-export const getMapSummaryRequest = async (params: {
-  type?: 'LOST' | 'FOUND' | '';
-  status?: 'OPEN' | 'RETURNED' | 'ALL';
-  days?: number;
-}): Promise<LocationCount[]> => {
-  const rows = check(
-    await supabase.rpc('map_summary', {
-      report_type: params.type || null,
-      status_filter: params.status ?? 'OPEN',
-      days: params.days || null,
-    })
-  ) as { location: string; total: number; lost: number; found: number }[];
-  return rows.map((row) => ({ location: row.location, total: Number(row.total), lost: Number(row.lost), found: Number(row.found) }));
 };

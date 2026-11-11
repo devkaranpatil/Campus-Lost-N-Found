@@ -15,9 +15,9 @@ supabase/
 frontend/src/
 ├── api/             Supabase client + one module per area (maps rows to app types)
 ├── pages/           one component per route
-├── components/      common/, items/, layout/, claims/, guard/, map/, assistant/
+├── components/      common/, items/, layout/, claims/, guard/, campus/, assistant/
 ├── context/ + hooks/  auth (Supabase Auth), theme, live alerts (Realtime)
-├── map/             campus map coordinates (estimates - edit campusMap.ts)
+├── campus/          3D campus model logic: building shapes (geometry.ts), heat, selection
 └── types/           shared TypeScript types
 
 e2e/                 Playwright browser tests against the local stack
@@ -41,9 +41,13 @@ The previous Express + MongoDB version is on the `master` branch.
   pre-fill a report.
 - **Claims**: alerts both ways, a private message thread per claim, and a
   6-character pickup code (with QR) checked at handover. Accepting is atomic.
+- **Campus model**: a 3D model of the PICT campus coloured by report count.
+  Pick a building, a floor and an area to see what was lost or found there.
+  Reports record building + floor (and an optional area).
 - **Guard desk**: desk intake, pickup by code or camera QR scan, unclaimed
-  items (donate/dispose), People (roles, suspensions, history), insights,
-  campus heat map, and an activity log.
+  items (donate/dispose), People (roles, suspensions, history), insights on
+  the campus model across all reports, an editor for the areas on each
+  floor, and an activity log.
 - **Expiry**: hourly pg_cron job reminds, then archives inactive reports.
 - **Live alerts**: Supabase Realtime, desktop notifications, installable app.
 
@@ -78,9 +82,10 @@ after that guards promote others from the People tab. Guard sign-in is the
 Start the local stack first (`npm run db:start`).
 
 ```bash
+npm run test:unit           # chat helper place parsing (repo root, no database)
 npm run test:db             # RLS and rule tests (repo root)
 cd e2e && npm install && npx playwright install chromium && npm test
-cd frontend && npm run lint && npm run build
+cd frontend && npm test && npm run lint && npm run build
 ```
 
 CI (`.github/workflows/ci.yml`) runs the stack, advisors and all tests on every push.

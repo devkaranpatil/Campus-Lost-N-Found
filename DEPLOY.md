@@ -54,6 +54,42 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 Serve `index.html` for every path (single-page app).
 
+## Upgrading to the 3D campus model
+
+Three migrations (`20261110100000` to `20261110102000`) add buildings, floors
+and areas, give each report a building and floor, and replace the old map
+function. After they run, the old frontend's report form is rejected by the
+database, so do these three steps in one sitting:
+
+```bash
+npx supabase db push --remote
+npx supabase functions deploy assistant --remote
+# then deploy the frontend (section 4)
+```
+
+**Existing reports are kept.** A report is placed on the model only when its
+old location means exactly one place: Library, Auditorium, Canteen, Canteen
+Area, Sports Ground and Sports Field. Reports under Main Building, Labs,
+Computer Lab, Hostel, Parking, Parking Lot and Other keep their old location
+text and show under "Old reports not placed yet"; the reporter or a guard can
+place them from the edit form.
+
+To see the split before pushing, run this in the SQL editor:
+
+```sql
+select location, count(*) from campus.items group by location order by count(*) desc;
+```
+
+and afterwards:
+
+```sql
+select count(*) filter (where building_code is null) as not_placed, count(*) as total from campus.items;
+```
+
+Building shapes live in `frontend/src/campus/geometry.ts`. Buildings and
+floors are seeded by the first migration; guards add areas in the app
+(Guard desk → Insights → Areas on each floor).
+
 ## Redis (Upstash)
 
 The Edge Functions use an Upstash Redis database (`campusfind`, Mumbai) to

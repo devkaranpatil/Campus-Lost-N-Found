@@ -308,6 +308,17 @@ export const buildTitle = (text: string, itemPhrase?: string): string | undefine
 };
 
 /** Reads one message and merges it over what the conversation already knows. */
+/** A short answer to "Which hostel?": "girls", "the boys'", "boys, 3rd floor". */
+const hostelAnswer = (text: string): PlaceRef | undefined => {
+  const t = text.trim().toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ');
+  const match = /^(?:the )?(girls?'?|girl's|ladies|boys?'?|boy's)(?: hostel)?(?:[ ,]+(.+))?$/.exec(t);
+  if (!match) return undefined;
+  const building = /^(?:girl|ladies)/.test(match[1]) ? 'GH' : 'BH';
+  if (!match[2]) return { building };
+  const level = parseLevelAnswer(match[2]);
+  return level === undefined ? undefined : { building, level };
+};
+
 export const updateDraft = (previous: AssistantDraft, text: string, now = new Date()): AssistantDraft => {
   const merged: AssistantDraft = { ...previous };
   const category = parseCategory(text);
@@ -319,7 +330,7 @@ export const updateDraft = (previous: AssistantDraft, text: string, now = new Da
   if (itemDate) merged.itemDate = itemDate;
   if (title) merged.title = title;
 
-  const place = parsePlace(text);
+  const place = parsePlace(text) ?? (merged.building ? undefined : hostelAnswer(text));
   if (place) {
     merged.building = place.building;
     delete merged.level;

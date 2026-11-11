@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import postgres from 'postgres';
-import { PLACES } from '../functions/_shared/assistantParser.ts';
+import { PLACES, PLACE_ALIASES } from '../functions/_shared/assistantParser.ts';
 
 const env = Object.fromEntries(
   execSync('npx supabase status -o env', { encoding: 'utf8' })
@@ -476,6 +476,17 @@ test("the chat helper's place list matches the database", async () => {
     ])
   );
   assert.deepEqual(fromDatabase, PLACES);
+});
+
+test("every area the chat helper names is a seeded, active area", async () => {
+  const { data: areas, error } = await anon.from('areas').select('building_code, level, name').eq('active', true);
+  assert.ifError(error);
+  const known = new Set(areas!.map((area) => `${area.building_code}|${area.level}|${area.name}`));
+  for (const [phrase, place] of PLACE_ALIASES) {
+    if (place.area === undefined) continue;
+    const key = `${place.building}|${place.level}|${place.area}`;
+    assert.ok(known.has(key), `"${phrase}" names ${key}, which is not an active area in the database`);
+  }
 });
 
 // --- map, insights, expiry ------------------------------------------------------------

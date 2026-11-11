@@ -93,6 +93,19 @@ test('a bare "hostel" asks which one', () => {
   assert.match(composeReply(draft, 0, text), /Which hostel/);
 });
 
+test('a short answer to "Which hostel?" picks the hostel', () => {
+  const asked = updateDraft({}, 'I found keys in the hostel today', NOW);
+  assert.equal(updateDraft(asked, 'girls', NOW).building, 'GH');
+  assert.equal(updateDraft(asked, "the boys'", NOW).building, 'BH');
+  assert.equal(updateDraft(asked, 'Ladies', NOW).building, 'GH');
+  const withFloor = updateDraft(asked, 'boys, 3rd floor', NOW);
+  assert.equal(withFloor.building, 'BH');
+  assert.equal(withFloor.level, 3);
+  // Only a short answer counts, and only while no building is known.
+  assert.equal(updateDraft(asked, 'my friend the girls captain has it', NOW).building, undefined);
+  assert.equal(updateDraft({ building: 'A2' }, 'boys', NOW).building, 'A2');
+});
+
 test('an outdoor place completes the draft without a floor', () => {
   const text = 'found a bottle on the lawn today';
   const draft = updateDraft({}, text, NOW);

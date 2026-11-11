@@ -35,7 +35,7 @@ const postFoundReport = async (name: string, body: Record<string, string>) => {
   expect(embedded.status).toBe(200);
 };
 
-test('campus map shows where reports are and filters the list', async ({ page }) => {
+test('campus map lists reports by building, floor and area', async ({ page }) => {
   await postFoundReport('Mapper', {
     title: 'Map test red umbrella',
     description: 'Red folding umbrella left near the library entrance',
@@ -44,14 +44,27 @@ test('campus map shows where reports are and filters the list', async ({ page })
 
   await page.goto('/browse');
   await page.getByRole('tab', { name: 'Campus map' }).click();
-  await expect(page.locator('.leaflet-container')).toBeVisible();
-  const circles = page.locator('path.leaflet-interactive');
-  await expect(circles.first()).toBeVisible();
+  const places = page.getByRole('navigation', { name: 'Campus places' });
+  const panel = page.getByRole('region', { name: 'Reports at this place' });
 
-  // Clicking a circle switches back to the list, filtered to that place.
-  await circles.first().click({ force: true });
-  await expect(page.getByRole('tab', { name: 'List' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByLabel('Filter by location')).not.toHaveValue('');
+  await places.getByRole('button', { name: /^A2 building, \d+ reports?$/ }).click();
+  await expect(panel.getByRole('heading', { name: 'A2 building' })).toBeVisible();
+  await places.getByRole('button', { name: /^1st floor, \d+ reports?$/ }).click();
+  await places.getByRole('button', { name: /^Library, \d+ reports?$/ }).click();
+
+  await expect(panel.getByRole('heading', { name: 'A2 building · 1st floor · Library' })).toBeVisible();
+  await expect(panel.getByText('Map test red umbrella').first()).toBeVisible();
+
+  // A place with nothing reported says so.
+  await places.getByRole('button', { name: /^Lawn, 0 reports$/ }).click();
+  await expect(panel.getByText('No reports here for the current filters.')).toBeVisible();
+
+  // The list filter uses buildings now.
+  await page.getByRole('tab', { name: 'List' }).click();
+  await page.getByLabel('Filter by building').selectOption('A2');
+  // exact: "Clear filters" is also on the page once a filter is chosen.
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(page.getByText('Map test red umbrella').first()).toBeVisible();
 });
 
 test('chat helper finds a match by meaning and pre-fills a lost report', async ({ page }) => {

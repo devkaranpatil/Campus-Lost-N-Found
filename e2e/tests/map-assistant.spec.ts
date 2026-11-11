@@ -44,6 +44,8 @@ test('campus map lists reports by building, floor and area', async ({ page }) =>
 
   await page.goto('/browse');
   await page.getByRole('tab', { name: 'Campus map' }).click();
+  // The 3D model, or its notice where the test browser has no WebGL.
+  await expect(page.locator('.campus-scene canvas, [data-testid="campus-scene-fallback"]').first()).toBeVisible();
   const places = page.getByRole('navigation', { name: 'Campus places' });
   const panel = page.getByRole('region', { name: 'Reports at this place' });
 

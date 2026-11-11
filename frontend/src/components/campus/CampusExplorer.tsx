@@ -1,14 +1,49 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getCampusHeatRequest, type HeatParams } from '../../api/campus';
 import { buildHeatIndex } from '../../campus/heat';
 import { reportCount } from '../../campus/selection';
 import { useCampusStructure } from '../../hooks/useCampusStructure';
+import { useTheme } from '../../hooks/useTheme';
 import type { HeatRow, PlaceSelection } from '../../types/campus';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 import Button from '../common/Button';
 import CampusList from './CampusList';
 import HeatLegend from './HeatLegend';
 import PlacePanel from './PlacePanel';
+
+// three.js is large, so it is fetched only when a campus map is first opened.
+const CampusScene = lazy(() => import('./CampusScene'));
+
+const supportsWebGL = () => {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+};
+
+/** Shows `fallback` if the scene's code fails to load or the scene throws. */
+class SceneBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+const SceneNotice = () => (
+  <div
+    data-testid="campus-scene-fallback"
+    className="flex min-h-40 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600"
+  >
+    The 3D model can't be shown on this device. Use the list of places to explore the campus.
+  </div>
+);
 
 interface CampusExplorerProps {
   /** public: item cards. guard: compact rows with status. */
@@ -25,6 +60,9 @@ const CampusExplorer = ({ mode, heat, caption }: CampusExplorerProps) => {
   const [heatError, setHeatError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [selection, setSelection] = useState<PlaceSelection>({ kind: 'campus' });
+  const { theme } = useTheme();
+  const [webgl] = useState(supportsWebGL);
+  const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const { type, status, days } = heat;
 
   useEffect(() => {
@@ -77,7 +115,25 @@ const CampusExplorer = ({ mode, heat, caption }: CampusExplorerProps) => {
 
   return (
     <div>
-      <CampusList buildings={buildings} index={index} selection={selection} onSelect={setSelection} />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {webgl ? (
+          <SceneBoundary fallback={<SceneNotice />}>
+            <Suspense fallback={<div className="animate-pulse rounded-lg border border-slate-200 bg-white" style={{ height: 'min(62vh, 520px)' }} aria-label="Loading the 3D model" />}>
+              <CampusScene
+                buildings={buildings}
+                index={index}
+                selection={selection}
+                onSelect={setSelection}
+                theme={theme}
+                reducedMotion={reducedMotion}
+              />
+            </Suspense>
+          </SceneBoundary>
+        ) : (
+          <SceneNotice />
+        )}
+        <CampusList buildings={buildings} index={index} selection={selection} onSelect={setSelection} />
+      </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
         {caption && <span>{caption}</span>}
         <HeatLegend max={index.maxBuilding} />

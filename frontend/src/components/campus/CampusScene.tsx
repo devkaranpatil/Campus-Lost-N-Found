@@ -226,7 +226,7 @@ const CampusScene = ({ buildings, index, selection, onSelect, theme, reducedMoti
   );
 
   return (
-    <div className="campus-scene relative overflow-hidden rounded-lg border border-slate-200 bg-white" style={{ height: 'min(62vh, 520px)' }}>
+    <div className="campus-scene relative isolate overflow-hidden rounded-lg border border-slate-200 bg-white" style={{ height: 'min(62vh, 520px)' }}>
       <div
         ref={labelRoot}
         role="img"

@@ -172,9 +172,13 @@ const FitView = () => {
   const height = useThree((state) => state.size.height);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as { update?: () => void; saveState?: () => void } | null;
+  const applied = useRef<number | null>(null);
   useEffect(() => {
     if (!controls || !width || !height) return;
     const back = Math.min(1.5, Math.max(1, 0.95 / (width / height)));
+    // A resize that does not change the fit must not undo the user's rotation or zoom.
+    if (applied.current === back) return;
+    applied.current = back;
     camera.position.set(HOME[0] * back, HOME[1] * back, HOME[2] * back);
     controls.update?.();
     controls.saveState?.();

@@ -45,7 +45,9 @@ After that, guards promote others from the People tab.
 
 ## 4. Frontend
 
-Any static host (Vercel, Netlify, Render static site). Build with:
+Any static host (Vercel, Netlify, Render static site). On Vercel, set the
+project's root directory to `frontend/`; `frontend/vercel.json` sets the build
+and sends every route to `index.html`. Build with:
 
 ```
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
@@ -60,6 +62,11 @@ Three migrations (`20261110100000` to `20261110102000`) add buildings, floors
 and areas, give each report a building and floor, and replace the old map
 function. After they run, the old frontend's report form is rejected by the
 database, so do these steps in one sitting.
+
+The hosted project already has those three. A fourth,
+`20261111120000_revoke_private_campus_functions`, closes execute on the private
+campus functions (they were applied before their revoke lines were added);
+`db push` applies only what is missing, so it is safe to run as below.
 
 First, save a copy of every report's location. The push rewrites `location` on
 the reports it places, and there is no down migration. In the SQL editor, run

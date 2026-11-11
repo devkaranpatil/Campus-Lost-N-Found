@@ -1,5 +1,5 @@
 // Keyword parser for the chat helper, shared by Edge Functions.
-// Ported unchanged from the Express backend (backend/src/services/assistant.service.ts).
+// Began as a port of the Express backend and now also understands campus buildings, floors and areas.
 
 export const ITEM_CATEGORIES = ['Electronics', 'ID Cards', 'Wallets', 'Keys', 'Books', 'Study Material', 'Stationery', 'Bags', 'Clothing', 'Accessories', 'Other'] as const;
 export type ItemType = 'LOST' | 'FOUND';

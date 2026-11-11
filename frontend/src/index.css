@@ -389,6 +389,7 @@ h1, h2, h3, h4 { color: var(--ink); font-family: 'DM Serif Display', Georgia, se
 .case-meta > div > span { position: absolute; top: 15px; left: 13px; display: grid; width: 25px; height: 25px; place-items: center; border-radius: 8px; color: var(--brand); background: var(--brand-soft); }
 .case-meta dt { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
 .case-meta dd { overflow: hidden; margin: 5px 0 0; color: var(--ink); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.case-meta dd.case-meta__place { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 .case-description { margin-top: 29px; }
 .case-description h2 { margin: 0; font-size: 23px; line-height: 1; }
 .case-description p { margin: 12px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.75; white-space: pre-wrap; }

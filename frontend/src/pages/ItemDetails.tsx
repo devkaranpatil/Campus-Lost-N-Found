@@ -219,7 +219,7 @@ const ItemDetails = () => {
             <h1>{item.title}</h1>
             <dl className="case-meta">
               <div><span><Icon name="tag" size={15} /></span><dt>Category</dt><dd>{item.category}</dd></div>
-              <div><span><Icon name="location" size={15} /></span><dt>Location</dt><dd>{item.location}</dd></div>
+              <div><span><Icon name="location" size={15} /></span><dt>Location</dt><dd className="case-meta__place">{item.location}</dd></div>
               <div><span><Icon name="calendar" size={15} /></span><dt>{item.type === 'LOST' ? 'Lost on' : 'Found on'}</dt><dd>{formatDate(item.itemDate)}</dd></div>
             </dl>
             <div className="case-description"><h2>Case notes</h2><p>{item.description}</p></div>

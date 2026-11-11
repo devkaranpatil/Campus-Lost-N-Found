@@ -28,7 +28,7 @@ export const lookupPickupRequest = async (code: string): Promise<PickupLookup> =
       title: data.item.title,
       type: 'FOUND',
       category: data.item.category as PickupLookup['item'] extends infer T ? T extends { category: infer C } ? C : never : never,
-      location: data.item.location as never,
+      location: data.item.location,
       status: 'CLAIMED',
       custody: data.item.custody,
       images: [],

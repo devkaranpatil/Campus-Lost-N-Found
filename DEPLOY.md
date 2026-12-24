@@ -1,9 +1,9 @@
 # Deploying Campus Lost & Found (Supabase)
 
-> **Do not push the `20261224` migrations yet.** They rename the staff roles the live app relies on. They go out together with the new frontend at the end of phase 4.
+> **The `20261224` migrations, the Edge Functions and the frontend must go out in one sitting.** The live frontend stops working as soon as the migrations run. Follow [Switching to college custody](#switching-to-college-custody).
 
 The app is a static React build (`frontend/`) on top of Supabase: Postgres
-with row-level security, Auth, Storage, Realtime and two Edge Functions.
+with row-level security, Auth, Storage, Realtime and three Edge Functions.
 Everything server-side lives in `supabase/`.
 
 This project shares its Supabase project (and therefore its user logins)
@@ -18,7 +18,7 @@ Run from the repo root (CLI v3 targets the local stack unless you pass `--remote
 npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase db push --remote          # migrations: schema, RLS, functions, bucket, cron job
-npx supabase functions deploy assistant embed-item --remote
+npx supabase functions deploy assistant embed-item submit-request --remote
 npx supabase db advisors --remote      # should report nothing
 ```
 
@@ -35,15 +35,15 @@ npx supabase db advisors --remote      # should report nothing
 - **Authentication > SMTP**: Supabase's built-in sender is heavily rate-limited;
   set a provider (e.g. Resend) before real students sign up.
 
-## 3. First guard
+## 3. First principal
 
 Sign up and confirm, then in the SQL editor:
 
 ```sql
-update campus.profiles set role = 'ADMIN' where email = 'you@pict.edu';
+update campus.profiles set role = 'PRINCIPAL' where email = 'you@pict.edu';
 ```
 
-After that, guards promote others from the People tab.
+The principal then gives guards and admins their roles (Principal > People).
 
 ## 4. Frontend
 
@@ -57,6 +57,40 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
 Serve `index.html` for every path (single-page app).
+
+## Switching to college custody
+
+This replaces the student-to-student app. There is no down migration: going
+back means restoring the backup from step 1 and redeploying the old frontend.
+
+Before the day, run `npm run tune:matching` locally and check that the 0.83
+threshold separates the pairs well enough (see the result it prints).
+
+1. Back up the campus tables:
+   `npx supabase db dump --remote --data-only --schema campus -f campus-backup.sql`.
+   The file holds personal data, so keep it out of Git.
+2. Finish or reject accepted claims for items at the desk. The migration stops
+   if any are left. To list them:
+
+   ```sql
+   select c.id, c.item_title, c.student_name
+   from campus.claims c join campus.items i on i.id = c.item_id
+   where c.status = 'ACCEPTED' and c.completed_at is null
+     and i.custody = 'AT_DESK' and i.status <> 'RETURNED' and i.disposed_at is null;
+   ```
+3. `npx supabase db push --remote`. Items at the desk get a tag, and their
+   finders a receipt. People with open old reports or claims get an alert. Old
+   records become private and read-only, and old photos stop being public.
+4. `npx supabase functions deploy assistant embed-item submit-request --remote`
+5. Deploy the frontend (section 4). People with the app open must reload it.
+6. Set the first principal (section 3). Everyone who was a guard still is, so
+   the principal should review that list and appoint at least one admin.
+7. An admin opens **Items**. This compares the moved items with new requests;
+   wait until none say "Not matched yet". Then write each new tag on its item.
+   Items that had no building show their old location; a guard can ask to
+   correct it.
+8. `npx supabase db advisors --remote` should report nothing. Then try one item
+   from logging to handover with test accounts.
 
 ## Upgrading to the 3D campus model
 
@@ -110,22 +144,23 @@ select count(*) filter (where building_code is null) as not_placed, count(*) as 
 ```
 
 Building shapes live in `frontend/src/campus/geometry.ts`. Buildings and
-floors are seeded by the first migration; guards add areas in the app
-(Guard desk → Insights → Areas on each floor).
+floors are seeded by the first migration; admins add areas in the app
+(Admin > Campus > Areas on each floor).
 
 ## Redis (Upstash)
 
 The Edge Functions use an Upstash Redis database (`campusfind`, Mumbai) to
-rate-limit the chat helper (20/min per visitor) and matching (30/min per
-user), and to cache chat embeddings for a day. Set the secrets once:
+limit how often each person can call the chat helper, send requests and run
+matching. Set the secrets once:
 
 ```bash
 npx supabase secrets set --env-file supabase/functions/.env --remote
 ```
 
 `supabase/functions/.env` (not committed) holds `UPSTASH_REDIS_REST_URL` and
-`UPSTASH_REDIS_REST_TOKEN`. Without them the functions still work, with no
-limits or caching.
+`UPSTASH_REDIS_REST_TOKEN`. Without them, or when Redis takes longer than
+1.5 seconds, the functions still work without those limits. The database's own
+limits on requests always apply.
 
 ## Connection pooling
 
@@ -143,6 +178,6 @@ pool settings: 15 connections per user/database pair, 200 clients max
 
 ## Not yet on the Supabase version
 
-- **Email and push delivery of alerts.** Alerts are created, shown in the app
+- **Email and push delivery of alerts.** The switches under Account are saved but nothing is sent yet. Alerts are created, shown in the app
   and pushed live over Realtime (plus desktop notifications while the app is
   open). Sending them by email or Web Push needs a dispatcher Edge Function.

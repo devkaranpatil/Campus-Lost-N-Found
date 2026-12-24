@@ -1,7 +1,7 @@
 # College-run custody system: design
 
 Date: 2026-12-24
-Status: design approved in chat on 2026-12-24; this written spec awaits the owner's review
+Status: approved by the owner on 2026-12-24
 
 ## Goal
 
@@ -129,7 +129,7 @@ delete grants on them; every write goes through a checked SQL function.
 | `finder_receipts` | Receipt code, finder's name and contact, optional finder account | Admin, principal; the finder's own |
 | `requests` | The student's description, place, date, state, deadlines | The student; admin and principal |
 | `request_matches` | Request, item, match strength, `SUGGESTED`, `CHOSEN` or `RULED_OUT` | Admin and principal |
-| `request_messages` | Chat: sender kind `ASSISTANT`, `STUDENT` or `STAFF`, text | The student; admin and principal |
+| `request_messages` | Chat: sender kind `ASSISTANT`, `STUDENT`, `ADMIN` or `PRINCIPAL`, text | The student; admin and principal |
 | `request_notes` | Internal notes | Admin and principal |
 | `decisions` | Who decided what, at which level, with the reason | Admin and principal |
 | `request_codes` | Pickup code, wrong attempts, lock | The student only |
@@ -201,7 +201,7 @@ at `/receipt`; it shows only the category, the time logged and "Held",
 - Every state change writes an `audit_events` row in the same transaction. If logging fails, the change fails.
 - Each row has the actor's id, name and role at that time, the action, target, reason, old and new values, time, the previous row's hash and its own SHA-256 hash. Writes take a lock so the chain stays in order.
 - Triggers block update, delete and truncate. Actor ids are plain values, so removing an account never removes history.
-- Opening a case is logged. Answers and contact details are not copied into the log.
+- Opening a case is logged, and its chat and matches can't be read, even through the API, until it is opened. Answers and contact details are not copied into the log.
 - The principal can verify the chain, and export the log with its latest hash. Someone with direct database access could rebuild the whole chain, so an export kept outside the system is what proves it was not rewritten.
 - The old `audit_log` stays read-only under "Before the change".
 

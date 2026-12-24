@@ -432,3 +432,6 @@ verify_jwt = false
 
 [functions.embed-item]
 verify_jwt = false
+
+[functions.submit-request]
+verify_jwt = false

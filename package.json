@@ -9,6 +9,7 @@
     "db:status": "supabase status",
     "functions:serve": "supabase functions serve",
     "test:db": "tsx --test --test-concurrency=1 supabase/tests/*.test.ts",
+    "tune:matching": "tsx supabase/tests/matching/tune.mts",
     "test:unit": "tsx --test supabase/functions/_shared/*.test.ts"
   },
   "devDependencies": {

@@ -8,6 +8,7 @@ import {
   PLACES,
   PLACE_ALIASES,
   composeReply,
+  isFinder,
   missingFields,
   parseLevel,
   parsePlace,
@@ -72,29 +73,29 @@ test('the conversation asks for the floor, then accepts a short answer', () => {
   assert.equal(draft.building, 'A3');
   assert.equal(draft.level, undefined);
   assert.deepEqual(missingFields(draft), ['level']);
-  assert.match(composeReply(draft, 0, first), /Which floor of the A3 building\?/);
+  assert.match(composeReply(draft, first), /Which floor of the A3 building\?/);
 
   draft = updateDraft(draft, '2', NOW);
   assert.equal(draft.level, 2);
   assert.deepEqual(missingFields(draft), []);
-  assert.match(composeReply(draft, 0, '2'), /at A3 building, 2nd floor/);
+  assert.match(composeReply(draft, '2'), /at A3 building, 2nd floor/);
 });
 
 test('a short floor answer the building does not have is not accepted', () => {
-  const draft = updateDraft({ type: 'LOST', category: 'Keys', building: 'A2', itemDate: '2026-11-09' }, '5', NOW);
+  const draft = updateDraft({ category: 'Keys', building: 'A2', itemDate: '2026-11-09' }, '5', NOW);
   assert.equal(draft.level, undefined);
   assert.deepEqual(missingFields(draft), ['level']);
 });
 
 test('a bare "hostel" asks which one', () => {
-  const text = 'I found keys in the hostel today';
+  const text = 'I lost my keys in the hostel today';
   const draft = updateDraft({}, text, NOW);
   assert.equal(draft.building, undefined);
-  assert.match(composeReply(draft, 0, text), /Which hostel/);
+  assert.match(composeReply(draft, text), /Which hostel/);
 });
 
 test('a short answer to "Which hostel?" picks the hostel', () => {
-  const asked = updateDraft({}, 'I found keys in the hostel today', NOW);
+  const asked = updateDraft({}, 'I lost my keys in the hostel today', NOW);
   assert.equal(updateDraft(asked, 'girls', NOW).building, 'GH');
   assert.equal(updateDraft(asked, "the boys'", NOW).building, 'BH');
   assert.equal(updateDraft(asked, 'Ladies', NOW).building, 'GH');
@@ -107,15 +108,15 @@ test('a short answer to "Which hostel?" picks the hostel', () => {
 });
 
 test('an outdoor place completes the draft without a floor', () => {
-  const text = 'found a bottle on the lawn today';
+  const text = 'lost my bottle on the lawn today';
   const draft = updateDraft({}, text, NOW);
   assert.equal(draft.building, 'LAWN');
   assert.deepEqual(missingFields(draft), []);
-  assert.match(composeReply(draft, 0, text), /at Lawn/);
+  assert.match(composeReply(draft, text), /at Lawn/);
 });
 
 test('a draft sent back by the browser is cleaned', () => {
-  assert.deepEqual(sanitizeDraft({ type: 'LOST', building: 'A2', level: 1, area: ' Library ' }), { type: 'LOST', building: 'A2', level: 1, area: 'Library' });
+  assert.deepEqual(sanitizeDraft({ type: 'LOST', building: 'A2', level: 1, area: ' Library ' }), { building: 'A2', level: 1, area: 'Library' });
   assert.deepEqual(sanitizeDraft({ building: 'constructor', level: 1 }), {});
   assert.deepEqual(sanitizeDraft({ building: 'A2', level: 7, area: 'Library' }), { building: 'A2' });
   assert.deepEqual(sanitizeDraft({ building: 'A2', level: '1' }), { building: 'A2' });
@@ -131,4 +132,18 @@ test('every alias points at a real place and floor', () => {
     if (place.level !== undefined) assert.ok(known.levels.includes(place.level), `${phrase}: ${place.building} has no level ${place.level}`);
     if (place.area !== undefined) assert.notEqual(place.level, undefined, `${phrase}: an area needs a floor`);
   }
+});
+
+test('the helper never says whether something is at the desk', () => {
+  const text = 'I lost my black wallet in the library yesterday';
+  const reply = composeReply(updateDraft({}, text, NOW), text);
+  assert.match(reply, /^You lost "Black wallet" at Library, A2 building, 1st floor on 2026-11-09\./);
+  assert.match(reply, /check the details/i);
+  assert.doesNotMatch(reply, /match|report/i);
+});
+
+test('someone who found an item is sent to the guard desk', () => {
+  assert.equal(isFinder('I found a phone in the canteen'), true);
+  assert.equal(isFinder('I lost my phone in the canteen'), false);
+  assert.equal(isFinder('has anyone found my phone'), false);
 });

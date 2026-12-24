@@ -56,6 +56,18 @@ export const refused = async (who: { client: SupabaseClient }, fn: string, args:
   if (message) assert.match(error.message, message);
 };
 
+/** Calls an Edge Function over HTTP, signed in as `who` or signed out. */
+export const callFunction = async (name: string, body: unknown, who?: Session) => {
+  const key = env.PUBLISHABLE_KEY || env.ANON_KEY;
+  const token = who ? (await who.client.auth.getSession()).data.session!.access_token : key;
+  const res = await fetch(`${env.API_URL}/functions/v1/${name}`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, data: await res.json() };
+};
+
 /** A made-up meaning vector: the same axis matches, a different one doesn't. */
 let axis = 0;
 export const newAxis = () => (axis = (axis + 1) % 384);

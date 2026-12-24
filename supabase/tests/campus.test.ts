@@ -546,57 +546,6 @@ test('stale reports get a reminder, then are archived; guards can donate them', 
   assert.equal(cron_jobs, 1);
 });
 
-// --- semantic matching (Edge Functions + pgvector) -----------------------------------------
-
-const callFunction = async (name: string, body: unknown, who?: Session) => {
-  const token = who ? (await who.client.auth.getSession()).data.session!.access_token : PUBLIC_KEY;
-  const res = await fetch(`${API_URL}/functions/v1/${name}`, {
-    method: 'POST',
-    headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return { status: res.status, data: await res.json() };
-};
-
-test('meaning-based matching alerts the owner even with different words', async () => {
-  const found = await report(finder, {
-    title: 'White earbuds charging case', category: 'Electronics', building_code: 'CANTEEN', floor_level: 0,
-    description: 'Small white wireless earphone case found on a canteen table',
-  });
-  assert.equal((await callFunction('embed-item', { item_id: found.id }, other)).status, 403, 'only the reporter can embed');
-  assert.equal((await callFunction('embed-item', { item_id: found.id }, finder)).status, 200);
-
-  const lost = await report(owner, {
-    type: 'LOST', title: 'Lost my AirPods', category: 'Electronics', building_code: 'CANTEEN', floor_level: 0,
-    description: 'Apple AirPods Pro in their white case, left after lunch',
-  });
-  const embedded = await callFunction('embed-item', { item_id: lost.id }, owner);
-  assert.equal(embedded.status, 200);
-  assert.ok(embedded.data.alerts_created >= 1, `expected a match alert, got ${JSON.stringify(embedded.data)}`);
-
-  const { data: alerts } = await owner.client.from('notifications').select('type, item_id').eq('type', 'MATCH_FOUND').eq('matched_item_id', lost.id);
-  assert.deepEqual(alerts, [{ type: 'MATCH_FOUND', item_id: found.id }]);
-
-  // An unrelated report in the same category does not match.
-  const unrelated = await report(other, {
-    type: 'LOST', title: 'Lost Casio calculator', category: 'Electronics', building_code: 'A3', floor_level: 2,
-    description: 'Scientific calculator with a cracked screen, model fx-991',
-  });
-  assert.equal((await callFunction('embed-item', { item_id: unrelated.id }, other)).data.alerts_created, 0);
-});
-
-test('the chat assistant finds reports by meaning', async () => {
-  const chat = await callFunction('assistant', { text: 'I lost my apple airpods near the canteen yesterday' });
-  assert.equal(chat.status, 200);
-  assert.equal(chat.data.draft.type, 'LOST');
-  assert.equal(chat.data.draft.category, 'Electronics');
-  assert.equal(chat.data.draft.building, 'CANTEEN');
-  assert.deepEqual(chat.data.missing, ['level']);
-  assert.match(chat.data.reply, /Which floor of the Canteen building\?/);
-  assert.ok(chat.data.matches.some((item: { title: string }) => item.title === 'White earbuds charging case'),
-    `matches were ${JSON.stringify(chat.data.matches.map((item: { title: string }) => item.title))}`);
-});
-
 // --- sign-up rules -----------------------------------------------------------------
 
 test('campus sign-ups can be limited to campus email domains', async () => {

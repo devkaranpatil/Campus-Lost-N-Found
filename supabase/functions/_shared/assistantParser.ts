@@ -2,7 +2,7 @@
 // Began as a port of the Express backend and now also understands campus buildings, floors and areas.
 
 export const ITEM_CATEGORIES = ['Electronics', 'ID Cards', 'Wallets', 'Keys', 'Books', 'Study Material', 'Stationery', 'Bags', 'Clothing', 'Accessories', 'Other'] as const;
-export type ItemType = 'LOST' | 'FOUND';
+type ItemType = 'LOST' | 'FOUND';
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
 /**
@@ -45,7 +45,6 @@ export interface PlaceRef {
  */
 
 export interface AssistantDraft {
-  type?: ItemType;
   category?: ItemCategory;
   /** A code from PLACES. */
   building?: string;
@@ -180,7 +179,7 @@ const firstHit = <T>(text: string, table: [T, string[]][]) => {
   return best;
 };
 
-export const parseType = (text: string): ItemType | undefined => {
+const parseType = (text: string): ItemType | undefined => {
   const t = normalize(text);
   const lost = LOST_PATTERNS.filter((pattern) => pattern.test(t)).length;
   const found = FOUND_PATTERNS.filter((pattern) => pattern.test(t)).length;
@@ -190,6 +189,10 @@ export const parseType = (text: string): ItemType | undefined => {
   if (lost > found || (lost > 0 && foundOwn)) return 'LOST';
   return undefined;
 };
+
+/** Someone reporting a found item, who should go to the guard desk instead. */
+export const isFinder = (text: string) =>
+  parseType(text) === 'FOUND' && !/\b(?:anyone|anybody|someone|somebody) (?:has |have )?(?:found|picked)\b/.test(normalize(text));
 
 export const parseCategory = (text: string) => firstHit(normalize(text), CATEGORY_KEYWORDS);
 
@@ -322,10 +325,8 @@ const hostelAnswer = (text: string): PlaceRef | undefined => {
 export const updateDraft = (previous: AssistantDraft, text: string, now = new Date()): AssistantDraft => {
   const merged: AssistantDraft = { ...previous };
   const category = parseCategory(text);
-  const type = parseType(text);
   const itemDate = parseDate(text, now);
   const title = buildTitle(text, category?.phrase);
-  if (type) merged.type = type;
   if (category) merged.category = category.value;
   if (itemDate) merged.itemDate = itemDate;
   if (title) merged.title = title;
@@ -353,7 +354,6 @@ const needsLevel = (draft: AssistantDraft) =>
 
 export const missingFields = (draft: AssistantDraft): string[] => {
   const missing: string[] = [];
-  if (!draft.type) missing.push('type');
   if (!draft.category) missing.push('category');
   if (!draft.building) missing.push('building');
   else if (needsLevel(draft)) missing.push('level');
@@ -366,7 +366,6 @@ export const sanitizeDraft = (value: unknown): AssistantDraft => {
   if (!value || typeof value !== 'object') return {};
   const raw = value as Record<string, unknown>;
   const draft: AssistantDraft = {};
-  if (raw.type === 'LOST' || raw.type === 'FOUND') draft.type = raw.type;
   if ((ITEM_CATEGORIES as readonly unknown[]).includes(raw.category)) draft.category = raw.category as ItemCategory;
   if (typeof raw.building === 'string' && Object.hasOwn(PLACES, raw.building)) {
     draft.building = raw.building;
@@ -380,7 +379,6 @@ export const sanitizeDraft = (value: unknown): AssistantDraft => {
 };
 
 const FIELD_QUESTIONS: Record<string, string> = {
-  type: 'Did you lose this, or did you find it?',
   category: `What kind of item is it? (for example: ${ITEM_CATEGORIES.slice(0, 5).join(', ').toLowerCase()}…)`,
   building: 'Where on campus? (for example: A1, A2, A3, F building, the library, the canteen, a hostel…)',
   itemDate: 'When was it? (today, yesterday, last Friday, 12 Nov…)',
@@ -398,22 +396,13 @@ const questionFor = (field: string, draft: AssistantDraft, lastText: string) => 
 };
 
 /** The assistant's reply text for the current state of the conversation. */
-export const composeReply = (draft: AssistantDraft, matchCount: number, lastText = '') => {
+export const composeReply = (draft: AssistantDraft, lastText = '') => {
   const known: string[] = [];
   if (draft.title || draft.category) known.push(draft.title ? `"${draft.title}"` : `something in ${draft.category}`);
   const place = describePlace(draft);
   if (place) known.push(`at ${place}`);
   if (draft.itemDate) known.push(`on ${draft.itemDate}`);
-  const verb = draft.type === 'LOST' ? 'You lost' : draft.type === 'FOUND' ? 'You found' : 'Noted';
-  const summary = known.length ? `${verb} ${known.join(' ')}.` : "I couldn't pick out the item yet.";
-
-  const missing = missingFields(draft);
-  const matches =
-    matchCount > 0
-      ? ` I found ${matchCount} ${draft.type === 'FOUND' ? 'lost report' : 'report'}${matchCount === 1 ? '' : 's'} that could match - take a look below.`
-      : draft.category
-        ? ' No matching reports yet.'
-        : '';
-  const next = missing.length ? ` ${questionFor(missing[0], draft, lastText)}` : ' Everything I need is here - you can create the report now.';
-  return `${summary}${matches}${next}`;
+  const summary = known.length ? `You lost ${known.join(' ')}.` : "I couldn't pick out the item yet.";
+  const [next] = missingFields(draft);
+  return `${summary} ${next ? questionFor(next, draft, lastText) : 'I have what I need. Check the details in the form, then send it.'}`;
 };

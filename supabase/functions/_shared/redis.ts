@@ -1,8 +1,12 @@
-// Upstash Redis for the Edge Functions: rate limits and caching.
+// Upstash Redis for the Edge Functions: rate limits.
 // Optional: without UPSTASH_REDIS_REST_URL/TOKEN (or if Redis is unreachable)
-// everything still works, just without limits or caching.
+// everything still works, just without limits.
 import { Redis } from 'npm:@upstash/redis@1.41.0';
 import { Ratelimit } from 'npm:@upstash/ratelimit@2.2.0';
+import { within } from './within.ts';
+
+/** Redis is optional, so an unreachable one may not hold up a student. */
+const PATIENCE_MS = 1500;
 
 const url = Deno.env.get('UPSTASH_REDIS_REST_URL');
 const token = Deno.env.get('UPSTASH_REDIS_REST_TOKEN');
@@ -25,38 +29,8 @@ export const allow = async (bucket: string, caller: string, requests: number, wi
     limiters.set(bucket, limiter);
   }
   try {
-    return (await limiter.limit(caller)).success;
+    return (await within(PATIENCE_MS, limiter.limit(caller))).success;
   } catch {
     return true;
   }
 };
-
-/** Read-through cache; errors fall back to computing the value. */
-export const cached = async <T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> => {
-  if (!redis) return compute();
-  const fullKey = `${PREFIX}:${key}`;
-  try {
-    const hit = await redis.get<T>(fullKey);
-    if (hit !== null && hit !== undefined) return hit;
-  } catch {
-    return compute();
-  }
-  const value = await compute();
-  try {
-    await redis.set(fullKey, value, { ex: ttlSeconds });
-  } catch {
-    // Caching is best-effort.
-  }
-  return value;
-};
-
-/** Stable short key for free text. */
-export const hashKey = async (text: string) => {
-  const bytes = new TextEncoder().encode(text.trim().toLowerCase());
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
-};
-
-/** Best-effort caller identity for limits: user id when signed in, else client IP. */
-export const callerKey = (req: Request, userId?: string | null) =>
-  userId ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'anonymous';

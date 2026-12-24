@@ -646,6 +646,17 @@ test('an item marked missing cannot be released', async () => {
   assert.equal((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: c.code })).ok, false);
 });
 
+test('the log names the student who sent a request, and the system for what follows', async () => {
+  const on = newAxis();
+  const student = await signUp('Student');
+  await logItem(guard, on);
+  const { request_id: id } = await ask(student, on);
+  const events = await sql`select action, actor_id, actor_role from campus.audit_events where target_id = ${id} order by id`;
+  assert.deepEqual(events.map((e) => [e.action, e.actor_id, e.actor_role]), [
+    ['REQUEST_SENT', student.id, 'STUDENT'], ['VERIFICATION_STARTED', null, 'SYSTEM'],
+  ]);
+});
+
 test('a request and a matching item arriving together are never both missed', async () => {
   const pairs = await Promise.all(Array.from({ length: 6 }, async () => {
     const on = newAxis();

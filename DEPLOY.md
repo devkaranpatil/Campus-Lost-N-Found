@@ -1,5 +1,7 @@
 # Deploying Campus Lost & Found (Supabase)
 
+> **Do not push the `20261224` migrations yet.** They rename the staff roles the live app relies on. They go out together with the new frontend at the end of phase 4.
+
 The app is a static React build (`frontend/`) on top of Supabase: Postgres
 with row-level security, Auth, Storage, Realtime and two Edge Functions.
 Everything server-side lives in `supabase/`.

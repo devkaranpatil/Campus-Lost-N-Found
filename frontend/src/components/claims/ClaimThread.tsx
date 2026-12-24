@@ -16,7 +16,7 @@ const formatTime = (value: string) =>
   new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
 
 const senderOf = (message: ClaimMessage) =>
-  typeof message.sender === 'string' ? { _id: message.sender, name: 'Someone', role: 'USER' } : message.sender;
+  typeof message.sender === 'string' ? { _id: message.sender, name: 'Someone', role: 'STUDENT' } : message.sender;
 
 /**
  * Private conversation between a claimant and the reporter, so neither has
@@ -103,7 +103,7 @@ const ClaimThread = ({ claimId, currentUserId, canPost }: ClaimThreadProps) => {
               <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${mine ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 ring-1 ring-slate-200'}`}>
                 <p className="whitespace-pre-wrap break-words">{message.body}</p>
                 <p className={`mt-1 text-[11px] ${mine ? 'text-slate-300' : 'text-slate-400'}`}>
-                  {mine ? 'You' : sender.name}{sender.role === 'ADMIN' ? ' (guard)' : ''} · {formatTime(message.createdAt)}
+                  {mine ? 'You' : sender.name}{sender.role === 'GUARD' ? ' (guard)' : ''} · {formatTime(message.createdAt)}
                 </p>
               </div>
             </div>

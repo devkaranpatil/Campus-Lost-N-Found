@@ -122,7 +122,8 @@ test('guards see every report on the campus model and can filter it', async ({ p
   await expect(panel.getByRole('heading', { name: 'A2 building' })).toBeVisible();
 });
 
-test('a guard adds, renames and retires an area; reporters see the change', async ({ browser, page }) => {
+// Moves to the admin dashboard in phase 3.
+test.fixme('a guard adds, renames and retires an area; reporters see the change', async ({ browser, page }) => {
   const name = `E2E area ${runId}`;
   const renamed = `E2E area ${runId} B`;
   const openEditor = async () => {

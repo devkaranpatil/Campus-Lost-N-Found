@@ -129,7 +129,7 @@ export const toItem = (row: ItemRow): Item => {
       row.status === 'RETURNED' && row.returned_at
         ? { name: accepted?.student_name ?? 'Returned', phone: accepted?.contact_number, returnDate: row.returned_at }
         : undefined,
-    reporter: { _id: row.reporter_id, id: row.reporter_id, name: row.reporter_name, role: 'USER' },
+    reporter: { _id: row.reporter_id, id: row.reporter_id, name: row.reporter_name, role: 'STUDENT' },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -155,7 +155,7 @@ export const toClaim = (row: ClaimRow): Claim => {
           reporter: item.reporter,
         }
       : null,
-    claimant: { _id: row.claimant_id, id: row.claimant_id, name: row.student_name, email: '', role: 'USER' },
+    claimant: { _id: row.claimant_id, id: row.claimant_id, name: row.student_name, email: '', role: 'STUDENT' },
     status: row.status,
     studentName: row.student_name,
     contactNumber: row.contact_number,

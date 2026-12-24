@@ -8,7 +8,7 @@ export const getReporterId = (item: Item) => {
 
 export const canManageItem = (item: Item, user: User | null) => {
   if (!user) return false;
-  return user.role === 'ADMIN' || getReporterId(item) === user.id;
+  return user.role === 'GUARD' || getReporterId(item) === user.id;
 };
 
 export const getReporterName = (item: Item) => {

@@ -101,7 +101,7 @@ interface UserRow {
   id: string;
   name: string;
   email: string;
-  role: 'USER' | 'ADMIN';
+  role: import('../types/user').UserRole;
   suspended_at: string | null;
   suspended_reason: string | null;
   created_at: string;
@@ -162,12 +162,12 @@ export const getUserHistoryRequest = async (id: string): Promise<UserHistory> =>
   };
 };
 
-export const setUserRoleRequest = async (id: string, role: 'USER' | 'ADMIN'): Promise<ManagedUser> => {
-  check(await supabase.rpc('set_user_role', { user_id: id, new_role: role }));
+export const setUserRoleRequest = async (id: string, role: import('../types/user').UserRole, reason: string): Promise<ManagedUser> => {
+  check(await supabase.rpc('set_user_role', { user_id: id, new_role: role, reason }));
   return (await getUserHistoryRequest(id)).user;
 };
 
-export const setUserSuspensionRequest = async (id: string, suspended: boolean, reason?: string): Promise<ManagedUser> => {
-  check(await supabase.rpc('set_user_suspension', { user_id: id, suspend: suspended, reason: reason ?? null }));
+export const setUserSuspensionRequest = async (id: string, suspended: boolean, reason: string): Promise<ManagedUser> => {
+  check(await supabase.rpc('set_user_suspension', { user_id: id, suspend: suspended, reason }));
   return (await getUserHistoryRequest(id)).user;
 };

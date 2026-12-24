@@ -158,7 +158,7 @@ const Account = () => {
         <p className="page-kicker">Account</p>
         <h1 className="page-title">Your settings</h1>
         <p className="mt-2 text-sm text-slate-600">
-          {user?.role === 'ADMIN' ? 'Guard / admin account' : 'Student account'} · {user?.email}
+          {user?.role === 'GUARD' ? 'Guard / admin account' : 'Student account'} · {user?.email}
         </p>
 
         <Section title="Profile">

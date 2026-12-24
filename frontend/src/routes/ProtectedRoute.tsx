@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
  * Waits for the initial auth check (loading) before deciding, so a
  * page refresh doesn't briefly bounce a logged-in user to /login.
  *
- * Pass `role="ADMIN"` to also gate a route to a specific role - a
+ * Pass `role="GUARD"` to also gate a route to a specific role - a
  * signed-in user without that role is sent back to /dashboard rather
  * than /login, since they are authenticated, just not authorized.
  */

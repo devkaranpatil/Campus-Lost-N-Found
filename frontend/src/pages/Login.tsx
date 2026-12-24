@@ -47,7 +47,7 @@ const Login = () => {
     try {
       const loggedInUser = await login(email, password, guardLogin);
       // Guards land on the guard desk whichever tab they used to sign in.
-      const destination = from || (loggedInUser.role === 'ADMIN' ? '/admin' : '/dashboard');
+      const destination = from || (loggedInUser.role === 'GUARD' ? '/admin' : '/dashboard');
       navigate(destination, { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Login failed'));

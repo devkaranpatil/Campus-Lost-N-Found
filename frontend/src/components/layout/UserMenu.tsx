@@ -65,7 +65,7 @@ const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
         {showName && user && (
           <span className="user-menu-who">
             <strong>{user.name}</strong>
-            <small>{user.role === 'ADMIN' ? 'Campus security' : 'Campus member'}</small>
+            <small>{user.role === 'GUARD' ? 'Campus security' : 'Campus member'}</small>
           </span>
         )}
         {showName && <Icon name="chevron-down" size={15} />}
@@ -116,9 +116,9 @@ const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
             <div className="user-menu-links">
               {user ? (
                 <>
-                  <Link role="menuitem" to={user.role === 'ADMIN' ? '/admin' : '/dashboard'} onClick={close}>
-                    <Icon name={user.role === 'ADMIN' ? 'shield' : 'dashboard'} size={16} />
-                    {user.role === 'ADMIN' ? 'Guard desk' : 'Dashboard'}
+                  <Link role="menuitem" to={user.role === 'GUARD' ? '/admin' : '/dashboard'} onClick={close}>
+                    <Icon name={user.role === 'GUARD' ? 'shield' : 'dashboard'} size={16} />
+                    {user.role === 'GUARD' ? 'Guard desk' : 'Dashboard'}
                   </Link>
                   <Link role="menuitem" to="/account" onClick={close}><Icon name="settings" size={16} /> Profile &amp; settings</Link>
                   <button role="menuitem" type="button" className="user-menu-danger" onClick={() => void handleLogout()}>

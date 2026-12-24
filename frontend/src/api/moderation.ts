@@ -33,7 +33,7 @@ const toReport = (row: ReportRow): ModerationReport => {
   return {
     _id: row.id,
     item: item ? { _id: item._id, title: item.title, type: item.type, category: item.category, location: item.location, status: item.status, image: item.image } : null,
-    reportedBy: { _id: row.reported_by, id: row.reported_by, name: row.profiles?.name ?? 'A student', email: row.profiles?.email ?? '', role: 'USER' },
+    reportedBy: { _id: row.reported_by, id: row.reported_by, name: row.profiles?.name ?? 'A student', email: row.profiles?.email ?? '', role: 'STUDENT' },
     reason: row.reason,
     details: row.details ?? undefined,
     status: row.status,

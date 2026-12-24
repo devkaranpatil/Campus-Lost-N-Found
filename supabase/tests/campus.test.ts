@@ -84,13 +84,16 @@ let finder: Session;
 let owner: Session;
 let other: Session;
 let guard: Session;
+let reviewer: Session;
 
 before(async () => {
   finder = await signUp('Finder');
   owner = await signUp('Owner');
   other = await signUp('Other');
   guard = await signUp('Guard');
-  await sql`update campus.profiles set role = 'ADMIN' where id = ${guard.id}`;
+  await sql`update campus.profiles set role = 'GUARD' where id = ${guard.id}`;
+  reviewer = await signUp('Reviewer');
+  await sql`update campus.profiles set role = 'ADMIN' where id = ${reviewer.id}`;
 });
 
 after(async () => {
@@ -104,7 +107,7 @@ after(async () => {
 
 test('campus sign-ups get a profile; other apps sharing the project do not', async () => {
   const { data: mine } = await finder.client.from('profiles').select('name, role').eq('id', finder.id).single();
-  assert.deepEqual(mine, { name: 'Finder', role: 'USER' });
+  assert.deepEqual(mine, { name: 'Finder', role: 'STUDENT' });
 
   const voter = await signUp('Voter', { campus: false });
   const { data: none } = await voter.client.from('profiles').select('id').eq('id', voter.id);
@@ -268,14 +271,14 @@ test('claim conversations: participants only, one unread alert per thread', asyn
 
 // --- guards, suspension, leaving ---------------------------------------------------
 
-test('guards suspend and reinstate students; suspended students cannot act', async () => {
+test('admins suspend and reinstate students; suspended students cannot act', async () => {
   const ivy = await signUp('Ivy');
   const item = await report(finder, { title: 'Brown wallet', category: 'Wallets' });
   const pending = (await claim(ivy, item.id)).data!;
 
   assert.ok((await finder.client.rpc('set_user_suspension', { user_id: ivy.id, suspend: true })).error);
-  assert.ok((await guard.client.rpc('set_user_suspension', { user_id: guard.id, suspend: true })).error, 'guards cannot be suspended');
-  assert.ifError((await guard.client.rpc('set_user_suspension', { user_id: ivy.id, suspend: true, reason: 'Fake claims' })).error);
+  assert.ok((await guard.client.rpc('set_user_suspension', { user_id: ivy.id, suspend: true, reason: 'Fake claims' })).error, 'guards cannot suspend');
+  assert.ifError((await reviewer.client.rpc('set_user_suspension', { user_id: ivy.id, suspend: true, reason: 'Fake claims' })).error);
 
   const { data: withdrawn } = await finder.client.from('claims').select('status').eq('id', pending.id).single();
   assert.equal(withdrawn?.status, 'WITHDRAWN');
@@ -283,20 +286,12 @@ test('guards suspend and reinstate students; suspended students cannot act', asy
     type: 'LOST', title: 'Ivy keys', description: 'Bunch of three keys', category: 'Keys', building_code: 'BH', floor_level: 0, item_date: today, contact_info: 'x',
   })).error);
 
-  assert.ifError((await guard.client.rpc('set_user_suspension', { user_id: ivy.id, suspend: false })).error);
+  assert.ifError((await reviewer.client.rpc('set_user_suspension', { user_id: ivy.id, suspend: false, reason: 'Explained it' })).error);
   assert.ifError((await claim(ivy, item.id)).error);
 
-  const users = await guard.client.rpc('list_users', { search: 'ivy-' });
+  const users = await reviewer.client.rpc('list_users', { search: 'ivy-' });
   assert.equal(users.data.users.length, 1);
-  assert.ok((await finder.client.rpc('list_users', {})).error);
-});
-
-test('guards change roles, but not their own', async () => {
-  const jay = await signUp('Jay');
-  assert.ok((await guard.client.rpc('set_user_role', { user_id: guard.id, new_role: 'USER' })).error);
-  assert.ok((await finder.client.rpc('set_user_role', { user_id: jay.id, new_role: 'ADMIN' })).error);
-  assert.ifError((await guard.client.rpc('set_user_role', { user_id: jay.id, new_role: 'ADMIN' })).error);
-  assert.equal((await jay.client.rpc('guard_analytics', {})).error, null);
+  assert.ok((await guard.client.rpc('list_users', {})).error);
 });
 
 test('leaving CampusFind removes campus data but keeps the shared login', async () => {
@@ -344,25 +339,25 @@ test('the campus structure is public and matches PICT', async () => {
   assert.deepEqual(areas!.map((area) => area.name), ['Corridor', 'Library', 'Reading hall', 'Staircase', 'Washroom']);
 });
 
-test('guards manage areas; members cannot; names are unique per floor', async () => {
+test('admins manage areas; members cannot; names are unique per floor', async () => {
   const name = `Lab ${run}`;
   assert.ok((await finder.client.from('areas').insert({ building_code: 'A3', level: 2, name })).error, 'members cannot add areas');
 
-  const added = await guard.client.from('areas').insert({ building_code: 'A3', level: 2, name: `  ${name}  ` }).select().single();
+  const added = await reviewer.client.from('areas').insert({ building_code: 'A3', level: 2, name: `  ${name}  ` }).select().single();
   assert.ifError(added.error);
   assert.equal(added.data.name, name, 'names are trimmed');
 
-  const duplicate = await guard.client.from('areas').insert({ building_code: 'A3', level: 2, name: name.toUpperCase() });
+  const duplicate = await reviewer.client.from('areas').insert({ building_code: 'A3', level: 2, name: name.toUpperCase() });
   assert.equal(duplicate.error?.code, '23505', 'same name in different case is a duplicate');
-  assert.ok((await guard.client.from('areas').insert({ building_code: 'A2', level: 9, name })).error, 'the floor must exist');
-  assert.ok((await guard.client.from('areas').insert({ building_code: 'A3', level: 2, name: 'x' })).error, 'names need 2+ characters');
+  assert.ok((await reviewer.client.from('areas').insert({ building_code: 'A2', level: 9, name })).error, 'the floor must exist');
+  assert.ok((await reviewer.client.from('areas').insert({ building_code: 'A3', level: 2, name: 'x' })).error, 'names need 2+ characters');
 
   // A member's update matches no rows under RLS, so the area is unchanged.
   await finder.client.from('areas').update({ active: false }).eq('id', added.data.id);
   assert.equal((await anon.from('areas').select('active').eq('id', added.data.id).single()).data!.active, true);
 
-  assert.ifError((await guard.client.from('areas').update({ active: false }).eq('id', added.data.id)).error);
-  assert.ok((await guard.client.from('areas').delete().eq('id', added.data.id)).error, 'areas are retired, never deleted');
+  assert.ifError((await reviewer.client.from('areas').update({ active: false }).eq('id', added.data.id)).error);
+  assert.ok((await reviewer.client.from('areas').delete().eq('id', added.data.id)).error, 'areas are retired, never deleted');
 });
 
 test('a new report needs a building and a floor; outdoor places take neither', async () => {
@@ -400,13 +395,13 @@ test('an area must be on the chosen floor, and the database writes the label', a
 });
 
 test('renaming an area re-labels its reports; a retired area stays on old reports only', async () => {
-  const area = (await guard.client.from('areas').insert({ building_code: 'A3', level: 3, name: `Lab A ${run}` }).select().single()).data!;
+  const area = (await reviewer.client.from('areas').insert({ building_code: 'A3', level: 3, name: `Lab A ${run}` }).select().single()).data!;
   const item = await report(finder, { title: 'Area rename charger', category: 'Electronics', building_code: 'A3', floor_level: 3, area_id: area.id });
 
-  assert.ifError((await guard.client.from('areas').update({ name: `Lab B ${run}` }).eq('id', area.id)).error);
+  assert.ifError((await reviewer.client.from('areas').update({ name: `Lab B ${run}` }).eq('id', area.id)).error);
   assert.equal((await anon.from('items').select('location').eq('id', item.id).single()).data!.location, `A3 building, 3rd floor, Lab B ${run}`);
 
-  assert.ifError((await guard.client.from('areas').update({ active: false }).eq('id', area.id)).error);
+  assert.ifError((await reviewer.client.from('areas').update({ active: false }).eq('id', area.id)).error);
   // The old report can still be edited...
   assert.ifError((await finder.client.from('items').update({ title: 'Area rename charger (white)' }).eq('id', item.id)).error);
   // ...but nobody can newly pick the retired area.

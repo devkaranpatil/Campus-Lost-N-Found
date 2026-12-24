@@ -13,7 +13,7 @@ const AdminRoute = () => {
     );
   }
 
-  if (user?.role !== 'ADMIN') {
+  if (user?.role !== 'GUARD') {
     return <Navigate to="/dashboard" state={{ from: location }} replace />;
   }
 

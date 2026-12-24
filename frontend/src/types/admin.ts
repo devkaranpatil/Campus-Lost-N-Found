@@ -38,7 +38,7 @@ export interface ManagedUser {
   id: string;
   name: string;
   email: string;
-  role: 'USER' | 'ADMIN';
+  role: import('./user').UserRole;
   emailVerified: boolean;
   suspendedAt?: string;
   suspendedReason?: string;

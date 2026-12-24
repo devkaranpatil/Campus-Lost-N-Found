@@ -73,7 +73,7 @@ const Navbar = () => {
   if (pathname === '/login' || pathname === '/register') return null;
   if (!loading && !user) return <TopNav />;
 
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'GUARD';
   const groups = isAdmin ? guardGroups : studentGroups;
   const visibleMobileItems = isAdmin ? guardMobileItems : mobileItems;
   const reportTarget = user ? '/report/lost' : '/login';

@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
     service.from('profiles').select('role, suspended_at').eq('id', user.id).maybeSingle(),
   ]);
   if (!item) return json({ error: 'Item not found' }, 404);
-  const callerIsGuard = caller?.role === 'ADMIN' && !caller?.suspended_at;
+  const callerIsGuard = caller?.role === 'GUARD' && !caller?.suspended_at;
   if (item.reporter_id !== user.id && !callerIsGuard) {
     return json({ error: 'You can only process your own reports' }, 403);
   }

@@ -5,7 +5,7 @@ interface ProfileRow {
   id: string;
   name: string;
   email: string;
-  role: 'USER' | 'ADMIN';
+  role: import('../types/user').UserRole;
   suspended_at: string | null;
   suspended_reason: string | null;
   email_alerts: Record<string, boolean>;
@@ -73,7 +73,7 @@ export const loginRequest = async (payload: { email: string; password: string; g
   }
   const user = await loadCampusUser();
   if (!user) throw new ApiError('Could not load your campus profile');
-  if (payload.guardLogin && user.role !== 'ADMIN') {
+  if (payload.guardLogin && user.role !== 'GUARD') {
     await supabase.auth.signOut();
     throw new ApiError('This account is not authorised for guard access');
   }

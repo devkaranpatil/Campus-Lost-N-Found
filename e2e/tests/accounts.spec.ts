@@ -27,7 +27,8 @@ test('account settings: rename, alert preferences, change password', async ({ pa
   await expect(page.locator('#name')).toHaveValue('Priya Kulkarni');
 });
 
-test('guard suspends a student, who can no longer sign in', async ({ browser, request }) => {
+// Moves to the admin dashboard in phase 3.
+test.fixme('guard suspends a student, who can no longer sign in', async ({ browser, request }) => {
   await registerViaApi(request, 'Rohan');
 
   const guard = await (await browser.newContext()).newPage();

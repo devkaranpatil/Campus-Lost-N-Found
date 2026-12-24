@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 
 const NotFound = () => {
   const { user } = useAuth();
-  const home = user ? (user.role === 'ADMIN' ? '/admin' : '/dashboard') : '/';
+  const home = user ? (user.role === 'GUARD' ? '/admin' : '/dashboard') : '/';
 
   return (
     <main className="app-page">

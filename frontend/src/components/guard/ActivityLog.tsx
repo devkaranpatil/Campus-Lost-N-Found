@@ -61,7 +61,7 @@ const ActivityLog = () => {
               <time className="w-28 shrink-0 text-xs tabular-nums text-slate-500" dateTime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
               <span className="w-36 shrink-0 font-medium text-slate-900">{ACTION_LABELS[entry.action] || entry.action}</span>
               <span className="min-w-0 flex-1 text-slate-700">{entry.summary}</span>
-              <span className="text-xs text-slate-500">{entry.actor?.name || 'Deleted user'}{entry.actorRole === 'ADMIN' ? ' (guard)' : ''}</span>
+              <span className="text-xs text-slate-500">{entry.actor?.name || 'Deleted user'}{entry.actorRole === 'ADMIN' || entry.actorRole === 'GUARD' ? ' (guard)' : ''}</span>
             </li>
           ))}
         </ol>

@@ -63,10 +63,20 @@ export const vector = (on: number) => JSON.stringify(Array.from({ length: 384 },
 
 export const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
+const uploads: string[] = [];
+/** Uploads a tiny photo as this guard and returns its path. */
+export const photo = async (guard: Session) => {
+  const path = `${guard.id}/${crypto.randomUUID()}.jpg`;
+  const { error } = await guard.client.storage.from('campus-desk-photos').upload(path, new Uint8Array([255, 216, 255, 217]), { contentType: 'image/jpeg' });
+  assert.ifError(error);
+  uploads.push(path);
+  return path;
+};
+
 export const logItem = async (guard: Session, on: number | null, fields: Record<string, unknown> = {}) => {
   const item = await call(guard, 'log_desk_item', {
     item_title: 'Blue steel bottle', item_description: 'Steel bottle with a dented base', item_category: 'Other',
-    building: 'A2', floor: 1, marks: 'Sticker of a rocket', photo_paths: [`${guard.id}/${crypto.randomUUID()}.jpg`], ...fields,
+    building: 'A2', floor: 1, marks: 'Sticker of a rocket', photo_paths: [await photo(guard)], ...fields,
   });
   if (on !== null) {
     assert.ifError((await service.rpc('service_store_desk_embedding', { for_item: item.item_id, vec: vector(on) })).error);
@@ -98,12 +108,13 @@ export const answer = async (student: Session, id: string) => {
 
 export const tidy = async () => {
   try {
-    await sql`delete from campus.requests where student_id = any(${users})`;
+    await sql`delete from campus.requests where student_ref = any(${users})`;
     await sql`update campus.stock_counts set finished_at = now() where finished_at is null`;
     await sql`delete from campus.requests where item_id in (select id from campus.desk_items where logged_by = any(${users}))`;
     await sql`delete from campus.desk_items where logged_by = any(${users})`;
   } finally {
     // Always runs, so a failed cleanup can't leave accounts behind or hang the tests.
+    if (uploads.length) await auth.storage.from('campus-desk-photos').remove(uploads);
     for (const id of users) await auth.auth.admin.deleteUser(id);
     await sql.end();
   }

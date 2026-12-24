@@ -1,7 +1,7 @@
 /** The college-run custody rules, attacked through the API as each role. */
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anon, answer, ask, call, logItem, newAxis, refused, service, signUp, sql, submit, tidy, today, vector, type Session } from './support.ts';
+import { anon, answer, ask, call, logItem, newAxis, photo, refused, service, signUp, sql, submit, tidy, today, vector, type Session } from './support.ts';
 
 let guard: Session, guard2: Session, admin: Session, admin2: Session, principal: Session;
 const because = { reason: 'Checked for the test' };
@@ -176,7 +176,6 @@ test('request limits, dates and staff accounts', async () => {
   for (let i = 0; i < 5; i += 1) await ask(student, newAxis());
   assert.match((await submit(student, 1)).error!.message, /this week/);
   assert.ok((await submit(guard, 1)).error, 'staff cannot send requests');
-  await refused(student, 'service_submit_request', { student: student.id, details: {}, vec: vector(1) });
 });
 
 test('an admin can link a missed item by hand', async () => {
@@ -212,7 +211,13 @@ test('admins suspend students; only the principal suspends staff; suspension sto
   const c = await approvedCase();
   await refused(guard, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
   await refused(admin, 'set_user_suspension', { user_id: guard2.id, suspend: true, ...because }, /Only the principal/);
-  await call(admin, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
+  await refused(admin, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because }, /principal/);
+  await call(principal, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
+  const [closed] = await sql`select count(*)::int n from campus.audit_events where action = 'REQUEST_CLOSED' and target_id = ${c.id}`;
+  assert.equal(closed.n, 1);
+  const plain = await signUp('Plain');
+  await call(admin, 'set_user_suspension', { user_id: plain.id, suspend: true, ...because });
+  await refused(admin, 'set_user_suspension', { user_id: plain.id, suspend: null, ...because });
   assert.equal(await itemState(c.item.item_id), 'HELD', 'the reserved item is free again');
   assert.equal(await requestState(c.id), 'WITHDRAWN');
   assert.ok((await submit(c.student, 0)).error);
@@ -470,4 +475,212 @@ test('new private functions stay private', async () => {
       and p.proname = any(${['record_event', 'event_hash', 'approve_request', 'close_request', 'add_decision', 'check_release',
         'releasable_item', 'send_to_principal', 'start_questions', 'random_code', 'notify_role', 'close_requests_of', 'run_custody_sweep']})`;
   assert.deepEqual([...open], []);
+});
+
+// --- found by the review ----------------------------------------------------------------
+
+const setRole = (who: Session, role: string) => call(principal, 'set_user_role', { user_id: who.id, new_role: role, ...because });
+
+test('someone made staff cannot use their own old requests', async () => {
+  const mover = await signUp('Mover');
+  const { request_id: waiting } = await ask(mover, newAxis());
+  await setRole(mover, 'ADMIN');
+  assert.equal(await requestState(waiting), 'WITHDRAWN');
+
+  const c = await reviewCase();
+  await call(admin, 'open_case', { for_request: c.id });
+  await call(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because });
+  await setRole(c.student, 'PRINCIPAL');
+  await refused(c.student, 'appeal_request', { for_request: c.id, reason: 'Approve myself' });
+  await setRole(c.student, 'STUDENT');
+  await refused(c.student, 'appeal_request', { for_request: c.id, reason: 'Approve myself' });
+
+  // Even if a request slipped through a role change, its owner can't move it.
+  const d = await reviewCase();
+  await sql`update campus.profiles set role = 'ADMIN' where id = ${d.student.id}`;
+  await refused(d.student, 'open_case', { for_request: d.id }, /own request/);
+  await refused(d.student, 'admin_decide', { for_request: d.id, action: 'APPROVE', for_item: d.item.item_id, ...because });
+  await refused(d.student, 'send_request_message', { for_request: d.id, body: 'hello' });
+  const e = await approvedCase();
+  await sql`update campus.profiles set role = 'GUARD' where id = ${e.student.id}`;
+  await refused(e.student, 'complete_release', { item_tag: e.item.tag, pickup_code: e.code, id_checked: true }, /own request/);
+});
+
+test('a guard who becomes a student cannot claim an item they logged', async () => {
+  const mover = await signUp('Mover', 'GUARD');
+  const on = newAxis();
+  const item = await logItem(mover, on);
+  await setRole(mover, 'STUDENT');
+  const { request_id: id } = await ask(mover, on);
+  await answer(mover, id);
+  await call(admin, 'open_case', { for_request: id });
+  await refused(admin, 'admin_decide', { for_request: id, action: 'APPROVE', for_item: item.item_id, ...because }, /logged/);
+  await call(mover, 'withdraw_request', { for_request: id });
+  await refused(mover, 'leave_campus', {}, /staff/i);
+});
+
+test('leaving cannot clear a suspension, the limits or the evidence', async () => {
+  const c = await reviewCase();
+  await refused(c.student, 'leave_campus', {}, /open request/);
+  await call(admin, 'open_case', { for_request: c.id });
+  await call(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because });
+  for (let i = 0; i < 4; i += 1) await ask(c.student, newAxis());
+  await call(c.student, 'leave_campus');
+  assert.equal((await sql`select count(*)::int n from campus.request_messages where request_id = ${c.id}`)[0].n > 3, true);
+  assert.equal((await sql`select count(*)::int n from campus.decisions where request_id = ${c.id}`)[0].n, 1);
+  assert.ifError((await c.student.client.from('profiles').insert({ id: c.student.id, name: 'Back', email: c.student.email })).error);
+  assert.match((await submit(c.student, 1)).error!.message, /this week/);
+  await call(admin, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
+  await refused(c.student, 'leave_campus', {}, /suspended/);
+});
+
+test('the principal cannot swap in an item no admin approved', async () => {
+  const c = await reviewCase({ valuable: true });
+  const second = await logItem(guard, c.on);
+  await approve(c.id, c.item.item_id);
+  await call(principal, 'open_case', { for_request: c.id });
+  await refused(principal, 'principal_decide', { for_request: c.id, action: 'APPROVE', for_item: second.item_id, ...because }, /send it back/i);
+});
+
+test('a case the principal sent back always returns to the principal', async () => {
+  const c = await reviewCase();
+  await call(admin, 'open_case', { for_request: c.id });
+  await call(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because });
+  await call(c.student, 'appeal_request', { for_request: c.id, reason: 'I have the bill' });
+  await call(principal, 'open_case', { for_request: c.id });
+  const sendBack = () => call(principal, 'principal_decide', { for_request: c.id, action: 'SEND_BACK', for_item: null, ...because });
+  await sendBack();
+  assert.equal(await call(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because }), 'PRINCIPAL_REVIEW');
+  await sendBack();
+  assert.equal(await approve(c.id, c.item.item_id), 'PRINCIPAL_REVIEW');
+});
+
+test('an admin cannot end an appeal by suspending the student', async () => {
+  const c = await reviewCase();
+  await call(admin, 'open_case', { for_request: c.id });
+  await call(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because });
+  await call(c.student, 'appeal_request', { for_request: c.id, reason: 'I have the bill' });
+  await refused(admin, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because }, /principal/);
+  assert.equal(await requestState(c.id), 'PRINCIPAL_REVIEW');
+});
+
+test('an owner who asks after the item is promised to someone else is still heard', async () => {
+  const c = await approvedCase();
+  const owner = await signUp('Owner');
+  const { state } = await ask(owner, c.on);
+  assert.equal(state, 'QUESTIONS');
+  const { data } = await principal.client.from('notifications').select('message').eq('type', 'OVERSIGHT');
+  assert.ok(data!.some((n) => n.message.includes(`item ${c.item.tag}`)));
+});
+
+test('an item being disposed of is kept when its owner asks', async () => {
+  const on = newAxis();
+  const item = await logItem(guard, on);
+  await sql`update campus.desk_items set received_at = now() - interval '61 days' where id = ${item.item_id}`;
+  const proposal = await call(admin, 'propose_disposal', { for_item: item.item_id, outcome: 'DISPOSED', recipient: 'City waste', ...because });
+  const long = new Date(Date.now() - 70 * 86400_000).toISOString().slice(0, 10);
+  assert.equal((await ask(await signUp('Owner'), on, { lost_on: long })).state, 'QUESTIONS');
+  await refused(principal, 'decide_disposal', { for_disposal: proposal, approve: true, ...because }, /still open/);
+  await call(principal, 'decide_disposal', { for_disposal: proposal, approve: false, ...because });
+});
+
+test('photos must exist before an item is logged', async () => {
+  const args = { item_title: 'Red scarf', item_description: 'Long red woollen scarf', item_category: 'Clothing', building: 'A2', floor: 1 };
+  await refused(guard, 'log_desk_item', { ...args, photo_paths: null }, /photos/);
+  await refused(guard, 'log_desk_item', { ...args, photo_paths: [`${guard.id}/later.jpg`] }, /upload/i);
+  const path = await photo(guard);
+  const swap = await guard.client.storage.from('campus-desk-photos').upload(path, new Uint8Array([1]), { contentType: 'image/jpeg', upsert: true });
+  assert.ok(swap.error, 'a photo cannot be replaced');
+});
+
+test('unanswered questions expire, so an item is never stuck', async () => {
+  const on = newAxis();
+  await logItem(guard, on);
+  const { request_id: id } = await ask(await signUp('Student'), on);
+  await sql`update campus.requests set updated_at = now() - interval '8 days' where id = ${id}`;
+  await sql`select campus_private.run_custody_sweep()`;
+  assert.equal(await requestState(id), 'EXPIRED');
+  const events = await sql`select action from campus.audit_events where target_id = ${id} order by id`;
+  assert.deepEqual(events.map((e) => e.action), ['REQUEST_SENT', 'VERIFICATION_STARTED', 'REQUEST_EXPIRED']);
+});
+
+test('staff cannot act under another name', async () => {
+  const rename = (who: Session, name: string) => who.client.from('profiles').update({ name }).eq('id', who.id);
+  assert.ok((await rename(guard, 'Gopal')).error);
+  assert.ok((await rename(admin, 'Asha')).error);
+  const student = await signUp('Student');
+  assert.ifError((await rename(student, 'New Name')).error);
+  await refused(admin, 'rename_staff', { user_id: guard2.id, new_name: 'Gopal K', ...because });
+  await call(principal, 'rename_staff', { user_id: guard2.id, new_name: 'Gopal K', ...because });
+  const log = await sql`select target_id from campus.audit_events where action = 'NAME_CHANGED' and target_id in (${student.id}, ${guard2.id})`;
+  assert.equal(log.length, 2);
+});
+
+test('every stock mark names who made it', async () => {
+  const item = await logItem(guard, null);
+  const count = await call(admin, 'start_stock_count');
+  await call(admin2, 'mark_counted', { for_count: count, for_item: item.item_id, is_present: true });
+  const [line] = await sql`select marked_by from campus.stock_count_lines where count_id = ${count} and item_id = ${item.item_id}`;
+  assert.equal(line.marked_by, admin2.id);
+  const [event] = await sql`select new_values from campus.audit_events where action = 'ITEM_COUNTED' and target_id = ${item.item_id}`;
+  assert.equal(event.new_values.present, true);
+  await sql`update campus.stock_counts set finished_at = now() where id = ${count}`;
+});
+
+test('invisible replies and reasons count as blank; null choices are refused', async () => {
+  const on = newAxis();
+  const student = await signUp('Student');
+  const item = await logItem(guard, on);
+  const { request_id: id } = await ask(student, on);
+  for (const body of ['\n', '\t \n', '\u200b\u200b']) await refused(student, 'send_request_message', { for_request: id, body });
+  await refused(admin, 'set_user_suspension', { user_id: student.id, suspend: true, reason: '\n\n\n\n\n\n' }, /reason/);
+  const fix = await call(guard, 'ask_correction', { for_item: item.item_id, changes: { title: 'Blue flask' }, ...because });
+  await refused(admin, 'decide_correction', { correction: fix, approve: null, ...because });
+});
+
+test('an item marked missing cannot be released', async () => {
+  const c = await approvedCase();
+  await sql`update campus.desk_items set state = 'MISSING' where id = ${c.item.item_id}`;
+  assert.equal((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: c.code })).ok, false);
+});
+
+test('a request and a matching item arriving together are never both missed', async () => {
+  const pairs = await Promise.all(Array.from({ length: 6 }, async () => {
+    const on = newAxis();
+    const student = await signUp('Student');
+    const item = await logItem(guard, null);
+    return { on, student, item };
+  }));
+  await Promise.all(pairs.flatMap(({ on, student, item }) => [
+    ask(student, on), service.rpc('service_store_desk_embedding', { for_item: item.item_id, vec: vector(on) }),
+  ]));
+  for (const { student } of pairs) assert.equal((await call(student, 'my_requests'))[0].state, 'QUESTIONS');
+});
+
+test('a principal who once reviewed the case as an admin can still send it back', async () => {
+  const mover = await signUp('Mover', 'ADMIN');
+  const c = await reviewCase({ valuable: true });
+  await approve(c.id, c.item.item_id, mover);
+  await sql`update campus.profiles set role = 'PRINCIPAL' where id = ${mover.id}`;
+  assert.equal(await call(mover, 'principal_decide', { for_request: c.id, action: 'SEND_BACK', for_item: null, ...because }), 'ADMIN_REVIEW');
+});
+
+test('visitors and students can call only what they should', async () => {
+  const rows = await sql`
+    select n.nspname || '.' || p.proname as fn, has_function_privilege('anon', p.oid, 'execute') as anon,
+      has_function_privilege('authenticated', p.oid, 'execute') as signed_in
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('campus', 'campus_private')`;
+  assert.deepEqual(rows.filter((r) => r.anon).map((r) => r.fn).sort(), [
+    'campus.campus_heat', 'campus.check_receipt', 'campus.match_items',
+    'campus_private.is_guard', 'campus_private.is_member', 'campus_private.item_categories',
+  ]);
+  assert.deepEqual(rows.filter((r) => r.signed_in && r.fn.startsWith('campus.service_')), []);
+  assert.deepEqual(rows.filter((r) => r.signed_in && r.fn.startsWith('campus_private.')).map((r) => r.fn.slice(15)).sort(), [
+    'can_view_desk_photo', 'claim_party', 'export_old_data', 'has_opened', 'is_guard', 'is_member', 'is_reviewer', 'is_staff',
+    'item_categories', 'my_role', 'owns_claim', 'owns_item', 'owns_request',
+  ]);
+  const student = await signUp('Student');
+  await refused(student, 'service_items_to_embed', { most: 5 }, /permission denied/);
+  await refused(student, 'service_store_desk_embedding', { for_item: crypto.randomUUID(), vec: vector(1) }, /permission denied/);
+  await refused(student, 'service_submit_request', { student: student.id, details: {}, vec: vector(1) }, /permission denied/);
 });

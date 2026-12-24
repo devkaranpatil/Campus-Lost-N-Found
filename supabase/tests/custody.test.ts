@@ -399,3 +399,75 @@ test('empty decisions and reasons change nothing', async () => {
   ]) await refused(admin, 'admin_decide', { for_request: c.id, ...args });
   assert.equal(await requestState(c.id), 'ADMIN_REVIEW');
 });
+
+test('five wrong codes lock the pickup until an admin issues a new code', async () => {
+  const c = await approvedCase();
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: 'WRONG1' })).ok, false);
+  }
+  assert.match((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: c.code })).message, /Locked/);
+  assert.equal((await call(c.student, 'my_request', { for_request: c.id })).code_locked, true);
+  await refused(guard, 'reissue_code', { for_request: c.id, ...because });
+  await call(admin, 'reissue_code', { for_request: c.id, ...because });
+  const { code } = await call(c.student, 'my_request', { for_request: c.id });
+  assert.notEqual(code, c.code);
+  assert.equal((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: code })).ok, true);
+  assert.ok((await call(principal, 'red_flags')).some((f: { kind: string; target_id: string }) => f.kind === 'CODE_LOCKED' && f.target_id === c.item.item_id));
+});
+
+test('deadlines free the item and close old requests', async () => {
+  const c = await approvedCase();
+  await refused(c.student, 'leave_campus', {}, /approved item/);
+  await sql`update campus.requests set collect_by = now() - interval '1 minute' where id = ${c.id}`;
+  assert.equal((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: c.code })).ok, false);
+  const waiting = await ask(await signUp('Student'), newAxis());
+  await sql`update campus.requests set watch_until = now() - interval '1 minute' where id = ${waiting.request_id}`;
+  await sql`select campus_private.run_custody_sweep()`;
+  assert.deepEqual([await requestState(c.id), await itemState(c.item.item_id), await requestState(waiting.request_id)], ['EXPIRED', 'HELD', 'EXPIRED']);
+});
+
+test('a stock count finds a missing item and puts its approval on hold', async () => {
+  const c = await approvedCase();
+  await refused(guard, 'start_stock_count', {});
+  const count = await call(admin, 'start_stock_count');
+  await refused(admin2, 'start_stock_count', {}, /already open/);
+  await refused(admin, 'finish_stock_count', { for_count: count }, /Mark every item/);
+  await sql`update campus.stock_count_lines set present = true where count_id = ${count}`;
+  await call(admin, 'mark_counted', { for_count: count, for_item: c.item.item_id, is_present: false });
+  assert.deepEqual(await call(admin, 'finish_stock_count', { for_count: count }), { missing: 1 });
+  assert.deepEqual([await itemState(c.item.item_id), await requestState(c.id)], ['MISSING', 'PRINCIPAL_REVIEW']);
+  assert.ok((await call(principal, 'red_flags')).some((f: { target_id: string }) => f.target_id === c.item.item_id));
+  await refused(admin, 'restore_item', { for_item: c.item.item_id, ...because });
+  await call(principal, 'restore_item', { for_item: c.item.item_id, ...because });
+});
+
+test('disposal needs 60 days, no open request, an admin and the principal', async () => {
+  const c = await reviewCase();
+  const args = { for_item: c.item.item_id, outcome: 'DONATED', recipient: 'City shelter', ...because };
+  await refused(admin, 'propose_disposal', args, /60 days/);
+  await sql`update campus.desk_items set received_at = now() - interval '61 days' where id = ${c.item.item_id}`;
+  await refused(admin, 'propose_disposal', args, /still open/);
+  await call(c.student, 'withdraw_request', { for_request: c.id });
+  await refused(guard, 'propose_disposal', args);
+  const proposal = await call(admin, 'propose_disposal', args);
+  await refused(admin, 'decide_disposal', { for_disposal: proposal, approve: true, ...because });
+  await call(principal, 'decide_disposal', { for_disposal: proposal, approve: true, ...because });
+  assert.equal(await itemState(c.item.item_id), 'DISPOSED');
+});
+
+test('only the principal edits the high-value list', async () => {
+  await refused(admin, 'set_high_value_categories', { categories: [], ...because });
+  await refused(principal, 'set_high_value_categories', { categories: ['Spaceships'], ...because }, /Unknown/);
+  await call(principal, 'set_high_value_categories', { categories: ['Electronics', 'Wallets', 'Keys'], ...because });
+  assert.equal((await logItem(guard, null, { item_category: 'Keys' })).high_value, true);
+  await call(principal, 'set_high_value_categories', { categories: ['Electronics', 'Wallets'], ...because });
+});
+
+test('new private functions stay private', async () => {
+  const open = await sql`
+    select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'campus_private' and has_function_privilege('authenticated', p.oid, 'execute')
+      and p.proname = any(${['record_event', 'event_hash', 'approve_request', 'close_request', 'add_decision', 'check_release',
+        'releasable_item', 'send_to_principal', 'start_questions', 'random_code', 'notify_role', 'close_requests_of', 'run_custody_sweep']})`;
+  assert.deepEqual([...open], []);
+});

@@ -1,54 +1,38 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import FormInput from '../components/common/FormInput';
 import Button from '../components/common/Button';
 import Logo from '../components/common/Logo';
 import Icon from '../components/common/Icon';
+import { afterSignIn } from '../custody/roles';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import { resendVerificationRequest } from '../api/auth';
 
-// The demo guard account only exists on development backends, so its
-// credentials are prefilled in dev builds only and never shipped to production.
-const demoGuard = import.meta.env.DEV ? { email: 'guard@pict.edu', password: 'pict123' } : null;
+// Demo staff accounts exist only on local databases, so they are named in dev builds only.
+const demoStaff = import.meta.env.DEV ? ['guard@pict.edu', 'admin@pict.edu', 'principal@pict.edu'] : [];
 
+/** One sign-in page for everyone; the account's role decides which screens open. */
 const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-
-  const guardLogin = searchParams.get('mode') === 'guard';
   const registeredEmail = searchParams.get('registered');
   const [resendStatus, setResendStatus] = useState('');
-  const [email, setEmail] = useState(guardLogin ? demoGuard?.email ?? '' : '');
-  const [password, setPassword] = useState(guardLogin ? demoGuard?.password ?? '' : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  const from = (location.state as { from?: Location })?.from?.pathname;
-  const signInLabel = guardLogin ? 'Guard Sign In' : 'Student Sign In';
-  const emailPlaceholder = guardLogin ? 'guard@pict.edu' : 'student@pict.edu';
-
-  useEffect(() => {
-    if (guardLogin) {
-      setEmail(demoGuard?.email ?? '');
-      setPassword(demoGuard?.password ?? '');
-    } else {
-      setEmail('');
-      setPassword('');
-    }
-  }, [guardLogin]);
+  const from = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      const loggedInUser = await login(email, password, guardLogin);
-      // Guards land on the guard desk whichever tab they used to sign in.
-      const destination = from || (loggedInUser.role === 'GUARD' ? '/admin' : '/dashboard');
-      navigate(destination, { replace: true });
+      const loggedInUser = await login(email, password);
+      navigate(afterSignIn(loggedInUser.role, from), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Login failed'));
     } finally {
@@ -62,44 +46,43 @@ const Login = () => {
         <Link to="/" className="auth-brand"><Logo size={20} className="auth-brand-mark" /><b>Campus<span>Find</span></b></Link>
         <p className="auth-eyebrow">PICT LOST &amp; FOUND</p>
         <h1>Find what matters.<br /><em>Return what counts.</em></h1>
-        <p className="auth-copy">A secure community space for students to report, recover, and return belongings across campus.</p>
+        <p className="auth-copy">Found items are kept at the guard desk. Ask about yours, prove it is yours, and collect it with your college ID.</p>
         <div className="auth-trust"><Icon name="shield" size={15} /><span>Built for PICT students, staff, and campus security.</span></div>
       </section>
 
       <section className="auth-form-panel">
         <div className="auth-tabs">
-          <Link to="/login" className={!guardLogin ? 'auth-tab--active' : ''}>Student sign in</Link>
-          <Link to="/login?mode=guard" className={guardLogin ? 'auth-tab--active' : ''}>Guard login</Link>
+          <Link to="/login" className="auth-tab--active">Sign in</Link>
           <Link to="/register">Create account</Link>
         </div>
         <div className="auth-form-heading">
-          <h2>{signInLabel}</h2>
-          <p>{guardLogin ? 'Use your authorised PICT guard credentials.' : 'Use your verified university email to continue.'}</p>
+          <h2>Sign in</h2>
+          <p>Students, guards and college staff all sign in here.</p>
         </div>
 
-        {guardLogin && <div className="auth-info"><b>PICT Security &amp; Administration</b>{demoGuard ? <span>Demo access: {demoGuard.email} / {demoGuard.password}</span> : <span>Sign in with your guard account.</span>}</div>}
+        {demoStaff.length > 0 && <div className="auth-info"><b>Local demo accounts</b><span>{demoStaff.join(', ')} (password pict123)</span></div>}
 
         <form onSubmit={handleSubmit} className="auth-form">
           <FormInput
             id="email"
-            label={guardLogin ? 'PICT guard email' : 'Email address'}
+            label="Email address"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder={emailPlaceholder}
+            placeholder="you@pict.edu"
           />
           <FormInput
             id="password"
-            label={guardLogin ? 'Guard password' : 'Password'}
+            label="Password"
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={guardLogin ? 'Enter your guard password' : 'Password'}
+            placeholder="Password"
           />
 
-          {registeredEmail && !guardLogin && (
+          {registeredEmail && (
             <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
               <p><strong>Check your inbox.</strong> We sent a confirmation link to {registeredEmail}. Click it, then sign in here.</p>
               <button
@@ -124,7 +107,7 @@ const Login = () => {
             loading={submitting}
             className="w-full py-3 text-base"
           >
-            {guardLogin ? 'Access Guard Desk' : 'Sign in'}
+            Sign in
           </Button>
         </form>
 
@@ -132,29 +115,7 @@ const Login = () => {
           <p>
             <Link to="/forgot-password">Forgot your password?</Link>
           </p>
-          {guardLogin ? (
-            <p>
-              Need student access?{' '}
-              <Link to="/login">
-                Student Sign In
-              </Link>
-            </p>
-          ) : (
-            <>
-              <p>
-                Are you a guard?{' '}
-                <Link to="/login?mode=guard">
-                  Guard Login
-                </Link>
-              </p>
-              <p>
-                Don't have an account?{' '}
-                <Link to="/register">
-                  Register here
-                </Link>
-              </p>
-            </>
-          )}
+          <p>Don't have an account? <Link to="/register">Register here</Link></p>
         </div>
       </section>
     </main>

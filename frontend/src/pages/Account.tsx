@@ -12,20 +12,17 @@ import {
 } from '../api/auth';
 import Button from '../components/common/Button';
 import FormInput from '../components/common/FormInput';
+import { roleLabel } from '../custody/roles';
 import { useAuth } from '../hooks/useAuth';
 import { disablePush, enablePush, getPushSupport, isPushEnabledHere, type PushSupport } from '../push/webPush';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 const ALERT_LABELS: Record<string, string> = {
-  MATCH_FOUND: 'Possible match for my lost item',
-  CLAIM_RECEIVED: 'Someone claims my report',
-  CLAIM_ACCEPTED: 'My claim is accepted',
-  CLAIM_REJECTED: 'My claim is not accepted',
-  MESSAGE_RECEIVED: 'New message in a claim conversation',
-  ITEM_AT_DESK: 'My item reaches the guard desk',
-  ITEM_RETURNED: 'A handover is completed',
-  REPORT_EXPIRING: 'My report is about to be archived',
-  REPORT_ARCHIVED: 'My report was archived',
+  REQUEST_UPDATE: 'Something changes on a request',
+  MESSAGE_RECEIVED: 'New message in a verification chat',
+  FINDER_RECEIPT: 'An item I handed in is logged',
+  REVIEW_NEEDED: 'A case needs my decision',
+  OVERSIGHT: 'Something unusual happens, such as a missing item',
 };
 
 const Section = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
@@ -43,6 +40,7 @@ const Account = () => {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
 
+  const nameLocked = user?.role === 'GUARD' || user?.role === 'ADMIN';
   const [name, setName] = useState(user?.name || '');
   const [profileStatus, setProfileStatus] = useState({ text: '', error: false });
   const [savingName, setSavingName] = useState(false);
@@ -139,7 +137,7 @@ const Account = () => {
 
   const deleteAccount = async (event: FormEvent) => {
     event.preventDefault();
-    if (!window.confirm('Delete your account permanently? Your reports are removed and your claims are anonymised. This cannot be undone.')) return;
+    if (!window.confirm('Leave CampusFind? Your open requests are withdrawn. This cannot be undone.')) return;
     setDeleting(true);
     try {
       await deleteAccountRequest(deletePassword);
@@ -158,22 +156,23 @@ const Account = () => {
         <p className="page-kicker">Account</p>
         <h1 className="page-title">Your settings</h1>
         <p className="mt-2 text-sm text-slate-600">
-          {user?.role === 'GUARD' ? 'Guard / admin account' : 'Student account'} · {user?.email}
+          {user && roleLabel(user.role)} · {user?.email}
         </p>
 
         <Section title="Profile">
           <form onSubmit={(event) => void saveName(event)} className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1">
-              <FormInput id="name" label="Name" required minLength={2} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+              <FormInput id="name" label="Name" required minLength={2} maxLength={60} disabled={nameLocked} value={name} onChange={(event) => setName(event.target.value)} />
             </div>
-            <Button type="submit" loading={savingName} disabled={name.trim() === user?.name}>Save name</Button>
+            <Button type="submit" loading={savingName} disabled={nameLocked || name.trim() === user?.name}>Save name</Button>
           </form>
+          {nameLocked && <p className="mt-3 text-sm text-slate-600">Your name appears in the college's log, so only the principal can change it.</p>}
           <Status {...profileStatus} />
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 text-sm">
             <span className="text-slate-500">Email</span>
             <span className="font-medium text-slate-900">{user?.email}</span>
             <span className={user?.emailVerified ? 'text-emerald-700' : 'text-amber-700'}>
-              {user?.emailVerified ? 'Verified' : 'Not verified yet - you can browse, but posting needs a confirmed email'}
+              {user?.emailVerified ? 'Verified' : 'Not verified yet - sending a request needs a confirmed email'}
             </span>
             {!user?.emailVerified && (
               <Button type="button" variant="secondary" loading={sendingVerify} onClick={() => void resend()} className="ml-auto">Resend link</Button>
@@ -231,13 +230,13 @@ const Account = () => {
           </table>
         </Section>
 
-        <Section title="Your data" description="Download a copy of everything stored about you: your account, reports, claims, messages you sent and alerts.">
+        <Section title="Your data" description="Download a copy of everything stored about you: your account, requests, messages you sent, receipts and alerts.">
           <Button type="button" variant="secondary" onClick={() => void downloadMyDataRequest()}>Download my data</Button>
         </Section>
 
-        <section className="mt-6 rounded-lg border border-red-200 bg-white p-6 shadow-sm">
+        {user?.role === 'STUDENT' && <section className="mt-6 rounded-lg border border-red-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-red-700">Delete account</h2>
-          <p className="mt-1 text-sm text-slate-600">Your reports are removed, pending claims withdrawn, and your name and contact details removed from past claims. This cannot be undone.</p>
+          <p className="mt-1 text-sm text-slate-600">Your profile is removed and open requests are withdrawn. The college keeps its record of requests, decisions and handovers. This cannot be undone.</p>
           <form onSubmit={(event) => void deleteAccount(event)} className="mt-4 flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1">
               <FormInput id="deletePassword" label="Confirm with your password" type="password" required autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
@@ -245,7 +244,7 @@ const Account = () => {
             <Button type="submit" variant="secondary" loading={deleting} className="border-red-200 text-red-700 hover:bg-red-50">Delete my account</Button>
           </form>
           {deleteStatus && <p className="mt-3 text-sm text-red-600">{deleteStatus}</p>}
-        </section>
+        </section>}
       </section>
     </main>
   );

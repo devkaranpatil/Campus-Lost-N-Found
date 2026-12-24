@@ -27,8 +27,8 @@ const VerifyEmail = () => {
         {pending && <p className="mt-3 text-sm text-slate-600">Confirming your email…</p>}
         {confirmed && (
           <>
-            <p className="mt-3 text-sm text-slate-600">Your email is confirmed and you're signed in. You can now post reports and claims.</p>
-            <Link to="/dashboard" className="mt-6 inline-block text-sm font-semibold text-slate-950 underline">Go to your dashboard</Link>
+            <p className="mt-3 text-sm text-slate-600">Your email is confirmed and you're signed in. You can now ask about lost items.</p>
+            <Link to="/dashboard" className="mt-6 inline-block text-sm font-semibold text-slate-950 underline">Continue</Link>
           </>
         )}
         {!confirmed && !pending && (

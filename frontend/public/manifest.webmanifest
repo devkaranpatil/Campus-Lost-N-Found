@@ -1,7 +1,7 @@
 {
   "name": "CampusFind - Campus Lost & Found",
   "short_name": "CampusFind",
-  "description": "Report, find and claim lost items on campus.",
+  "description": "Ask the guard desk about lost items on campus.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
@@ -13,8 +13,8 @@
     { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Report a lost item", "url": "/report/lost" },
-    { "name": "Report a found item", "url": "/report/found" },
+    { "name": "Ask about a lost item", "url": "/ask" },
+    { "name": "Check a receipt", "url": "/receipt" },
     { "name": "Alerts", "url": "/notifications" }
   ]
 }

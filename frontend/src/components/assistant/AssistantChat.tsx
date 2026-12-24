@@ -1,31 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { sendAssistantMessage, type AssistantDraft } from '../../api/assistant';
-import type { Item } from '../../types/item';
-import { getItemImages } from '../../types/item';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
 
-type NewChatEntry =
-  | { from: 'student'; text: string }
-  | { from: 'bot'; text: string; matches?: Item[] };
+type NewChatEntry = { from: 'student' | 'bot'; text: string };
 type ChatEntry = NewChatEntry & { id: number };
 
 const GREETING =
-  "Tell me what you lost or found, in your own words - for example: \"Lost my black boAt earbuds near the canteen yesterday\". I'll look for matching reports and can fill in a report for you.";
+  'Tell me what you lost, in your own words. For example: "Lost my black boAt earbuds near the canteen yesterday". I\'ll fill in the form for you.';
 
-/**
- * Floating helper: a student types a description, it picks out the item,
- * place and date (rule-based, no AI), shows reports that could match and
- * pre-fills a new report with the details.
- */
+/** Floating helper: turns a plain description into an Ask form (rule-based, no AI). */
 const AssistantChat = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<ChatEntry[]>([{ id: 0, from: 'bot', text: GREETING }]);
   const [draft, setDraft] = useState<AssistantDraft>({});
-  const [missing, setMissing] = useState<string[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const nextId = useRef(1);
@@ -64,8 +56,7 @@ const AssistantChat = () => {
     try {
       const result = await sendAssistantMessage(trimmed, draft);
       setDraft(result.draft);
-      setMissing(result.missing);
-      add({ from: 'bot', text: result.reply, matches: result.matches });
+      add({ from: 'bot', text: result.reply });
     } catch (err) {
       add({ from: 'bot', text: getErrorMessage(err, "Sorry, I couldn't read that. Try again in a moment.") });
     } finally {
@@ -80,17 +71,13 @@ const AssistantChat = () => {
 
   const startOver = () => {
     setDraft({});
-    setMissing([]);
     setEntries([{ id: 0, from: 'bot', text: GREETING }]);
   };
 
-  const createReport = () => {
-    if (!draft.type) return;
+  const openForm = () => {
     setOpen(false);
-    navigate(`/report/${draft.type.toLowerCase()}`, { state: { prefill: draft } });
+    navigate('/ask', { state: { prefill: draft }, replace: pathname === '/ask' });
   };
-
-  const canCreate = Boolean(draft.type && draft.category);
 
   return (
     <>
@@ -113,7 +100,7 @@ const AssistantChat = () => {
           <header className="flex items-center justify-between gap-2 bg-slate-900 px-4 py-3 text-white">
             <div>
               <h2 className="text-sm font-semibold">Lost &amp; found helper</h2>
-              <p className="text-xs text-slate-300">Describe it; I'll search and fill in a report.</p>
+              <p className="text-xs text-slate-300">Describe it and I'll fill in the form.</p>
             </div>
             <div className="flex items-center gap-3">
               <button type="button" onClick={startOver} className="text-xs text-slate-300 underline-offset-2 hover:text-white hover:underline">Start over</button>
@@ -126,24 +113,6 @@ const AssistantChat = () => {
               <div key={entry.id} className={`flex ${entry.from === 'student' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[88%] rounded-lg px-3 py-2 text-sm ${entry.from === 'student' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800'}`}>
                   <p className="whitespace-pre-wrap">{entry.text}</p>
-                  {entry.from === 'bot' && entry.matches && entry.matches.length > 0 && (
-                    <ul className="mt-2 space-y-2">
-                      {entry.matches.map((item) => {
-                        const photo = getItemImages(item)[0];
-                        return (
-                          <li key={item._id}>
-                            <Link to={`/items/${item._id}`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-md bg-white p-2 ring-1 ring-slate-200 hover:ring-slate-400">
-                              {photo ? <img src={photo.url} alt="" className="h-10 w-10 rounded object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded bg-slate-100 text-slate-400"><Icon name="box" size={18} /></span>}
-                              <span className="min-w-0">
-                                <span className="block truncate font-medium text-slate-900">{item.title}</span>
-                                <span className="block text-xs text-slate-500">{item.type === 'FOUND' ? 'Found' : 'Lost'} · {item.location}</span>
-                              </span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
                 </div>
               </div>
             ))}
@@ -152,16 +121,8 @@ const AssistantChat = () => {
           </div>
 
           <div className="border-t border-slate-200 p-3">
-            {missing.includes('type') && entries.length > 1 && (
-              <div className="mb-2 flex gap-2">
-                <Button type="button" variant="secondary" onClick={() => void send('I lost it')}>I lost it</Button>
-                <Button type="button" variant="secondary" onClick={() => void send('I found it')}>I found it</Button>
-              </div>
-            )}
-            {canCreate && (
-              <Button type="button" className="mb-2 w-full" onClick={createReport}>
-                Create {draft.type === 'LOST' ? 'lost' : 'found'} report with these details
-              </Button>
+            {draft.category && (
+              <Button type="button" className="mb-2 w-full" onClick={openForm}>Fill in the form with these details</Button>
             )}
             <form onSubmit={submit} className="flex gap-2">
               <input

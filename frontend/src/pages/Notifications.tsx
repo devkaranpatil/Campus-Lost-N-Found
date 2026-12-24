@@ -10,31 +10,23 @@ import {
 } from '../api/notifications';
 import { useNotifications } from '../hooks/useNotifications';
 import { notificationLink, type Notification, type NotificationType } from '../types/notification';
+import { formatDateTime } from '../custody/format';
+import { useAuth } from '../hooks/useAuth';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
-const formatDate = (value: string) =>
-  new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(value));
-
 const TYPE_META: Record<NotificationType, { icon: IconName; action: string }> = {
-  MATCH_FOUND: { icon: 'sparkle', action: 'View found item' },
-  CLAIM_RECEIVED: { icon: 'clipboard', action: 'Review claim' },
-  CLAIM_ACCEPTED: { icon: 'check', action: 'See pickup code' },
-  CLAIM_REJECTED: { icon: 'x-circle', action: 'View my claims' },
+  REQUEST_UPDATE: { icon: 'clipboard', action: 'Open request' },
   MESSAGE_RECEIVED: { icon: 'mail', action: 'Open conversation' },
-  ITEM_AT_DESK: { icon: 'shield', action: 'See pickup code' },
-  ITEM_RETURNED: { icon: 'check', action: 'View my claims' },
-  REPORT_EXPIRING: { icon: 'calendar', action: 'Keep it open' },
-  REPORT_ARCHIVED: { icon: 'box', action: 'Manage report' },
+  FINDER_RECEIPT: { icon: 'check', action: 'See receipt' },
+  REVIEW_NEEDED: { icon: 'clipboard', action: 'Open' },
+  OVERSIGHT: { icon: 'shield', action: 'Open' },
 };
+/** Alerts from before the switchover. */
+const OLD_META: (typeof TYPE_META)[NotificationType] = { icon: 'box', action: 'See earlier reports' };
 
 const Notifications = () => {
   const { subscribe, refreshUnread, desktopAlerts, enableDesktopAlerts } = useNotifications();
+  const student = useAuth().user?.role === 'STUDENT';
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -103,7 +95,7 @@ const Notifications = () => {
           <div>
             <p className="page-kicker">Alerts</p>
             <h1 className="page-title">Your notifications</h1>
-            <p className="mt-2 text-sm text-slate-600">Matches for your lost reports, claim decisions, messages and reminders - updated live.</p>
+            <p className="mt-2 text-sm text-slate-600">{student ? 'News about your requests, messages and receipts.' : 'Cases, messages and events that need you.'} New ones appear by themselves.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {desktopAlerts === 'default' && (
@@ -128,12 +120,12 @@ const Notifications = () => {
           ) : notifications.length === 0 ? (
             <EmptyState
               title="No alerts yet"
-              message="When a found item may match your lost report, someone claims your report, or a claim is decided, it will appear here and can also be sent to your email."
-              action={<Link to="/report/lost"><Button>Report a lost item</Button></Link>}
+              message="When something changes, it appears here."
+              action={student ? <Link to="/ask"><Button>Ask about a lost item</Button></Link> : undefined}
             />
           ) : (
             notifications.map((notification) => {
-              const meta = TYPE_META[notification.type] ?? TYPE_META.MATCH_FOUND;
+              const meta = TYPE_META[notification.type as NotificationType] ?? OLD_META;
               return (
                 <article
                   key={notification._id}
@@ -150,7 +142,7 @@ const Notifications = () => {
                           {!notification.readAt && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">New</span>}
                         </div>
                         <p className="mt-1 text-sm text-slate-600">{notification.message}</p>
-                        <p className="mt-2 text-xs text-slate-400">{formatDate(notification.createdAt)}</p>
+                        <p className="mt-2 text-xs text-slate-400">{formatDateTime(notification.createdAt)}</p>
                       </div>
                     </div>
                     <Link to={notificationLink(notification)} onClick={() => void markRead(notification)}>

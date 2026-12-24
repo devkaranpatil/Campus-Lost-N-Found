@@ -1,7 +1,7 @@
 import { useAuth } from '../../hooks/useAuth';
 import Icon from '../common/Icon';
 
-/** Suspended students can still browse but cannot post; tell them why. */
+/** Suspended people can read their own records but do nothing else; tell them why. */
 const VerifyEmailBanner = () => {
   const { user } = useAuth();
   if (!user?.suspended) return null;
@@ -10,7 +10,7 @@ const VerifyEmailBanner = () => {
       <Icon name="shield" size={18} />
       <p>
         <strong>Your CampusFind account is suspended</strong>
-        {user.suspendedReason ? `: ${user.suspendedReason}` : ''}. You can browse, but not post reports, claims or messages. Contact campus security.
+        {user.suspendedReason ? `: ${user.suspendedReason}` : ''}. You can read your records but not send requests or messages. Contact the college office.
       </p>
     </div>
   );

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { homeFor, roleLabel } from '../../custody/roles';
 import Icon from '../common/Icon';
 
 interface UserMenuProps {
@@ -65,7 +66,7 @@ const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
         {showName && user && (
           <span className="user-menu-who">
             <strong>{user.name}</strong>
-            <small>{user.role === 'GUARD' ? 'Campus security' : 'Campus member'}</small>
+            <small>{roleLabel(user.role)}</small>
           </span>
         )}
         {showName && <Icon name="chevron-down" size={15} />}
@@ -90,7 +91,7 @@ const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
             ) : (
               <div className="user-menu-head">
                 <strong>Welcome to CampusFind</strong>
-                <small>Sign in with your PICT email to post and claim.</small>
+                <small>Sign in with your PICT email to ask about a lost item.</small>
               </div>
             )}
 
@@ -116,9 +117,9 @@ const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
             <div className="user-menu-links">
               {user ? (
                 <>
-                  <Link role="menuitem" to={user.role === 'GUARD' ? '/admin' : '/dashboard'} onClick={close}>
-                    <Icon name={user.role === 'GUARD' ? 'shield' : 'dashboard'} size={16} />
-                    {user.role === 'GUARD' ? 'Guard desk' : 'Dashboard'}
+                  <Link role="menuitem" to={homeFor(user.role)} onClick={close}>
+                    <Icon name={user.role === 'STUDENT' ? 'clipboard' : 'shield'} size={16} />
+                    {user.role === 'STUDENT' ? 'My requests' : roleLabel(user.role)}
                   </Link>
                   <Link role="menuitem" to="/account" onClick={close}><Icon name="settings" size={16} /> Profile &amp; settings</Link>
                   <button role="menuitem" type="button" className="user-menu-danger" onClick={() => void handleLogout()}>
@@ -129,7 +130,6 @@ const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
                 <>
                   <Link role="menuitem" to="/login" onClick={close}><Icon name="key" size={16} /> Sign in</Link>
                   <Link role="menuitem" to="/register" onClick={close} className="user-menu-primary"><Icon name="plus" size={16} /> Create free account</Link>
-                  <Link role="menuitem" to="/login?mode=guard" onClick={close}><Icon name="shield" size={16} /> Guard sign in</Link>
                 </>
               )}
             </div>

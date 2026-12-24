@@ -3,7 +3,7 @@ import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransf
 import Icon from '../common/Icon';
 
 /**
- * The hero's signature moment: a lost report and a found report drift in,
+ * The hero's signature moment: a lost request and a found item drift in,
  * the matcher links them, and they join into one returned item. Loops while
  * on screen; reduced motion shows the finished match.
  */
@@ -41,7 +41,7 @@ const MatchStage = () => {
   const layoutTransition = { layout: { duration: reduceMotion ? 0 : 0.7, ease: EASE } };
 
   return (
-    <div ref={ref} className={`match-stage ${joined ? 'is-joined' : ''}`} aria-label="How a match works: a lost report and a found report are linked and the item goes home">
+    <div ref={ref} className={`match-stage ${joined ? 'is-joined' : ''}`} aria-label="How a match works: a lost request and an item at the desk are linked and the item goes home">
       <svg className="match-link" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true">
         <motion.path
           d="M110 44 C 250 44, 150 232, 290 232"

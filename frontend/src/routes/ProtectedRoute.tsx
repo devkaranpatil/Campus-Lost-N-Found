@@ -1,40 +1,20 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { homeFor } from '../custody/roles';
 import { useAuth } from '../hooks/useAuth';
 import type { UserRole } from '../types/user';
 
-interface ProtectedRouteProps {
-  role?: UserRole;
-}
-
 /**
- * Wrap protected routes with this via <Route element={<ProtectedRoute />}>.
- * Waits for the initial auth check (loading) before deciding, so a
- * page refresh doesn't briefly bounce a logged-in user to /login.
- *
- * Pass `role="GUARD"` to also gate a route to a specific role - a
- * signed-in user without that role is sent back to /dashboard rather
- * than /login, since they are authenticated, just not authorized.
+ * Waits for the first sign-in check, so a page refresh doesn't bounce a
+ * signed-in user to /login. With `roles`, anyone else goes to their own home
+ * page. This is convenience only: the database refuses the wrong role itself.
  */
-const ProtectedRoute = ({ role }: ProtectedRouteProps) => {
+const ProtectedRoute = ({ roles }: { roles?: UserRole[] }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-400">
-        Loading...
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  if (role && user.role !== role) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
+  if (loading) return <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500" role="status">Loading…</div>;
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
   return <Outlet />;
 };
 

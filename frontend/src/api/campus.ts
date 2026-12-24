@@ -1,7 +1,6 @@
 import { ApiError, check, supabase } from './supabase';
 import { assembleStructure, toHeatRow, type AreaRow, type BuildingRow, type FloorRow, type HeatDbRow } from '../campus/structure';
 import type { Building, HeatRow } from '../types/campus';
-import type { ItemStatus } from '../types/item';
 
 let structure: Promise<Building[]> | null = null;
 
@@ -26,16 +25,16 @@ export const getCampusStructureRequest = (fresh = false): Promise<Building[]> =>
 
 export interface HeatParams {
   type?: 'LOST' | 'FOUND' | '';
-  /** 'ALL' includes closed reports. Defaults to OPEN. */
-  status?: ItemStatus | 'ALL';
-  /** Only reports created in the last N days. 0 or undefined means all time. */
+  /** OPEN: requests still live and items at the desk. ALL adds closed ones. Defaults to OPEN. */
+  status?: 'OPEN' | 'ALL';
+  /** Only those from the last N days. 0 or undefined means all time. */
   days?: number;
 }
 
-/** Report counts per (building, floor, area), for the campus model. */
+/** Lost requests and items at the desk per (building, floor, area), for the campus model. Reviewers only. */
 export const getCampusHeatRequest = async (params: HeatParams = {}): Promise<HeatRow[]> => {
   const rows = check(
-    await supabase.rpc('campus_heat', {
+    await supabase.rpc('desk_heat', {
       report_type: params.type || null,
       status_filter: params.status ?? 'OPEN',
       days: params.days || null,
@@ -51,7 +50,7 @@ const areaWrite = (result: WriteResult) => {
   check(result);
 };
 
-// Guards only (enforced by the database).
+// Admins and the principal only (enforced by the database).
 export const addAreaRequest = async (buildingCode: string, level: number, name: string): Promise<void> =>
   areaWrite(await supabase.from('areas').insert({ building_code: buildingCode, level, name }));
 

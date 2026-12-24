@@ -5,7 +5,7 @@ export interface AuthContextValue {
   user: User | null;
   /** true only during the initial "am I already logged in" check on load */
   loading: boolean;
-  login: (email: string, password: string, guardLogin?: boolean) => Promise<User>;
+  login: (email: string, password: string) => Promise<User>;
   /** Creates the account; the user confirms by email before the first sign-in. */
   register: (
     name: string,

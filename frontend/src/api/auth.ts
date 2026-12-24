@@ -1,11 +1,12 @@
 import { ApiError, check, supabase } from './supabase';
-import type { User } from '../types/user';
+import type { NotificationType } from '../types/notification';
+import type { User, UserRole } from '../types/user';
 
 interface ProfileRow {
   id: string;
   name: string;
   email: string;
-  role: import('../types/user').UserRole;
+  role: UserRole;
   suspended_at: string | null;
   suspended_reason: string | null;
   email_alerts: Record<string, boolean>;
@@ -66,17 +67,13 @@ export const registerRequest = async (payload: {
   }
 };
 
-export const loginRequest = async (payload: { email: string; password: string; guardLogin?: boolean }): Promise<User> => {
+export const loginRequest = async (payload: { email: string; password: string }): Promise<User> => {
   const { error } = await supabase.auth.signInWithPassword({ email: payload.email, password: payload.password });
   if (error) {
     throw new ApiError(/confirm/i.test(error.message) ? 'Please confirm your email first - check your inbox for the link' : 'Invalid email or password');
   }
   const user = await loadCampusUser();
   if (!user) throw new ApiError('Could not load your campus profile');
-  if (payload.guardLogin && user.role !== 'GUARD') {
-    await supabase.auth.signOut();
-    throw new ApiError('This account is not authorised for guard access');
-  }
   return user;
 };
 
@@ -128,8 +125,14 @@ export interface AlertPreference {
   push: boolean;
 }
 
-const ALERT_TYPES = ['MATCH_FOUND', 'CLAIM_RECEIVED', 'CLAIM_ACCEPTED', 'CLAIM_REJECTED', 'MESSAGE_RECEIVED', 'ITEM_AT_DESK', 'ITEM_RETURNED', 'REPORT_EXPIRING', 'REPORT_ARCHIVED'];
-const EMAIL_BY_DEFAULT = new Set(['MATCH_FOUND', 'CLAIM_RECEIVED', 'CLAIM_ACCEPTED', 'CLAIM_REJECTED', 'ITEM_AT_DESK', 'REPORT_EXPIRING']);
+/** The alerts each role can get. */
+const ALERT_TYPES: Record<UserRole, NotificationType[]> = {
+  STUDENT: ['REQUEST_UPDATE', 'MESSAGE_RECEIVED', 'FINDER_RECEIPT'],
+  GUARD: ['REQUEST_UPDATE'],
+  ADMIN: ['REVIEW_NEEDED', 'MESSAGE_RECEIVED'],
+  PRINCIPAL: ['REVIEW_NEEDED', 'MESSAGE_RECEIVED', 'OVERSIGHT'],
+};
+const EMAIL_BY_DEFAULT = new Set<string>(['REQUEST_UPDATE', 'FINDER_RECEIPT', 'REVIEW_NEEDED', 'OVERSIGHT']);
 
 const currentUserId = async () => {
   const id = (await supabase.auth.getUser()).data.user?.id;
@@ -137,8 +140,8 @@ const currentUserId = async () => {
   return id;
 };
 
-const describePrefs = (profile: Pick<ProfileRow, 'email_alerts' | 'push_alerts'>): AlertPreference[] =>
-  ALERT_TYPES.map((type) => ({
+const describePrefs = (profile: Pick<ProfileRow, 'role' | 'email_alerts' | 'push_alerts'>): AlertPreference[] =>
+  ALERT_TYPES[profile.role].map((type) => ({
     type,
     emailAvailable: EMAIL_BY_DEFAULT.has(type),
     email: EMAIL_BY_DEFAULT.has(type) && profile.email_alerts?.[type] !== false,
@@ -166,7 +169,7 @@ export const changePasswordRequest = async (payload: { currentPassword: string; 
 };
 
 export const getAlertPreferencesRequest = async (): Promise<AlertPreference[]> => {
-  const row = check(await supabase.from('profiles').select('email_alerts, push_alerts').eq('id', await currentUserId()).single());
+  const row = check(await supabase.from('profiles').select('role, email_alerts, push_alerts').eq('id', await currentUserId()).single());
   return describePrefs(row as ProfileRow);
 };
 
@@ -175,12 +178,12 @@ export const updateAlertPreferencesRequest = async (changes: {
   push?: Record<string, boolean>;
 }): Promise<AlertPreference[]> => {
   const id = await currentUserId();
-  const current = check(await supabase.from('profiles').select('email_alerts, push_alerts').eq('id', id).single()) as ProfileRow;
+  const current = check(await supabase.from('profiles').select('role, email_alerts, push_alerts').eq('id', id).single()) as ProfileRow;
   const next = {
     email_alerts: { ...current.email_alerts, ...changes.email },
     push_alerts: { ...current.push_alerts, ...changes.push },
   };
-  const row = check(await supabase.from('profiles').update(next).eq('id', id).select('email_alerts, push_alerts').single());
+  const row = check(await supabase.from('profiles').update(next).eq('id', id).select('role, email_alerts, push_alerts').single());
   return describePrefs(row as ProfileRow);
 };
 
@@ -195,20 +198,16 @@ export const downloadMyDataRequest = async (): Promise<void> => {
 };
 
 /**
- * Leaves CampusFind: removes the campus profile, reports, claims and photos.
- * The login itself is shared with another app, so it is kept.
+ * Leaves CampusFind. The college keeps the records of requests and handovers;
+ * the login itself is shared with another app, so it stays.
  */
 export const deleteAccountRequest = async (password: string): Promise<void> => {
   const { data } = await supabase.auth.getUser();
   const recheck = await supabase.auth.signInWithPassword({ email: data.user?.email ?? '', password });
   if (recheck.error) throw new ApiError('Enter your password to confirm');
-  const folder = data.user!.id;
-  const { data: files } = await supabase.storage.from('campus-item-images').list(folder, { limit: 1000 });
-  for (const entry of files ?? []) {
-    const { data: inner } = await supabase.storage.from('campus-item-images').list(`${folder}/${entry.name}`, { limit: 100 });
-    const paths = (inner ?? []).map((file) => `${folder}/${entry.name}/${file.name}`);
-    if (paths.length) await supabase.storage.from('campus-item-images').remove(paths);
-  }
+  // Photos from old reports, except those of items the college now holds.
+  const paths = check(await supabase.rpc('my_removable_photos')) as string[];
   check(await supabase.rpc('leave_campus'));
+  if (paths.length) await supabase.storage.from('campus-item-images').remove(paths);
   await supabase.auth.signOut();
 };

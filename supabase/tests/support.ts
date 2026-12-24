@@ -97,6 +97,11 @@ export const answer = async (student: Session, id: string) => {
 };
 
 export const tidy = async () => {
-  for (const id of users) await auth.auth.admin.deleteUser(id);
-  await sql.end();
+  try {
+    await sql`delete from campus.desk_items where logged_by = any(${users})`;
+  } finally {
+    // Always runs, so a failed cleanup can't leave accounts behind or hang the tests.
+    for (const id of users) await auth.auth.admin.deleteUser(id);
+    await sql.end();
+  }
 };

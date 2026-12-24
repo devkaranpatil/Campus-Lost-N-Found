@@ -120,3 +120,90 @@ test('the log cannot be changed, and tampering shows', async () => {
     throw new Error('undo');
   }).catch((error) => assert.equal(error.message, 'undo'));
 });
+
+test('a guard asks for a correction, an admin decides, and high value never drops', async () => {
+  const { item_id } = await logItem(guard, newAxis(), { item_category: 'Electronics', item_title: 'Black phone' });
+  await refused(guard, 'ask_correction', { for_item: item_id, changes: { state: 'RETURNED' }, ...because }, /what to correct/);
+  const fix = await call(guard, 'ask_correction', { for_item: item_id, changes: { title: 'Black calculator', category: 'Other' }, ...because });
+  await refused(guard, 'decide_correction', { correction: fix, approve: true, ...because });
+  await call(admin, 'decide_correction', { correction: fix, approve: true, ...because });
+  const [item] = await sql`select title, category, high_value from campus.desk_items where id = ${item_id}`;
+  assert.deepEqual({ ...item }, { title: 'Black calculator', category: 'Other', high_value: true });
+  const [event] = await sql`select old_values, new_values from campus.audit_events where target_id = ${item_id} and action = 'CORRECTION_APPROVED'`;
+  assert.deepEqual(event.old_values, { title: 'Black phone', category: 'Electronics' });
+  // Oldest first, so other waiting items can't push it off the list.
+  await sql`update campus.desk_items set received_at = '2000-01-01' where id = ${item_id}`;
+  const waiting = (await service.rpc('service_items_to_embed', { most: 20 })).data as { id: string }[];
+  assert.ok(waiting.some((row) => row.id === item_id), 'the corrected item is matched again');
+
+  const bad = await call(guard, 'ask_correction', { for_item: item_id, changes: { title: 'x' }, ...because });
+  await refused(admin, 'decide_correction', { correction: bad, approve: true, ...because });
+  await call(admin, 'decide_correction', { correction: bad, approve: false, ...because });
+  await refused(admin, 'set_high_value', { for_item: item_id, valuable: false, ...because });
+  await call(principal, 'set_high_value', { for_item: item_id, valuable: false, ...because });
+});
+
+test('no match closes by itself and tells no staff; a later item reopens it', async () => {
+  const on = newAxis();
+  const student = await signUp('Student');
+  const { request_id: id, state } = await ask(student, on);
+  assert.equal(state, 'NOT_AT_DESK');
+  const queue = await call(admin, 'review_queue');
+  assert.ok(!queue.some((row: { id: string }) => row.id === id));
+  await logItem(guard, newAxis());
+  assert.equal(await requestState(id), 'NOT_AT_DESK', 'a different item does not reopen it');
+  await logItem(guard, on);
+  assert.equal(await requestState(id), 'QUESTIONS');
+  const { data: alerts } = await student.client.from('notifications').select('type');
+  assert.deepEqual(alerts, [{ type: 'REQUEST_UPDATE' }]);
+});
+
+test('an item handed in before the loss cannot match; a different category needs a closer match', async () => {
+  const on = newAxis();
+  const student = await signUp('Student');
+  const { item_id } = await logItem(guard, on);
+  await sql`update campus.desk_items set received_at = now() - interval '3 days' where id = ${item_id}`;
+  assert.equal((await ask(student, on)).state, 'NOT_AT_DESK');
+  const earlier = new Date(Date.now() - 5 * 86400_000).toISOString().slice(0, 10);
+  assert.equal((await ask(student, on, { lost_on: earlier, category: 'Bags' })).state, 'QUESTIONS');
+});
+
+test('request limits, dates and staff accounts', async () => {
+  const student = await signUp('Student');
+  const tomorrow = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  assert.match((await submit(student, 1, { lost_on: tomorrow })).error!.message, /day you lost it/);
+  assert.ok((await submit(student, 1, { roll_number: '' })).error);
+  for (let i = 0; i < 5; i += 1) await ask(student, newAxis());
+  assert.match((await submit(student, 1)).error!.message, /this week/);
+  assert.ok((await submit(guard, 1)).error, 'staff cannot send requests');
+  await refused(student, 'service_submit_request', { student: student.id, details: {}, vec: vector(1) });
+});
+
+test('an admin can link a missed item by hand', async () => {
+  const student = await signUp('Student');
+  const { request_id: id } = await ask(student, newAxis());
+  const { item_id } = await logItem(guard, newAxis());
+  assert.ok((await call(admin, 'review_queue', { show_closed: true })).some((row: { id: string }) => row.id === id));
+  await call(admin, 'open_case', { for_request: id });
+  await call(admin, 'link_item', { for_request: id, for_item: item_id, ...because });
+  assert.equal(await requestState(id), 'QUESTIONS');
+});
+
+test('blank and oversized chat messages are refused without skipping a question', async () => {
+  const on = newAxis();
+  const student = await signUp('Student');
+  await logItem(guard, on);
+  const { request_id: id } = await ask(student, on);
+  for (const body of ['   ', null, 'x'.repeat(1001)]) await refused(student, 'send_request_message', { for_request: id, body });
+  await call(student, 'send_request_message', { for_request: id, body: 'निळी बाटली 🚀' });
+  const [{ question_step }] = await sql`select question_step from campus.requests where id = ${id}`;
+  assert.equal(question_step, 2);
+});
+
+test('an item handed in just after midnight in India matches a loss that day', async () => {
+  const on = newAxis();
+  const student = await signUp('Student');
+  const { item_id } = await logItem(guard, on);
+  await sql`update campus.desk_items set received_at = (${today}::date + time '00:30') at time zone 'Asia/Kolkata' where id = ${item_id}`;
+  assert.equal((await ask(student, on)).state, 'QUESTIONS');
+});

@@ -98,6 +98,8 @@ export const answer = async (student: Session, id: string) => {
 
 export const tidy = async () => {
   try {
+    await sql`delete from campus.requests where student_id = any(${users})`;
+    await sql`delete from campus.requests where item_id in (select id from campus.desk_items where logged_by = any(${users}))`;
     await sql`delete from campus.desk_items where logged_by = any(${users})`;
   } finally {
     // Always runs, so a failed cleanup can't leave accounts behind or hang the tests.

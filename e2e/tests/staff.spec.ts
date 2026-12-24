@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { expect, test } from '@playwright/test';
-import { clearDesk } from '../db';
+import { clearDesk, sql } from '../db';
 import { emailFor, giveReason, logItem, makeAccount, openAs, runId, signIn } from './helpers';
 
 test.beforeEach(clearDesk);
@@ -120,6 +120,11 @@ test('an admin adds, renames and retires an area; students see the change', asyn
 
 test('the campus model counts items by place and lists them for reviewers', async ({ page }) => {
   await logItem('Gita', { ...BOTTLE, item_title: 'Map test flask' });
+  // As the switchover leaves an old item that was never placed.
+  const unplaced = await logItem('Gita', { ...BOTTLE, item_title: 'Unplaced flask' });
+  await sql`with old as (insert into campus.items (reporter_id, type, title, description, category, building_code, floor_level, location, item_date, contact_info)
+      select logged_by, 'FOUND', 'Unplaced flask', 'Flask without a place', 'Other', 'A2', 1, 'x', current_date, 'desk' from campus.desk_items where id = ${unplaced.item_id} returning id)
+    update campus.desk_items set moved_from = old.id, building_code = null, floor_level = null from old where desk_items.id = ${unplaced.item_id}`;
   await signIn(page, 'Amar', 'ADMIN');
   await page.goto('/admin?tab=campus');
   await expect(page.locator('.campus-scene canvas, [data-testid="campus-scene-fallback"]').first()).toBeVisible();
@@ -127,6 +132,9 @@ test('the campus model counts items by place and lists them for reviewers', asyn
   const panel = page.getByRole('region', { name: 'At this place' });
   await places.getByRole('button', { name: /^A2 building, \d+ reports?$/ }).click();
   await expect(panel.getByText('Map test flask')).toBeVisible();
+  await places.getByRole('button', { name: /not placed/i }).click();
+  await expect(panel.getByText('Unplaced flask')).toBeVisible();
+  await places.getByRole('button', { name: /^A2 building, \d+ reports?$/ }).click();
   await page.getByLabel('What to show').selectOption('LOST');
   await expect(panel.getByText('Map test flask')).toHaveCount(0);
   await expect(panel.getByText(/Lost requests are private/)).toBeVisible();

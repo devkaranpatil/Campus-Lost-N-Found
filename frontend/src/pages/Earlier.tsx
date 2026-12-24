@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EARLIER_PAGE, getOldActions, getOldReports } from '../api/earlier';
+import { EARLIER_PAGE, getHeldClaims, getOldActions, getOldReports, type OldClaim } from '../api/earlier';
 import EmptyState from '../components/common/EmptyState';
 import LoadState from '../components/common/LoadState';
 import PageHeader from '../components/common/PageHeader';
@@ -14,6 +14,31 @@ import { useLoad } from '../hooks/useLoad';
 import { useTab } from '../hooks/useTab';
 
 const byDate = <T extends { created_at: string }>(rows: T[]) => [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+const Claim = ({ claim }: { claim: OldClaim }) => (
+  <div className="mt-4 border-t border-slate-100 pt-3">
+    <p className="font-semibold text-slate-900">Claim by {claim.student_name}: {actionLabel(claim.status)}</p>
+    {claim.message && <p className="mt-1 break-words text-slate-700">{claim.message}</p>}
+    {claim.decision_note && <p className="mt-1 break-words text-slate-700">Decision: {claim.decision_note}</p>}
+    <ul className="mt-2 space-y-1">
+      {byDate(claim.messages).map((message) => <li key={message.id} className="break-words text-slate-600"><strong>{message.sender_name}</strong> ({formatDateTime(message.created_at)}): {message.body}</li>)}
+    </ul>
+  </div>
+);
+
+const HeldClaims = () => {
+  const { data } = useLoad(getHeldClaims);
+  if (!data?.length) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="mb-1 text-lg font-semibold text-slate-950">Claims on items the college now holds</h2>
+      <p className="mb-3 text-sm text-slate-600">To get one of these back, send a new request.</p>
+      <ul className="space-y-3">
+        {data.map((claim) => <li key={claim.id} className="rounded-lg border border-slate-200 bg-white p-5 text-sm shadow-sm"><h3 className="break-words text-base font-semibold text-slate-950">{claim.item_title}</h3><Claim claim={claim} /></li>)}
+      </ul>
+    </section>
+  );
+};
 
 const OldReports = () => {
   const [page, setPage] = useState(1);
@@ -32,16 +57,7 @@ const OldReports = () => {
                 {report.item_images.length > 0 && (
                   <div className="mt-3"><PrivatePhotos alt={report.title} photos={[...report.item_images].sort((a, b) => a.position - b.position).map((image) => ({ bucket: 'campus-item-images', path: image.storage_path }))} /></div>
                 )}
-                {byDate(report.claims).map((claim) => (
-                  <div key={claim.id} className="mt-4 border-t border-slate-100 pt-3">
-                    <p className="font-semibold text-slate-900">Claim by {claim.student_name}: {actionLabel(claim.status)}</p>
-                    {claim.message && <p className="mt-1 break-words text-slate-700">{claim.message}</p>}
-                    {claim.decision_note && <p className="mt-1 break-words text-slate-700">Decision: {claim.decision_note}</p>}
-                    <ul className="mt-2 space-y-1">
-                      {byDate(claim.messages).map((message) => <li key={message.id} className="break-words text-slate-600"><strong>{message.sender_name}</strong> ({formatDateTime(message.created_at)}): {message.body}</li>)}
-                    </ul>
-                  </div>
-                ))}
+                {byDate(report.claims).map((claim) => <Claim key={claim.id} claim={claim} />)}
               </details>
             </li>
           ))}
@@ -81,7 +97,7 @@ const Earlier = () => {
       <section className="page-frame max-w-4xl">
         <PageHeader kicker="Archive" title="Earlier reports" subtitle="From before the college kept every found item at the guard desk. These are read-only." />
         {reviewer && <Tabs label="Archive" tabs={TABS} current={tab} onChange={setTab} />}
-        {tab === 'reports' ? <OldReports /> : <OldActions />}
+        {tab === 'reports' ? <><OldReports /><HeldClaims /></> : <OldActions />}
       </section>
     </main>
   );

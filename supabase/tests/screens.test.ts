@@ -138,3 +138,65 @@ test('staff can read the desk rules; students cannot', async () => {
   assert.equal(rules.disposal_after_days, 60);
   await refused(await signUp('Student'), 'desk_settings', {}, /can't do this/);
 });
+
+test('reviewers hear about a student reply once until they read it', async () => {
+  const student = await signUp('Student');
+  const { id } = await waitingCase(student);
+  const alerts = async (who: Session) => (await sql`select link from campus.notifications
+    where recipient_id = ${who.id} and type = 'MESSAGE_RECEIVED' and link like ${`%/cases/${id}`} and read_at is null`).map((row) => row.link);
+  assert.deepEqual(await alerts(admin), []);
+  await call(student, 'send_request_message', { for_request: id, body: 'I found the bill' });
+  await call(student, 'send_request_message', { for_request: id, body: 'It is dated June' });
+  assert.deepEqual(await alerts(admin), [`/admin/cases/${id}`]);
+  assert.deepEqual(await alerts(principal), [], 'the case is not with the principal yet');
+  await call(admin, 'open_case', { for_request: id });
+  await call(admin, 'admin_decide', { for_request: id, action: 'ESCALATE', for_item: null, ...because });
+  await call(student, 'send_request_message', { for_request: id, body: 'Here is more' });
+  assert.deepEqual(await alerts(principal), [`/principal/cases/${id}`]);
+});
+
+test('a trace also shows students whose request for the item was rejected', async () => {
+  const student = await signUp('Student');
+  const { id, item } = await waitingCase(student);
+  await call(admin, 'open_case', { for_request: id });
+  await call(admin, 'admin_decide', { for_request: id, action: 'REJECT', for_item: null, ...because });
+  const trace = await call(principal, 'trace_item', { item_tag: item.tag });
+  assert.deepEqual(trace.requests.map((r: { id: string; state: string }) => [r.id, r.state]), [[id, 'REJECTED']]);
+  assert.ok(trace.events.some((e: { target_id: string; action: string }) => e.target_id === id && e.action === 'REQUEST_SENT'));
+});
+
+test('closed requests can be searched, newest first', async () => {
+  const [first, second] = [await signUp('First'), await signUp('Second')];
+  const word = `Zephyr${Date.now()}`;
+  const older = (await ask(first, newAxis(), { title: `${word} bottle` })).request_id;
+  const newer = (await ask(second, newAxis(), { title: `${word} flask` })).request_id;
+  const find = async (search: string) => (await call(admin, 'review_queue', { show_closed: true, search })).map((row: { id: string }) => row.id);
+  assert.deepEqual(await find(word.toLowerCase()), [newer, older]);
+  assert.deepEqual(await find(`${word} bot`), [older]);
+  assert.deepEqual(await find(`${word}%flask`), [], 'wildcards are plain text');
+});
+
+test('the data download holds receipts and the contact details on each request', async () => {
+  const student = await signUp('Student');
+  const { item } = await waitingCase(student, { finder_email: student.email });
+  const mine = await call(student, 'export_my_data');
+  assert.equal(mine.receipts[0].code, item.receipt);
+  const [stored] = await sql`select roll_number, contact_number from campus.requests where student_id = ${student.id}`;
+  assert.equal(mine.requests[0].roll_number, stored.roll_number);
+  assert.equal(mine.requests[0].contact_number, stored.contact_number);
+});
+
+test('an item stays while a rejected student can still appeal', async () => {
+  const student = await signUp('Student');
+  const { id, item } = await waitingCase(student);
+  await sql`update campus.desk_items set received_at = now() - interval '70 days' where id = ${item.item_id}`;
+  await call(admin, 'open_case', { for_request: id });
+  await call(admin, 'admin_decide', { for_request: id, action: 'REJECT', for_item: null, ...because });
+  const args = { for_item: item.item_id, outcome: 'DONATED', recipient: 'Charity', ...because };
+  await refused(admin, 'propose_disposal', args, /appeal/);
+  await sql`update campus.requests set closed_at = now() - interval '8 days' where id = ${id}`;
+  const proposal = await call(admin, 'propose_disposal', args);
+  await sql`update campus.requests set closed_at = now() where id = ${id}`;
+  await refused(principal, 'decide_disposal', { for_disposal: proposal, approve: true, ...because }, /appeal/);
+  await call(principal, 'decide_disposal', { for_disposal: proposal, approve: false, ...because });
+});

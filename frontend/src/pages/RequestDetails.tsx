@@ -4,6 +4,7 @@ import { appealRequest, getMyRequest, getRequestMessages, sendRequestMessage, wi
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
 import LoadState from '../components/common/LoadState';
+import RefreshError from '../components/common/RefreshError';
 import PageHeader from '../components/common/PageHeader';
 import Panel from '../components/common/Panel';
 import PrivatePhotos from '../components/common/PrivatePhotos';
@@ -20,7 +21,7 @@ import { useLoad } from '../hooks/useLoad';
 const RequestDetails = () => {
   const { id = '' } = useParams();
   const [dialog, setDialog] = useState<'withdraw' | 'appeal' | null>(null);
-  const { data, error, loading, reload } = useLoad(async () => {
+  const { data, error, refreshError, loading, reload } = useLoad(async () => {
     const [request, messages] = await Promise.all([getMyRequest(id), getRequestMessages(id)]);
     return { request, messages };
   }, id);
@@ -42,6 +43,7 @@ const RequestDetails = () => {
     <main className="app-page">
       <section className="page-frame max-w-4xl">
         <Link to="/requests" className="text-link mb-5">Back to my requests</Link>
+        <RefreshError message={refreshError} onRetry={() => void reload()} />
         <LoadState loading={loading} error={error} onRetry={() => void reload()}>
           {request && shown && (
             <>

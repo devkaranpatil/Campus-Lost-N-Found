@@ -161,6 +161,33 @@ test('old photos are private: involved people and reviewers only, and held ones 
   }
 });
 
+test('an old claim shows nothing about an item the college now holds', async () => {
+  const item = await oldReport(sql, finder);
+  oldItems.push(item);
+  const claim = await oldClaim(sql, item, loser);
+  const path = `${finder.id}/${item}/held.jpg`;
+  assert.ifError((await service.storage.from('campus-item-images').upload(path, new Uint8Array([255, 216, 255, 217]), { contentType: 'image/jpeg' })).error);
+  await sql`insert into campus.item_images (item_id, storage_path) values (${item}, ${path})`;
+  const [desk] = await sql`insert into campus.desk_items (title, category, building_code, floor_level, location, high_value, logged_by, logged_by_name, moved_from)
+    values ('Moved wallet', 'Other', 'A2', 1, 'A2', false, ${guard.id}, 'x', ${item}) returning id`;
+  await sql`insert into campus.desk_item_photos (item_id, bucket, storage_path) values (${desk.id}, 'campus-item-images', ${path})`;
+  try {
+    const rows = async (who: Session, table: string, column: string, id: string) => ((await who.client.from(table).select('*').eq(column, id)).data ?? []).length;
+    const opens = async (who: Session) => !(await who.client.storage.from('campus-item-images').createSignedUrl(path, 60)).error;
+    assert.equal(await rows(loser, 'items', 'id', item), 0);
+    assert.equal(await rows(loser, 'item_images', 'item_id', item), 0);
+    assert.equal(await opens(loser), false);
+    // Exactly what the page asks for: the claim itself, without the item.
+    const own = await loser.client.from('claims').select('id, item_title, items(id)').is('items', null);
+    assert.ifError(own.error);
+    assert.ok(own.data!.some((row) => row.id === claim));
+    for (const who of [finder, admin]) assert.equal(await rows(who, 'items', 'id', item), 1, who.name);
+  } finally {
+    await sql`delete from campus.desk_items where id = ${desk.id}`;
+    await service.storage.from('campus-item-images').remove([path]);
+  }
+});
+
 test('only the functions the new app uses can be called', async () => {
   const callable = async (role: string) => (await sql`
     select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace

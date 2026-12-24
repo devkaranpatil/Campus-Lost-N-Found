@@ -68,7 +68,7 @@ export const completeRelease = async (release: { tag: number; code: string; idCh
     device_unlocked: release.deviceUnlocked, device_note: release.deviceNote || null,
   })) as ReleaseResult;
 
-export interface ItemQuery { states?: ItemState[]; search?: string; page?: number; place?: { buildingCode?: string; floorLevel?: number | null; areaId?: string }; since?: string }
+export interface ItemQuery { states?: ItemState[]; search?: string; page?: number; place?: { /** Items moved from the old app without a building. */ unplaced?: boolean; buildingCode?: string; floorLevel?: number | null; areaId?: string }; since?: string }
 
 export const getDeskItems = async ({ states, search = '', page = 1, place, since }: ItemQuery) => {
   let query = supabase.from('desk_items').select(ITEM_SELECT, { count: 'exact' });
@@ -76,6 +76,7 @@ export const getDeskItems = async ({ states, search = '', page = 1, place, since
   const text = search.trim();
   if (/^#?\d+$/.test(text)) query = query.eq('tag', Number(text.replace('#', '')));
   else if (text) query = query.ilike('title', `%${text.replace(/[\\%_]/g, '\\$&')}%`);
+  if (place?.unplaced) query = query.is('building_code', null);
   if (place?.buildingCode) query = query.eq('building_code', place.buildingCode);
   if (place?.areaId) query = query.eq('area_id', place.areaId);
   else if (place?.floorLevel === null) query = query.is('floor_level', null);

@@ -184,3 +184,20 @@ test('a rejected student appeals once and the principal decides', async ({ brows
   await expect(student.getByText('The bill is for another model')).toBeVisible();
   await expect(student.getByRole('button', { name: 'Appeal to the principal' })).toHaveCount(0);
 });
+
+test('a failed refresh keeps the page and the answer being typed', async ({ browser }) => {
+  await logItem('Gopal', LAPTOP.item);
+  const id = await askAndAnswer('Deepa', LAPTOP.request);
+  const student = await openAs(browser, 'Deepa', 'STUDENT', true);
+  await student.goto(`/requests/${id}`);
+  await student.getByLabel('Your message').fill('The serial number is 5CD');
+  const lookAgain = () => student.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await student.route('**/rpc/my_request', (route) => route.abort());
+  await lookAgain();
+  await expect(student.getByText(/This may be out of date/)).toBeVisible();
+  await expect(student.getByLabel('Your message')).toHaveValue('The serial number is 5CD');
+  await student.unroute('**/rpc/my_request');
+  await student.getByRole('button', { name: 'Refresh' }).click();
+  await expect(student.getByText(/This may be out of date/)).toHaveCount(0);
+  await expect(student.getByLabel('Your message')).toHaveValue('The serial number is 5CD');
+});

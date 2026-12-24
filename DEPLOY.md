@@ -60,15 +60,28 @@ Serve `index.html` for every path (single-page app).
 
 ## Switching to college custody
 
-This replaces the student-to-student app. There is no down migration: going
-back means restoring the backup from step 1 and redeploying the old frontend.
+This replaces the student-to-student app, and **there is no quick way back**. The
+migrations drop the old access rules, close the old functions and lock the old
+tables, so loading old rows into the new database does not bring the old app
+back. Returning to it means restoring the whole Supabase project to a backup from
+before step 3 (Dashboard > Database > Backups) and redeploying the old frontend.
+That also rewinds the other app in this project, and photos in Storage are not
+part of database backups. Check that such a backup exists before you start; if
+your plan has none, try the switchover on a copy of the project first. For a
+smaller fault, fix it with a new migration instead.
 
 Before the day, run `npm run tune:matching` locally and check that the 0.83
 threshold separates the pairs well enough (see the result it prints).
 
-1. Back up the campus tables:
-   `npx supabase db dump --remote --data-only --schema campus -f campus-backup.sql`.
-   The file holds personal data, so keep it out of Git.
+1. Keep a copy of the campus records and of the old rules, for looking things up
+   later (this is not a restore plan, see above):
+
+   ```bash
+   npx supabase db dump --remote --schema campus,campus_private -f campus-schema.sql
+   npx supabase db dump --remote --data-only --schema campus,campus_private -f campus-data.sql
+   ```
+
+   The data file holds personal data, so keep both files out of Git.
 2. Finish or reject accepted claims for items at the desk. The migration stops
    if any are left. To list them:
 

@@ -1,4 +1,4 @@
-import { ApiError, check, supabase } from './supabase';
+import { ApiError, check, isPasswordRight, supabase } from './supabase';
 import type { NotificationType } from '../types/notification';
 import type { User, UserRole } from '../types/user';
 
@@ -203,8 +203,7 @@ export const downloadMyDataRequest = async (): Promise<void> => {
  */
 export const deleteAccountRequest = async (password: string): Promise<void> => {
   const { data } = await supabase.auth.getUser();
-  const recheck = await supabase.auth.signInWithPassword({ email: data.user?.email ?? '', password });
-  if (recheck.error) throw new ApiError('Enter your password to confirm');
+  if (!(await isPasswordRight(data.user?.email ?? '', password))) throw new ApiError('Enter your password to confirm');
   // Photos from old reports, except those of items the college now holds.
   // The storage policy refuses those, so asking for all of them is safe.
   const photos = check(await supabase.from('item_images').select('storage_path, items!inner(reporter_id)').eq('items.reporter_id', data.user?.id ?? '')) as { storage_path: string }[];

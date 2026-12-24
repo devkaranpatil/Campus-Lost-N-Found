@@ -10,6 +10,19 @@ export const supabase = createClient(url, key, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
+/**
+ * Checks a password without touching the app's own session. Signing in on the
+ * shared client would tell the app someone signed in, and it would then create a
+ * profile again for a student who is just leaving.
+ */
+export const isPasswordRight = async (email: string, password: string): Promise<boolean> => {
+  const once = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'campus-password-check' } });
+  const { error } = await once.auth.signInWithPassword({ email, password });
+  if (error) return false;
+  await once.auth.signOut({ scope: 'local' });
+  return true;
+};
+
 /** Errors carry the database's own message (e.g. "This case was already decided"). */
 export class ApiError extends Error {}
 

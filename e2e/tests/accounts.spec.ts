@@ -54,10 +54,16 @@ test('a student can leave, and the login no longer opens their records', async (
   await makeAccount('Leaver');
   await signIn(page, 'Leaver');
   await page.goto('/account');
+  await expect(page.getByRole('heading', { name: 'Delete account' })).toBeVisible();
+  await page.waitForLoadState('networkidle'); // The page's own reads are done.
+  // Checking the password must not make the app think someone just signed in.
+  const profileCalls: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('/rest/v1/profiles')) profileCalls.push(request.method()); });
   await page.locator('#deletePassword').fill(PASSWORD);
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page).toHaveURL(/\/login$/);
+  expect(profileCalls).toEqual([]);
   expect(await sql`select 1 from campus.profiles where email = ${emailFor('Leaver')}`).toHaveLength(0);
 });
 

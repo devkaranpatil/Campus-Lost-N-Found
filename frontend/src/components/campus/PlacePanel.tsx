@@ -27,7 +27,7 @@ const PlacePanel = ({ selection, buildings, index, since, showItems }: PlacePane
   const [paged, setPaged] = useState({ key, page: 1 });
   const page = paged.key === key ? paged.page : 1;
   const { data, error, loading, reload } = useLoad(
-    async () => (place && !place.unplaced && showItems ? getDeskItems({ place, since, page }) : { items: [], total: 0 }), `${key}|${page}`
+    async () => (place && showItems ? getDeskItems({ place, since, page }) : { items: [], total: 0 }), `${key}|${page}`
   );
   if (!place) return null;
   const totals = selectionTotals(selection, index);

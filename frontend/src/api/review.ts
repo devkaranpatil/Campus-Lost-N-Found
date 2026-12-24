@@ -2,7 +2,7 @@ import { check, supabase } from './supabase';
 import { matchWaitingItems } from './desk';
 import type { Case, Disposal, Insights, PeoplePage, QueueEntry, StockCount, StockLine } from '../types/custody';
 
-export const getReviewQueue = async (closed = false) => check(await supabase.rpc('review_queue', { show_closed: closed })) as QueueEntry[];
+export const getReviewQueue = async (closed = false, search = '') => check(await supabase.rpc('review_queue', { show_closed: closed, search })) as QueueEntry[];
 /** Opening a case is logged under the reader's name, so call it only when someone opens one. */
 export const openCase = async (id: string) => check(await supabase.rpc('open_case', { for_request: id })) as Case;
 

@@ -5,6 +5,7 @@ import { addNote, adminDecide, openCase, reissueCode, ruleOutItem } from '../api
 import { sendRequestMessage } from '../api/requests';
 import Button from '../components/common/Button';
 import LoadState from '../components/common/LoadState';
+import RefreshError from '../components/common/RefreshError';
 import PageHeader from '../components/common/PageHeader';
 import Panel from '../components/common/Panel';
 import ReasonDialog from '../components/common/ReasonDialog';
@@ -27,7 +28,7 @@ interface Step { title: string; note: string; confirmLabel: string; run: (reason
 /** One case, read by an admin or the principal. Opening it is logged under their name. */
 const CasePage = ({ level }: { level: 'ADMIN' | 'PRINCIPAL' }) => {
   const { id = '' } = useParams();
-  const { data, error, loading, reload } = useLoad(() => openCase(id), id);
+  const { data, error, refreshError, loading, reload } = useLoad(() => openCase(id), id);
   const [picked, setPicked] = useState<string | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [linking, setLinking] = useState(false);
@@ -75,6 +76,7 @@ const CasePage = ({ level }: { level: 'ADMIN' | 'PRINCIPAL' }) => {
     <main className="app-page">
       <section className="page-frame">
         <Link to={admin ? '/admin' : '/principal'} className="text-link mb-5">Back to {admin ? 'the review queue' : 'the overview'}</Link>
+        <RefreshError message={refreshError} onRetry={() => void reload()} />
         <LoadState loading={loading} error={error} onRetry={() => void reload()}>
           {data && request && (
             <>

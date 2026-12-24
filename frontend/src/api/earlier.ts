@@ -11,6 +11,8 @@ export interface OldReport {
   item_images: { storage_path: string; position: number }[];
   claims: OldClaim[];
 }
+/** A claim on an item the college now holds. The item itself stays hidden until a request for it is approved. */
+export type HeldClaim = OldClaim & { item_title: string };
 export interface OldAction { id: number; actor_name: string; action: string; summary: string; created_at: string }
 
 export const EARLIER_PAGE = 20;
@@ -27,6 +29,16 @@ export const getOldReports = async (page: number) => {
     .range(...range(page));
   if (error) throw new ApiError(error.message);
   return { reports: data as unknown as OldReport[], total: count ?? 0 };
+};
+
+export const getHeldClaims = async () => {
+  const { data, error } = await supabase
+    .from('claims')
+    .select('id, item_title, student_name, status, message, decision_note, created_at, items(id), messages(id, sender_name, body, created_at)')
+    .is('items', null)
+    .order('created_at', { ascending: false });
+  if (error) throw new ApiError(error.message);
+  return data as unknown as HeldClaim[];
 };
 
 /** The old guard activity log. Admins and the principal only. */

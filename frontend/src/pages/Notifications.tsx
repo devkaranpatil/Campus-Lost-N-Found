@@ -15,7 +15,7 @@ import { useAuth } from '../hooks/useAuth';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 const TYPE_META: Record<NotificationType, { icon: IconName; action: string }> = {
-  REQUEST_UPDATE: { icon: 'clipboard', action: 'Open request' },
+  REQUEST_UPDATE: { icon: 'clipboard', action: 'Open' },
   MESSAGE_RECEIVED: { icon: 'mail', action: 'Open conversation' },
   FINDER_RECEIPT: { icon: 'check', action: 'See receipt' },
   REVIEW_NEEDED: { icon: 'clipboard', action: 'Open' },

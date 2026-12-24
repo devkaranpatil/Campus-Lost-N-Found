@@ -407,8 +407,10 @@ test('empty decisions and reasons change nothing', async () => {
 
 test('five wrong codes lock the pickup until an admin issues a new code', async () => {
   const c = await approvedCase();
-  for (let i = 0; i < 5; i += 1) {
-    assert.equal((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: 'WRONG1' })).ok, false);
+  for (let i = 1; i <= 5; i += 1) {
+    const answer = await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: 'WRONG1' });
+    assert.equal(answer.ok, false);
+    assert.equal(/Locked/.test(answer.message), i === 5, 'the guard learns of the lock straight away');
   }
   assert.match((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: c.code })).message, /Locked/);
   assert.equal((await call(c.student, 'my_request', { for_request: c.id })).code_locked, true);

@@ -206,8 +206,9 @@ export const deleteAccountRequest = async (password: string): Promise<void> => {
   const recheck = await supabase.auth.signInWithPassword({ email: data.user?.email ?? '', password });
   if (recheck.error) throw new ApiError('Enter your password to confirm');
   // Photos from old reports, except those of items the college now holds.
-  const paths = check(await supabase.rpc('my_removable_photos')) as string[];
+  // The storage policy refuses those, so asking for all of them is safe.
+  const photos = check(await supabase.from('item_images').select('storage_path, items!inner(reporter_id)').eq('items.reporter_id', data.user?.id ?? '')) as { storage_path: string }[];
   check(await supabase.rpc('leave_campus'));
-  if (paths.length) await supabase.storage.from('campus-item-images').remove(paths);
+  if (photos.length) await supabase.storage.from('campus-item-images').remove(photos.map((photo) => photo.storage_path));
   await supabase.auth.signOut();
 };

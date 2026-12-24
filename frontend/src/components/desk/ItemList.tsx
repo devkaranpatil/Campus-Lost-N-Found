@@ -78,7 +78,7 @@ const ItemList = ({ states = ITEM_STATES, fixedStates, actions, emptyMessage = '
                       <summary className="cursor-pointer py-1 font-semibold text-slate-700">Details</summary>
                       <p className="mt-2 whitespace-pre-wrap break-words text-slate-700">{item.details?.description}</p>
                       {item.details?.marks && <p className="mt-2 whitespace-pre-wrap break-words text-slate-700"><strong>Marks:</strong> {item.details.marks}</p>}
-                      <p className="mt-2 text-slate-600">Logged by {item.logged_by_name}{item.moved_from ? ', moved from the old app' : ''}</p>
+                      <p className="mt-2 text-slate-600">Logged by {item.logged_by_name}{item.moved_from && item.logged_by_name !== 'the old app' ? ', moved from the old app' : ''}</p>
                       {item.receipt?.finder_name && <p className="mt-1 text-slate-600">Handed in by {item.receipt.finder_name}{item.receipt.finder_contact ? `, ${item.receipt.finder_contact}` : ''}</p>}
                       {item.returned_at && <p className="mt-1 text-slate-600">Given to {item.collector_name} ({item.collector_roll}) on {formatDate(item.returned_at)}</p>}
                     </details>

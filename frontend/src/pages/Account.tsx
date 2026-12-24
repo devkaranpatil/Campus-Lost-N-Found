@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   changePasswordRequest,
   deleteAccountRequest,
@@ -38,7 +37,6 @@ const Status = ({ text, error }: { text: string; error?: boolean }) =>
 
 const Account = () => {
   const { user, setUser } = useAuth();
-  const navigate = useNavigate();
 
   const nameLocked = user?.role === 'GUARD' || user?.role === 'ADMIN';
   const [name, setName] = useState(user?.name || '');
@@ -141,8 +139,7 @@ const Account = () => {
     setDeleting(true);
     try {
       await deleteAccountRequest(deletePassword);
-      setUser(null);
-      navigate('/', { replace: true });
+      setUser(null); // Leads to the sign-in page.
     } catch (err) {
       setDeleteStatus(getErrorMessage(err, 'Could not delete your account'));
     } finally {

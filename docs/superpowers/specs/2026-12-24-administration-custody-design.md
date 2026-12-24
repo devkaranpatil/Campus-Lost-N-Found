@@ -23,6 +23,8 @@ Success means:
 | Question | Decision |
 |---|---|
 | Approval | Based on risk: an admin verifies every claim; the principal also approves high-value items, disputes, appeals and disposals |
+| Appeals and escalations | The principal can approve an appeal, or an escalated case with no item chosen yet, without an admin approving first |
+| Students who leave | The college keeps their requests after they delete their account |
 | What students see | Private request only. No browsing |
 | No match | The request closes automatically and is not sent to staff. It is rechecked against new items for 60 days |
 | Match | A chat opens: scripted assistant questions first, then an admin in the same chat |

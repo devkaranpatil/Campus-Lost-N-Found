@@ -126,4 +126,7 @@ select pg_temp.change('campus.decide_disposal(uuid,boolean,text)',
   end if;
   update campus.disposals set approved$t$);
 
+-- Every migration can run in one session, so the helper must not outlive this file.
+drop function pg_temp.change(regprocedure, text, text);
+
 notify pgrst, 'reload schema';

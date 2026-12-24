@@ -354,4 +354,7 @@ end;
 $$;
 grant execute on function campus.rename_staff(uuid, text, text) to authenticated;
 
+-- Every migration can run in one session, so the helper must not outlive this file.
+drop function pg_temp.change(regprocedure, text, text, int);
+
 notify pgrst, 'reload schema';

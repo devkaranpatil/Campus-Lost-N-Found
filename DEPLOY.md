@@ -70,8 +70,9 @@ part of database backups. Check that such a backup exists before you start; if
 your plan has none, try the switchover on a copy of the project first. For a
 smaller fault, fix it with a new migration instead.
 
-Before the day, run `npm run tune:matching` locally and check that the 0.83
-threshold separates the pairs well enough (see the result it prints).
+The matching threshold is 0.90, chosen on 2026-12-24 with `npm run tune:matching`.
+The script scores every pair as same place and recent. Reports without those
+boosts score up to 0.05 lower, so don't copy its suggested number directly.
 
 1. Keep a copy of the campus records and of the old rules, for looking things up
    later (this is not a restore plan, see above):

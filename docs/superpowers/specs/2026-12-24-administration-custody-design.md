@@ -158,7 +158,7 @@ short-lived signed URLs.
 - A guard logs an item through SQL first, so intake never depends on the matching service. The `embed-item` function then adds the vector and rechecks `NOT_AT_DESK` requests. Items without a vector show as "Not matched yet", and each later `embed-item` or `submit-request` call retries up to 10 of them.
 - Only `HELD` items received on or after the lost date can match.
 - Match strength uses the current method: meaning similarity plus small boosts for the same place and close dates. A different category needs a higher score, because students and guards may categorise an item differently.
-- The threshold starts at today's 0.83. It is tuned before switchover against a labelled set of at least 40 lost and found pairs, including near misses. A missed true match costs more than an extra admin review, so it is tuned towards catching true matches.
+- The threshold is 0.90, raised from 0.83 after tuning against 45 labelled lost and found pairs, including near misses. A missed true match costs more than an extra admin review, so it is tuned towards catching true matches.
 - From an unclaimed item, an admin can search automatically closed requests and link one by hand. This moves it to `QUESTIONS` and is logged.
 - An automatic answer does reveal whether something similar exists. The submission limit, neutral wording and a red flag for repeated requests reduce this.
 

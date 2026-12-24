@@ -168,6 +168,23 @@ test('an item handed in before the loss cannot match; a different category needs
   assert.equal((await ask(student, on, { lost_on: earlier, category: 'Bags' })).state, 'QUESTIONS');
 });
 
+test('a loosely similar item does not match; a close one does', async () => {
+  // Same place and a close date add 0.05, so these score 0.88 and 0.92 against the 0.90 cutoff.
+  for (const [similarity, state] of [[0.83, 'NOT_AT_DESK'], [0.87, 'QUESTIONS']] as const) {
+    const [on, other] = [newAxis(), newAxis()];
+    await logItem(guard, on);
+    const vec = JSON.stringify(Array.from({ length: 384 }, (_, i) =>
+      (i === on ? similarity : i === other ? Math.sqrt(1 - similarity ** 2) : 0)));
+    const { data, error } = await service.rpc('service_submit_request', {
+      student: (await signUp('Student')).id, vec,
+      details: { title: 'My blue bottle', description: 'A blue bottle I left in the library', category: 'Other',
+        building_code: 'A2', floor_level: 1, lost_on: today, roll_number: '21CS042', contact_number: '9000000000' },
+    });
+    assert.ifError(error);
+    assert.equal(data.state, state);
+  }
+});
+
 test('request limits, dates and staff accounts', async () => {
   const student = await signUp('Student');
   const tomorrow = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);

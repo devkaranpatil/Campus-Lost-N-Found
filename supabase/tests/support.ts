@@ -65,7 +65,8 @@ export const callFunction = async (name: string, body: unknown, who?: Session) =
     headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return { status: res.status, data: await res.json() };
+  const text = await res.text();
+  return { status: res.status, data: text ? JSON.parse(text) : null };
 };
 
 /** A made-up meaning vector: the same axis matches, a different one doesn't. */

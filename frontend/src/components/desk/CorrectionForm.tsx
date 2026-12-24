@@ -12,7 +12,7 @@ import ReasonDialog from '../common/ReasonDialog';
 /** A guard proposes a correction. Nothing changes until an admin approves it. */
 const CorrectionForm = ({ item, onClose, onSent }: { item: DeskItemWithDetails; onClose: () => void; onSent: () => void }) => {
   const before = { title: item.title, category: item.category, description: item.details?.description ?? '', marks: item.details?.marks ?? '' };
-  const placeBefore: PlaceValue = { buildingCode: item.building_code, floorLevel: item.floor_level, areaId: item.area_id };
+  const placeBefore: PlaceValue = { buildingCode: item.building_code ?? '', floorLevel: item.floor_level, areaId: item.area_id };
   const [form, setForm] = useState(before);
   const [place, setPlace] = useState(placeBefore);
   const { buildings, loading } = useCampusStructure();

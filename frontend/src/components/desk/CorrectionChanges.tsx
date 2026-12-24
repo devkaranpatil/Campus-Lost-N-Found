@@ -17,7 +17,7 @@ const CorrectionChanges = ({ correction }: { correction: Correction }) => {
   if (changes.marks !== undefined) rows.push(['Marks', item?.details?.marks, changes.marks]);
   if (item && (changes.building_code !== undefined || changes.floor_level !== undefined || changes.area_id !== undefined)) {
     const next = { ...item, ...changes };
-    rows.push(['Place found', item.location, place(next.building_code, next.floor_level, next.area_id)]);
+    rows.push(['Place found', item.location, place(next.building_code ?? '', next.floor_level, next.area_id)]);
   }
   return (
     <dl className="space-y-2 text-sm">

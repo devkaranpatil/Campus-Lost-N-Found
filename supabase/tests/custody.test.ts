@@ -671,12 +671,12 @@ test('visitors and students can call only what they should', async () => {
       has_function_privilege('authenticated', p.oid, 'execute') as signed_in
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('campus', 'campus_private')`;
   assert.deepEqual(rows.filter((r) => r.anon).map((r) => r.fn).sort(), [
-    'campus.campus_heat', 'campus.check_receipt', 'campus.match_items',
+    'campus.check_receipt',
     'campus_private.is_guard', 'campus_private.is_member', 'campus_private.item_categories',
   ]);
   assert.deepEqual(rows.filter((r) => r.signed_in && r.fn.startsWith('campus.service_')), []);
   assert.deepEqual(rows.filter((r) => r.signed_in && r.fn.startsWith('campus_private.')).map((r) => r.fn.slice(15)).sort(), [
-    'can_view_desk_photo', 'claim_party', 'export_old_data', 'has_opened', 'is_guard', 'is_member', 'is_reviewer', 'is_staff',
+    'can_view_desk_photo', 'can_view_old_photo', 'claim_party', 'claimed_item', 'export_old_data', 'has_opened', 'is_guard', 'is_held_photo', 'is_member', 'is_reviewer', 'is_staff',
     'item_categories', 'my_role', 'owns_claim', 'owns_item', 'owns_request',
   ]);
   const student = await signUp('Student');

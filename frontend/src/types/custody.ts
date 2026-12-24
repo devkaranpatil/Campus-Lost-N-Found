@@ -32,7 +32,7 @@ export interface NewRequest {
 
 // --- items -----------------------------------------------------------------------
 export interface DeskItem {
-  id: string; tag: number; title: string; category: ItemCategory; building_code: string; floor_level: number | null; area_id: string | null;
+  id: string; tag: number; title: string; category: ItemCategory; /** Empty only on a few items moved from the old app. */ building_code: string | null; floor_level: number | null; area_id: string | null;
   location: string; high_value: boolean; state: ItemState; received_at: string; logged_by: string | null; logged_by_name: string;
   returned_at: string | null; collector_name: string | null; collector_roll: string | null; moved_from: string | null;
 }

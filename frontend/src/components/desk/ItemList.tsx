@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { getDeskItems, getItemsWaitingForMatch, ITEMS_PER_PAGE } from '../../api/desk';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { getDeskItems, getItemsWaitingForMatch, ITEMS_PER_PAGE, matchWaitingItems } from '../../api/desk';
 import { formatDate, formatDateTime } from '../../custody/format';
 import { ITEM_STATES, itemState, type ItemState } from '../../custody/states';
 import { useLoad } from '../../hooks/useLoad';
@@ -38,6 +38,15 @@ const ItemList = ({ states = ITEM_STATES, fixedStates, actions, emptyMessage = '
     const [items, waiting] = await Promise.all([getDeskItems({ states: shown, search, page }), getItemsWaitingForMatch()]);
     return { ...items, waiting };
   }, `${shown.join()}|${search}|${page}`);
+
+  // Catches up on items that were logged while matching was down.
+  const triedMatching = useRef(false);
+  const anyWaiting = (data?.waiting.size ?? 0) > 0;
+  useEffect(() => {
+    if (!anyWaiting || triedMatching.current) return;
+    triedMatching.current = true;
+    void matchWaitingItems().then((read) => { if (read) void reload(); });
+  }, [anyWaiting, reload]);
 
   return (
     <div>

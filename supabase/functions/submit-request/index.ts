@@ -1,8 +1,9 @@
 // A student asks whether something they lost is at the desk. The meaning vector
 // is computed first, so the request is saved and matched together or not at all.
-import { corsHeaders, embed, getCaller, json, serviceClient, toVector } from '../_shared/clients.ts';
-import { matchingText, matchWaitingItems } from '../_shared/deskMatching.ts';
+import { callInternal, corsHeaders, embed, getCaller, json, serviceClient, toVector } from '../_shared/clients.ts';
+import { matchingText } from '../_shared/deskMatching.ts';
 import { allow } from '../_shared/redis.ts';
+import { within } from '../_shared/within.ts';
 
 const TEXT_LIMITS: Record<string, [number, number, string]> = {
   title: [3, 100, 'Name the item in 3 to 100 characters'],
@@ -47,8 +48,9 @@ Deno.serve(async (req) => {
   const details = readDetails(body && typeof body === 'object' ? body : {});
   if (typeof details === 'string') return json({ error: details }, 400);
 
-  // Items logged while matching was down would otherwise be missed.
-  await matchWaitingItems(service).catch((problem) => console.error('Matching earlier items failed', problem));
+  // Items logged while matching was down would otherwise be missed. Any still
+  // unread afterwards reopen this request once they are read.
+  await within(6000, callInternal('embed-item')).catch((problem) => console.error('Matching earlier items failed', problem));
 
   let vector: number[];
   try {

@@ -23,9 +23,22 @@ const uploadPhoto = async (userId: string, file: File) => {
   return path;
 };
 
-/** Reads new items and reopens requests they match. Failing is fine: the next call tries again. */
-export const matchWaitingItems = async (): Promise<void> => {
-  await invokeFunction('embed-item', {}, 'Matching is not available').catch(() => undefined);
+/**
+ * Compares unread items with open requests, a few at a time. Failing is fine:
+ * the next call tries again. True when at least one item was read.
+ */
+export const matchWaitingItems = async (): Promise<boolean> => {
+  let read = false;
+  try {
+    for (let round = 0; round < 20; round += 1) {
+      const { matched, more } = await invokeFunction<{ matched: number; more: boolean }>('embed-item', {}, 'Matching is not available');
+      read ||= matched > 0;
+      if (!more || matched === 0) break;
+    }
+  } catch {
+    // The items stay marked "Not matched yet".
+  }
+  return read;
 };
 
 export const logDeskItem = async (item: NewDeskItem): Promise<LoggedItem> => {

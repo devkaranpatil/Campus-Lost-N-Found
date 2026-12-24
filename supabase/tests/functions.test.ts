@@ -30,6 +30,23 @@ test('a request in different words matches an item that was never embedded', asy
   assert.ok(match);
 });
 
+test('a long queue of unread items, as after the switchover, never breaks a request', async () => {
+  const student = await signUp('Queue');
+  const long = 'Found on a bench near the entrance, clean, with a small scratch along one side and a faded label. '.repeat(9).slice(0, 900);
+  for (let i = 0; i < 12; i += 1) await logItem(guard, null, { item_title: `Queue umbrella ${i}`, item_description: long, item_category: 'Accessories' });
+  const sent = await callFunction('submit-request', lost(), student);
+  assert.equal(sent.status, 200, JSON.stringify(sent.data));
+  // Staff screens keep asking until nothing is left.
+  let more = true;
+  for (let round = 0; more && round < 15; round += 1) {
+    const read = await callFunction('embed-item', {}, guard);
+    assert.equal(read.status, 200, JSON.stringify(read.data));
+    more = read.data.more;
+  }
+  assert.equal(more, false);
+  assert.deepEqual(await call(guard, 'items_waiting_for_match'), []);
+});
+
 test('an unrelated request closes by itself, then reopens when the item arrives', async () => {
   const student = await signUp('Ben');
   const sent = await callFunction('submit-request', lost({

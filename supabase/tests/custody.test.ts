@@ -207,3 +207,195 @@ test('an item handed in just after midnight in India matches a loss that day', a
   await sql`update campus.desk_items set received_at = (${today}::date + time '00:30') at time zone 'Asia/Kolkata' where id = ${item_id}`;
   assert.equal((await ask(student, on)).state, 'QUESTIONS');
 });
+
+test('admins suspend students; only the principal suspends staff; suspension stops work at once', async () => {
+  const c = await approvedCase();
+  await refused(guard, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
+  await refused(admin, 'set_user_suspension', { user_id: guard2.id, suspend: true, ...because }, /Only the principal/);
+  await call(admin, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
+  assert.equal(await itemState(c.item.item_id), 'HELD', 'the reserved item is free again');
+  assert.equal(await requestState(c.id), 'WITHDRAWN');
+  assert.ok((await submit(c.student, 0)).error);
+
+  await call(principal, 'set_user_suspension', { user_id: guard2.id, suspend: true, ...because });
+  await refused(guard2, 'lookup_release', { item_tag: c.item.tag, pickup_code: 'AAAAAA' });
+  assert.deepEqual((await guard2.client.from('desk_items').select('id')).data, []);
+  await call(principal, 'set_user_suspension', { user_id: guard2.id, suspend: false, ...because });
+});
+
+test('a student with an open request cannot be made staff', async () => {
+  const c = await reviewCase();
+  await refused(principal, 'set_user_role', { user_id: c.student.id, new_role: 'GUARD', ...because }, /open request/);
+});
+
+test('students never see what was matched, and guards never see requests or answers', async () => {
+  const c = await reviewCase();
+  const other = await signUp('Other');
+  const mine = await call(c.student, 'my_request', { for_request: c.id });
+  assert.equal(mine.state, 'BEING_CHECKED');
+  assert.equal(mine.item, null);
+  assert.ok(!JSON.stringify(mine).includes(c.item.item_id));
+  for (const table of ['desk_items', 'desk_item_details', 'desk_item_photos', 'requests', 'request_matches', 'request_notes', 'decisions', 'audit_events']) {
+    assert.deepEqual((await c.student.client.from(table).select('*')).data, [], `students must not read ${table}`);
+  }
+  assert.ok((await c.student.client.from('request_messages').select('id')).data!.length > 3);
+  for (const who of [other, guard]) {
+    for (const table of ['requests', 'request_messages', 'request_matches', 'request_codes', 'decisions']) {
+      assert.deepEqual((await who.client.from(table).select('*')).data, [], `${who.name} must not read ${table}`);
+    }
+    assert.equal(await call(who, 'my_request', { for_request: c.id }), null);
+    await refused(who, 'open_case', { for_request: c.id });
+    await refused(who, 'send_request_message', { for_request: c.id, body: 'hello' });
+  }
+});
+
+test('a reviewer sees a case only after opening it, and opening is logged', async () => {
+  const c = await reviewCase();
+  assert.deepEqual((await admin.client.from('request_messages').select('id').eq('request_id', c.id)).data, []);
+  await refused(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because }, /Open the case/);
+  const opened = await call(admin, 'open_case', { for_request: c.id });
+  assert.equal(opened.matches[0].marks, 'Sticker of a rocket');
+  assert.ok((await admin.client.from('request_messages').select('id').eq('request_id', c.id)).data!.length > 3);
+  const [{ n }] = await sql`select count(*)::int n from campus.audit_events where action = 'CASE_OPENED' and actor_id = ${admin.id} and target_id = ${c.id}`;
+  assert.equal(n, 1);
+  await call(admin, 'send_request_message', { for_request: c.id, body: 'Which sticker is on it?' });
+  await call(c.student, 'send_request_message', { for_request: c.id, body: 'A rocket' });
+  await refused(principal, 'send_request_message', { for_request: c.id, body: 'hi' });
+  await call(admin, 'add_note', { for_request: c.id, body: 'Sticker matches' });
+  await call(admin2, 'open_case', { for_request: c.id });
+});
+
+test('ordinary item: admin approves, guard releases with tag, ID and code', async () => {
+  const c = await approvedCase();
+  assert.match(c.code, /^[A-Z2-9]{6}$/);
+  for (const who of [guard, admin, principal]) {
+    assert.deepEqual((await who.client.from('request_codes').select('code')).data, [], 'staff never see codes');
+  }
+  for (const who of [c.student, admin, principal]) await refused(who, 'complete_release', { item_tag: c.item.tag, pickup_code: c.code, id_checked: true });
+  const seen = await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: c.code.toLowerCase() });
+  assert.equal(seen.roll_number, '21CS042');
+  assert.ok(!('description' in seen) && !('request_id' in seen));
+  await refused(guard, 'complete_release', { item_tag: c.item.tag, pickup_code: c.code, id_checked: false }, /college ID/);
+  assert.equal((await call(guard, 'complete_release', { item_tag: c.item.tag, pickup_code: c.code, id_checked: true })).ok, true);
+  assert.equal(await itemState(c.item.item_id), 'RETURNED');
+  assert.equal((await call(guard, 'complete_release', { item_tag: c.item.tag, pickup_code: c.code, id_checked: true })).ok, false, 'only once');
+  assert.equal((await call(c.student, 'my_request', { for_request: c.id })).state, 'COLLECTED');
+
+  // Leaving keeps the record of who received the item.
+  await call(c.student, 'leave_campus');
+  const [kept] = await sql`select collector_name, collector_roll from campus.desk_items where id = ${c.item.item_id}`;
+  assert.deepEqual({ ...kept }, { collector_name: 'Student', collector_roll: '21CS042' });
+  assert.equal(await requestState(c.id), 'COLLECTED');
+});
+
+test('high-value item: the principal must approve too, and the device must be unlocked', async () => {
+  const c = await reviewCase({ item_category: 'Electronics' });
+  assert.equal(await approve(c.id, c.item.item_id), 'PRINCIPAL_REVIEW');
+  assert.equal(await itemState(c.item.item_id), 'HELD');
+  assert.equal((await call(c.student, 'my_request', { for_request: c.id })).code, null);
+  await refused(admin2, 'principal_decide', { for_request: c.id, action: 'APPROVE', for_item: null, ...because });
+  await call(principal, 'open_case', { for_request: c.id });
+  assert.equal(await call(principal, 'principal_decide', { for_request: c.id, action: 'APPROVE', for_item: null, ...because }), 'APPROVED');
+  const { code } = await call(c.student, 'my_request', { for_request: c.id });
+  const release = { item_tag: c.item.tag, pickup_code: code, id_checked: true };
+  await refused(guard, 'complete_release', release, /unlock/);
+  assert.equal((await call(guard, 'complete_release', { ...release, device_unlocked: false, device_note: 'Battery is dead' })).ok, true);
+});
+
+test('two students asking for one item goes to the principal', async () => {
+  const c = await reviewCase();
+  const rival = await signUp('Rival');
+  const second = await ask(rival, c.on);
+  await answer(rival, second.request_id);
+  assert.equal(await approve(c.id, c.item.item_id), 'PRINCIPAL_REVIEW');
+  await call(principal, 'open_case', { for_request: c.id });
+  await call(principal, 'principal_decide', { for_request: c.id, action: 'APPROVE', for_item: null, ...because });
+  await call(admin, 'open_case', { for_request: second.request_id });
+  await refused(admin, 'admin_decide', { for_request: second.request_id, action: 'APPROVE', for_item: c.item.item_id, ...because }, /no longer available/);
+});
+
+test('two admins deciding at once: one wins', async () => {
+  const c = await reviewCase();
+  await Promise.all([admin, admin2].map((who) => call(who, 'open_case', { for_request: c.id })));
+  const results = await Promise.all([admin, admin2].map((who) =>
+    who.client.rpc('admin_decide', { for_request: c.id, action: 'APPROVE', for_item: c.item.item_id, ...because })));
+  assert.equal(results.filter((r) => r.error).length, 1);
+});
+
+test('one person can never cover two steps, even after a role change', async () => {
+  const mover = await signUp('Mover', 'GUARD');
+  const on = newAxis();
+  const student = await signUp('Student');
+  const item = await logItem(mover, on);
+  const { request_id: id } = await ask(student, on);
+  await answer(student, id);
+  await sql`update campus.profiles set role = 'ADMIN' where id = ${mover.id}`;
+  await call(mover, 'open_case', { for_request: id });
+  await refused(mover, 'admin_decide', { for_request: id, action: 'APPROVE', for_item: item.item_id, ...because }, /You logged this item/);
+
+  const c = await reviewCase();
+  await approve(c.id, c.item.item_id, mover);
+  const { code } = await call(c.student, 'my_request', { for_request: c.id });
+  await sql`update campus.profiles set role = 'GUARD' where id = ${mover.id}`;
+  await refused(mover, 'complete_release', { item_tag: c.item.tag, pickup_code: code, id_checked: true }, /You approved/);
+
+  await sql`update campus.profiles set role = 'ADMIN' where id = ${mover.id}`;
+  const high = await reviewCase({ valuable: true });
+  assert.equal(await approve(high.id, high.item.item_id, mover), 'PRINCIPAL_REVIEW');
+  await sql`update campus.profiles set role = 'PRINCIPAL' where id = ${mover.id}`;
+  await refused(mover, 'principal_decide', { for_request: high.id, action: 'APPROVE', for_item: null, ...because }, /as an admin/);
+});
+
+test('a rejection can be appealed once, to the principal', async () => {
+  const c = await reviewCase();
+  await call(admin, 'open_case', { for_request: c.id });
+  await call(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, reason: 'Answers do not match' });
+  const mine = await call(c.student, 'my_request', { for_request: c.id });
+  assert.equal(mine.reason, 'Answers do not match');
+  assert.equal(mine.can_appeal, true);
+  await call(c.student, 'appeal_request', { for_request: c.id, reason: 'I have the bill' });
+  await call(principal, 'open_case', { for_request: c.id });
+  await call(principal, 'principal_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because });
+  await refused(c.student, 'appeal_request', { for_request: c.id, reason: 'Please again' }, /only once/);
+});
+
+test('the principal can send a case back, and revoke an approval before collection', async () => {
+  const c = await reviewCase({ valuable: true });
+  await approve(c.id, c.item.item_id);
+  await call(principal, 'open_case', { for_request: c.id });
+  await call(principal, 'principal_decide', { for_request: c.id, action: 'SEND_BACK', for_item: null, ...because });
+  assert.equal(await requestState(c.id), 'ADMIN_REVIEW');
+  await approve(c.id, c.item.item_id);
+  await call(principal, 'principal_decide', { for_request: c.id, action: 'APPROVE', for_item: null, ...because });
+  const { code } = await call(c.student, 'my_request', { for_request: c.id });
+  await call(principal, 'revoke_approval', { for_request: c.id, ...because });
+  assert.equal(await itemState(c.item.item_id), 'HELD');
+  assert.equal((await call(guard, 'lookup_release', { item_tag: c.item.tag, pickup_code: code })).ok, false);
+});
+
+test('a student can withdraw, which frees the item', async () => {
+  const c = await approvedCase();
+  await call(c.student, 'withdraw_request', { for_request: c.id });
+  assert.equal(await itemState(c.item.item_id), 'HELD');
+  await refused(c.student, 'withdraw_request', { for_request: c.id }, /already closed/);
+});
+
+test('two guards releasing the same item at once: one handover', async () => {
+  const c = await approvedCase();
+  const release = { item_tag: c.item.tag, pickup_code: c.code, id_checked: true };
+  const results = await Promise.all([guard, guard2].map((who) => who.client.rpc('complete_release', release)));
+  assert.equal(results.filter((r) => r.data?.ok).length, 1);
+  const [{ n }] = await sql`select count(*)::int n from campus.audit_events where action = 'ITEM_RELEASED' and target_id = ${c.item.item_id}`;
+  assert.equal(n, 1);
+});
+
+test('empty decisions and reasons change nothing', async () => {
+  const c = await reviewCase();
+  await call(admin, 'open_case', { for_request: c.id });
+  for (const args of [
+    { action: null, for_item: c.item.item_id, ...because }, { action: 'approve', for_item: c.item.item_id, ...because },
+    { action: 'APPROVE', for_item: null, ...because }, { action: 'APPROVE', for_item: c.item.item_id, reason: null },
+    { action: 'REJECT', for_item: null, reason: '     ' },
+  ]) await refused(admin, 'admin_decide', { for_request: c.id, ...args });
+  assert.equal(await requestState(c.id), 'ADMIN_REVIEW');
+});

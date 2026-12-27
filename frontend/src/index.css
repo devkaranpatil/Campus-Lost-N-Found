@@ -633,7 +633,7 @@ html[data-theme='dark'] { color-scheme: dark; }
   .mobile-nav::-webkit-scrollbar { display: none; }
   .mobile-nav-link { display: flex; min-width: 61px; flex: 1 0 auto; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 8px; border-radius: 12px; color: var(--muted); font-size: 11px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
   .mobile-nav-link--active { color: var(--brand); background: var(--brand-soft); }
-  .mobile-nav-link--report { color: #173b2c; }
+  .mobile-nav-link--report { color: var(--ink); }
   .mobile-report-mark { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 9px; color: #173b2c; background: #ddecaa; }
   .app-page { min-height: calc(100vh - 70px); padding: 28px 22px 38px; }
   .browse-filter-panel { grid-template-columns: 1fr 1fr; }

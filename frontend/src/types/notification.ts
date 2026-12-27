@@ -1,34 +1,24 @@
-import type { Item } from './item';
-
+/** Alerts sent now. Older types (claims, reports) can still be in someone's list. */
 export type NotificationType =
-  | 'MATCH_FOUND'
-  | 'CLAIM_RECEIVED'
-  | 'CLAIM_ACCEPTED'
-  | 'CLAIM_REJECTED'
+  | 'REQUEST_UPDATE'
   | 'MESSAGE_RECEIVED'
-  | 'ITEM_AT_DESK'
-  | 'ITEM_RETURNED'
-  | 'REPORT_EXPIRING'
-  | 'REPORT_ARCHIVED';
+  | 'FINDER_RECEIPT'
+  | 'REVIEW_NEEDED'
+  | 'OVERSIGHT';
 
 export interface Notification {
   _id: string;
-  type: NotificationType;
+  type: NotificationType | (string & {});
   title: string;
   message: string;
-  /** In-app path to open; missing on alerts created before links existed. */
   link?: string;
-  sourceItem: Item | string | null;
-  matchedItem?: Item | string | null;
-  claim?: string;
   readAt?: string;
   createdAt: string;
 }
 
+/** Pages of the old app that an earlier alert may point at. */
+const OLD_PAGES = /^\/(items|claims|report|browse)(\/|$)/;
+
 /** Where an alert should take the user. */
-export const notificationLink = (notification: Notification) => {
-  if (notification.link) return notification.link;
-  const item = notification.sourceItem;
-  const id = typeof item === 'string' ? item : item?._id;
-  return id ? `/items/${id}` : '/notifications';
-};
+export const notificationLink = (notification: Pick<Notification, 'link'>) =>
+  !notification.link ? '/notifications' : OLD_PAGES.test(notification.link) ? '/earlier' : notification.link;

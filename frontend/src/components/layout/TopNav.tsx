@@ -5,8 +5,8 @@ import Icon from '../common/Icon';
 import UserMenu from './UserMenu';
 
 const links = [
-  { to: '/browse', label: 'Browse reports' },
   { to: '/#how-it-works', label: 'How it works' },
+  { to: '/receipt', label: 'Check a receipt' },
 ];
 
 const TopNav = () => {

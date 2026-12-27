@@ -655,7 +655,7 @@ html[data-theme='dark'] { color-scheme: dark; }
   .page-hero { align-items: flex-start; flex-direction: column; margin-bottom: 23px; }
   .page-title { font-size: 37px; }
   .page-actions { width: 100%; }
-  .page-actions > * { flex: 1; }
+  .page-actions > *:not(.status-badge) { flex: 1; }
   .page-actions .app-button { width: 100%; }
   .hero-actions { width: 100%; }
   .hero-actions > * { flex: 1 1 140px; }

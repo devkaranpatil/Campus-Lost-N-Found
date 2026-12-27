@@ -16,10 +16,10 @@ const STOPS = [
 ];
 
 const STEPS = [
-  { title: 'Report it', copy: 'Post what you lost or found in under a minute, with a photo and where you last saw it.' },
-  { title: 'Get matched', copy: 'CampusFind compares new reports by meaning, not just keywords, and alerts the likely owner.' },
-  { title: 'Prove it is yours', copy: 'Answer the question only the owner would know. The finder or guard accepts the claim.' },
-  { title: 'Pick it up', copy: 'Show your pickup code at the guard desk. The report closes itself once it is handed over.' },
+  { title: 'Ask the desk', copy: 'Say what you lost, where and when. Only the college sees it.' },
+  { title: 'Get matched', copy: 'Your words are compared with what the guard desk holds. If nothing fits yet, we keep checking.' },
+  { title: 'Prove it is yours', copy: 'Answer a few questions only the owner could. The college reads them and decides.' },
+  { title: 'Pick it up', copy: 'Show your pickup code and college ID at the guard desk.' },
 ];
 
 const ReturnJourney = () => {

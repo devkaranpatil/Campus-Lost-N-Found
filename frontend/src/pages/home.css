@@ -43,17 +43,6 @@
 .hm-section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 
 /* Fresh on the desk */
-.hm-fresh-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.hm-fresh-card { position: relative; display: flex; min-height: 156px; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 18px; color: var(--ink); background: var(--surface); box-shadow: var(--shadow-xs); transition: transform .25s cubic-bezier(.16, 1, .3, 1), border-color .2s ease, box-shadow .25s ease; }
-.hm-fresh-card:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); box-shadow: var(--shadow-sm); transform: translateY(-3px); }
-.hm-fresh-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
-.hm-fresh-type { display: inline-flex; width: fit-content; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 9px; color: var(--brand); background: var(--brand-soft); font-size: 12px; font-weight: 700; }
-.hm-fresh-card--lost .hm-fresh-type { color: var(--coral); background: var(--coral-soft); }
-.hm-fresh-card strong { margin-top: auto; font: 400 21px/1.15 'DM Serif Display', Georgia, serif; overflow-wrap: anywhere; }
-.hm-fresh-card small { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
-.hm-fresh-go { position: absolute; top: 16px; right: 16px; color: var(--muted-light); transition: color .2s ease, transform .25s cubic-bezier(.16, 1, .3, 1); }
-.hm-fresh-card:hover .hm-fresh-go { color: var(--brand); transform: translate(2px, -2px); }
-.hm-fresh-card--loading { background: var(--surface-muted); animation: pulse 1.6s ease-in-out infinite; }
 
 /* Return journey: a tall section whose sticky stage is driven by scroll. */
 .journey { position: relative; height: 320vh; margin-top: clamp(40px, 6vw, 72px); }
@@ -98,7 +87,6 @@
 .hm-final .hero-actions { justify-content: center; }
 
 @media (max-width: 1050px) {
-  .hm-fresh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 860px) {
@@ -115,8 +103,6 @@
 }
 
 @media (max-width: 600px) {
-  .hm-fresh-grid { grid-template-columns: 1fr; }
-  .hm-fresh-card { min-height: 120px; }
   .match-card { width: 86%; }
   .hm-hero .hero-actions { display: grid; width: 100%; grid-template-columns: 1fr; }
   .hm-hero .hero-actions .app-button { width: 100%; }

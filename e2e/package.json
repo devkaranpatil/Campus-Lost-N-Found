@@ -1,7 +1,7 @@
 {
   "name": "campus-lost-found-e2e",
   "private": true,
-  "description": "Browser tests: start a throwaway API + frontend and click through real flows.",
+  "description": "Browser tests: start the frontend against the local Supabase stack and click through real flows.",
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",

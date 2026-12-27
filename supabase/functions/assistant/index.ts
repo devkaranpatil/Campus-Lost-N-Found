@@ -1,57 +1,34 @@
-// Chat helper: reads a description with the keyword parser, then finds open
-// reports that MEAN the same thing (gte-small vectors), not just share words.
-// Works signed in or out; matches are limited to open, public reports.
-import { composeReply, missingFields, sanitizeDraft, updateDraft } from '../_shared/assistantParser.ts';
-import { callerClient, corsHeaders, embed, getCaller, json, toVector } from '../_shared/clients.ts';
-import { allow, cached, callerKey, hashKey } from '../_shared/redis.ts';
+// Chat helper for students: turns plain words into a filled-in Ask form.
+// It never looks at the desk, so it can't reveal what is there.
+import { composeReply, isFinder, missingFields, sanitizeDraft, updateDraft } from '../_shared/assistantParser.ts';
+import { corsHeaders, getCaller, json, serviceClient } from '../_shared/clients.ts';
+import { allow } from '../_shared/redis.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
 
   const user = await getCaller(req);
-  if (!(await allow('assistant', callerKey(req, user?.id), 20, '1 m'))) {
+  if (!user) return json({ error: 'Sign in first' }, 401);
+  const { data: caller } = await serviceClient().from('profiles').select('role, suspended_at').eq('id', user.id).maybeSingle();
+  if (caller?.role !== 'STUDENT' || caller.suspended_at) return json({ error: 'The helper is for active student accounts' }, 403);
+  if (!(await allow('assistant', user.id, 20, '1 m'))) {
     return json({ error: 'You are sending messages too quickly. Wait a minute and try again.' }, 429);
   }
 
-  const body = await req.json().catch(() => ({}));
-  const text = typeof body.text === 'string' ? body.text.trim() : '';
-  if (!text) return json({ error: 'Tell me what you lost or found' }, 400);
+  const body = await req.json().catch(() => null);
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  if (!text) return json({ error: 'Tell me what you lost' }, 400);
   if (text.length > 500) return json({ error: 'Please keep it under 500 characters' }, 400);
 
-  const draft = updateDraft(sanitizeDraft(body.draft), text);
-
-  // Semantic search: lost -> look among found reports, and vice versa.
-  const wantType = draft.type === 'LOST' ? 'FOUND' : draft.type === 'FOUND' ? 'LOST' : null;
-  // Embeddings are deterministic, so identical questions reuse the cached vector.
-  const query = `${draft.title ?? ''}. ${draft.category ?? ''}. ${draft.description ?? text}`;
-  const vector = await cached(`emb:${await hashKey(query)}`, 60 * 60 * 24, () => embed(query));
-  const client = callerClient(req);
-  const { data: hits, error: matchError } = await client.rpc('match_items', {
-    query_embedding: toVector(vector),
-    want_type: wantType,
-    want_category: draft.category ?? null,
-    min_similarity: 0.78,
-    max_results: 5,
-  });
-  if (matchError) return json({ error: matchError.message }, 500);
-
-  const ids = (hits ?? []).map((hit: { id: string }) => hit.id);
-  let matches: Record<string, unknown>[] = [];
-  if (ids.length > 0) {
-    const { data, error } = await client
-      .from('items')
-      .select('id, title, type, category, location, status, item_date, item_images(storage_path, position)')
-      .in('id', ids);
-    if (error) return json({ error: error.message }, 500);
-    const order = new Map(ids.map((id: string, index: number) => [id, index]));
-    matches = (data ?? []).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  const previous = sanitizeDraft(body.draft);
+  if (isFinder(text)) {
+    return json({
+      draft: previous,
+      missing: missingFields(previous),
+      reply: 'Thank you for picking it up. Please take it to the guard desk and ask for a receipt. If you lost something yourself, tell me about that.',
+    });
   }
-
-  return json({
-    draft,
-    missing: missingFields(draft),
-    reply: composeReply(draft, matches.length, text),
-    matches,
-  });
+  const draft = updateDraft(previous, text);
+  return json({ draft, missing: missingFields(draft), reply: composeReply(draft, text) });
 });

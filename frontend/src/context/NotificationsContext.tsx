@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getNotificationsRequest } from '../api/notifications';
-import { supabase, toMessage, toNotification, type MessageRow, type NotificationRow } from '../api/supabase';
+import { supabase, toNotification, type NotificationRow } from '../api/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { NotificationsContext, type LiveEvent, type NotificationsContextValue } from './notifications.context';
 
@@ -26,7 +26,7 @@ const showDesktopAlert = async (alert: { title: string; message: string; link?: 
 
 /**
  * Live alerts and chat over Supabase Realtime. Row-level security decides
- * which rows reach this user: their own alerts, and messages in their claims.
+ * which rows reach this user: their own alerts, and messages in their requests.
  */
 export const NotificationsProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
@@ -64,9 +64,8 @@ export const NotificationsProvider = ({ children }: { children: ReactNode }) => 
           emit({ event: 'notification', data: alert });
         }
       )
-      .on('postgres_changes', { event: 'INSERT', schema: 'campus', table: 'messages' }, (payload) => {
-        const message = toMessage(payload.new as MessageRow);
-        emit({ event: 'message', data: { claimId: message.claim, message } });
+      .on('postgres_changes', { event: 'INSERT', schema: 'campus', table: 'request_messages' }, (payload) => {
+        emit({ event: 'message', data: payload.new });
       })
       .subscribe();
 

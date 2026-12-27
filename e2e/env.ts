@@ -16,6 +16,7 @@ const status = Object.fromEntries(
 export const SUPABASE_URL = status.API_URL;
 export const PUBLISHABLE_KEY = status.PUBLISHABLE_KEY || status.ANON_KEY;
 export const SECRET_KEY = status.SECRET_KEY || status.SERVICE_ROLE_KEY;
+export const DB_URL = status.DB_URL;
 export const MAILPIT_URL = status.MAILPIT_URL;
 export const WEB_PORT = 5198;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;

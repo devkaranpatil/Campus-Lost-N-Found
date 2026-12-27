@@ -43,19 +43,18 @@ const Register = () => {
         <Link to="/" className="auth-brand"><Logo size={20} className="auth-brand-mark" /><b>Campus<span>Find</span></b></Link>
         <p className="auth-eyebrow">PICT LOST &amp; FOUND</p>
         <h1>One campus.<br /><em>More returns.</em></h1>
-        <p className="auth-copy">Join a trusted community that helps every lost item find its way home.</p>
+        <p className="auth-copy">Every found item goes to the guard desk, where the college checks who it belongs to.</p>
         <div className="auth-trust"><Icon name="shield" size={15} /><span>Built for PICT students, staff, and campus security.</span></div>
       </section>
 
       <section className="auth-form-panel">
         <div className="auth-tabs">
-          <Link to="/login">Student sign in</Link>
-          <Link to="/login?mode=guard">Guard login</Link>
+          <Link to="/login">Sign in</Link>
           <Link to="/register" className="auth-tab--active">Create account</Link>
         </div>
         <div className="auth-form-heading">
           <h2>Join your campus</h2>
-          <p>Use your PICT email to start reporting and tracking items.</p>
+          <p>Use your PICT email to ask about lost items and keep receipts for items you hand in.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
@@ -66,7 +65,7 @@ const Register = () => {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Karan Patil"
+            placeholder="Your name"
           />
           <FormInput
             id="email"

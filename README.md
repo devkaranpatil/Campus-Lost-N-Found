@@ -1,21 +1,38 @@
 # Campus Lost & Found
 
+The college holds every found item. A guard logs it at the desk, a student asks
+for what they lost, an admin checks who owns it, and the guard hands it over.
+Students never see items or each other's requests.
+
 React + TypeScript frontend on Supabase (Postgres with row-level security, Auth,
 Storage, Realtime, Edge Functions, pgvector).
+
+## Roles
+
+| Role | Page | Does |
+|---|---|---|
+| Student | `/requests` | Asks about a lost item, answers the verification questions, collects with a code, appeals once |
+| Guard | `/desk` | Logs items with photos, gives the finder a receipt, hands items over, asks for corrections |
+| College admin | `/admin` | Reviews requests, corrections, stock counts, disposals and students; edits campus areas |
+| Principal | `/principal` | Decides high-value, disputed and appealed cases, approves disposals, reads the log and red flags, manages staff |
+
+The database enforces every rule. The person who approves a release can't be
+the one who logged the item, and every decision needs a written reason.
 
 ## Structure
 
 ```
 supabase/
 ├── migrations/      campus schema, RLS + grants, rules as SQL functions, storage, pg_cron
-├── functions/       Edge Functions: assistant (chat), embed-item (meaning vectors + match alerts)
-├── tests/           rule and RLS tests against the local stack (npm run test:db)
-└── seed.sql         local-only demo guard (guard@pict.edu / pict123)
+├── functions/       Edge Functions: submit-request, embed-item (matching), assistant (chat helper)
+├── tests/           rule, RLS and switchover tests against the local stack; matching/ tunes the threshold
+└── seed.sql         local-only demo staff: guard@, admin@ and principal@pict.edu (password pict123)
 
 frontend/src/
-├── api/             Supabase client + one module per area (maps rows to app types)
+├── api/             Supabase client + one module per area
 ├── pages/           one component per route
-├── components/      common/, items/, layout/, claims/, guard/, campus/, assistant/
+├── components/      common/, desk/, review/, oversight/, requests/, campus/, assistant/, layout/, home/
+├── custody/         role routing, wording for each state, CSV export, photo resizing
 ├── context/ + hooks/  auth (Supabase Auth), theme, live alerts (Realtime)
 ├── campus/          3D campus model logic: building shapes (geometry.ts), heat, selection
 └── types/           shared TypeScript types
@@ -23,33 +40,26 @@ frontend/src/
 e2e/                 Playwright browser tests against the local stack
 ```
 
-The previous Express + MongoDB version is on the `master` branch.
-
 ## Features
 
-- **Accounts** (Supabase Auth): sign-up with email confirmation, password
-  reset, change password, alert preferences, data export, and leaving
-  CampusFind. Optional campus-domain sign-ups via a sign-up hook.
-- **Reports**: up to 4 photos (or the phone camera), stored in Supabase
-  Storage; found reports can carry an ownership question whose answer only
-  the finder and guards can read.
-- **AI matching (free, no API key)**: every report gets a meaning vector from
-  Supabase's built-in gte-small model; lost and found reports that mean the
-  same thing ("AirPods" / "white earbuds case") trigger match alerts.
-- **Chat helper**: describe an item in plain words; it picks out type,
-  category, place and date and searches open reports by meaning, then can
-  pre-fill a report.
-- **Claims**: alerts both ways, a private message thread per claim, and a
-  6-character pickup code (with QR) checked at handover. Accepting is atomic.
-- **Campus model**: a 3D model of the PICT campus coloured by report count.
-  Pick a building, a floor and an area to see what was lost or found there.
-  Reports record building + floor (and an optional area).
-- **Guard desk**: desk intake, pickup by code or camera QR scan, unclaimed
-  items (donate/dispose), People (roles, suspensions, history), insights on
-  the campus model across all reports, an editor for the areas on each
-  floor, and an activity log.
-- **Expiry**: hourly pg_cron job reminds, then archives inactive reports.
+- **Requests**: a student describes what they lost. If something similar is at
+  the desk, verification questions start; if not, the request closes and
+  reopens by itself when a matching item arrives (for 60 days).
+- **Matching (free, no API key)**: items and requests get a meaning vector from
+  Supabase's built-in gte-small model, so "AirPods" matches "white earbuds
+  case". It only decides whether questions start. People decide ownership.
+- **Handover**: the student shows a 6-character code (or QR) and college ID.
+  Five wrong codes lock the release until an admin issues a new code.
+- **Finder receipts**: anyone can check a receipt code at `/receipt`.
+- **Permanent log**: every action is recorded with who, when and why. Entries
+  are chained by hash, so a change shows up when the principal checks the log.
+- **Stock counts, disposals and red flags** for missing items and odd patterns.
+- **Campus model**: a 3D model of PICT coloured by lost requests and found
+  items, for admins and the principal.
+- **Chat helper**: turns plain words into a filled-in Ask form.
 - **Live alerts**: Supabase Realtime, desktop notifications, installable app.
+- **Earlier reports**: records from the older student-to-student version stay
+  readable at `/earlier` for the people involved, admins and the principal.
 
 ## Setup
 
@@ -69,13 +79,13 @@ npm run dev                 # http://localhost:5173
 Local auth emails (confirmation, password reset) land in Mailpit at
 http://127.0.0.1:55324 while `supabase/.env` has `CAMPUS_SMTP_ENABLED=false` (copy `supabase/.env.example`; Redis keys go in `supabase/functions/.env`, see `supabase/functions/.env.example`)
 (required for `npm test` in `e2e/`). Set it to `true` with a `RESEND_API_KEY` to
-send real email through Resend instead, then `supabase stop && supabase start`. The demo guard is guard@pict.edu / pict123 (local only).
+send real email through Resend instead, then `supabase stop && supabase start`. The demo staff accounts in `supabase/seed.sql` exist only locally.
 
-## Guard access
+## Staff access
 
-Make the first guard in SQL (`update campus.profiles set role = 'ADMIN' where email = ...`);
-after that guards promote others from the People tab. Guard sign-in is the
-"Are you a guard?" option on the login page.
+Everyone signs in on the same page. Set the first principal in SQL
+(`update campus.profiles set role = 'PRINCIPAL' where email = ...`). The
+principal then gives guards and admins their roles under People.
 
 ## Testing
 
@@ -83,10 +93,13 @@ Start the local stack first (`npm run db:start`).
 
 ```bash
 npm run test:unit           # chat helper place parsing (repo root, no database)
-npm run test:db             # RLS and rule tests (repo root)
+npm run test:db             # RLS, rule, switchover and Edge Function tests (repo root)
 cd e2e && npm install && npx playwright install chromium && npm test
 cd frontend && npm test && npm run lint && npm run build
 ```
+
+`npm run tune:matching` scores labelled pairs to choose the matching threshold. It
+runs the model many times, so it is not part of the normal tests.
 
 CI (`.github/workflows/ci.yml`) runs the stack, advisors and all tests on every push.
 
@@ -96,9 +109,10 @@ See [DEPLOY.md](DEPLOY.md).
 
 ## Security notes
 
-- Every campus table has row-level security and explicit grants; status,
-  custody and role columns can only change through checked SQL functions.
-- Ownership answers and pickup codes live in separate tables only their
-  owners (and guards) can read.
+- Every campus table has row-level security and explicit grants. Clients can't
+  write to custody tables; all changes go through checked SQL functions.
+- Item details, photos, staff notes and match results never reach a student
+  before approval. Staff can't read pickup codes.
+- Photos are in private buckets and shown through links that expire.
 - Auth is shared with another app in this Supabase project, so suspension
   and leaving only affect campus data, never the shared login.

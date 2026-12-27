@@ -41,6 +41,20 @@ export const getCaller = async (req: Request) => {
   return error ? null : data.user;
 };
 
+/** True for calls one of our own functions makes to another. */
+export const isInternal = (req: Request) => req.headers.get('x-internal-key') === SECRET_KEY;
+
+/** Calls another Edge Function, which gets its own worker and processing budget. */
+export const callInternal = async (name: string) => {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+    method: 'POST',
+    headers: { apikey: PUBLIC_KEY, 'x-internal-key': SECRET_KEY, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) throw new Error(`${name} answered ${res.status}`);
+  await res.body?.cancel();
+};
+
 /** gte-small sentence embeddings (384 numbers), built into the Edge Runtime. */
 // deno-lint-ignore no-explicit-any
 const model = new (globalThis as any).Supabase.ai.Session('gte-small');

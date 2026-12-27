@@ -1,6 +1,6 @@
 /* CampusFind service worker: offline app shell + notification clicks.
    API requests (another origin) are never cached. */
-const CACHE = 'campusfind-v1';
+const CACHE = 'campusfind-v2';
 // Registered as /sw.js?dev=1 by the dev server: push only, no caching.
 const DEV = new URL(self.location.href).searchParams.has('dev');
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];

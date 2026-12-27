@@ -1,0 +1,55 @@
+/** Labelled lost and found pairs for tuning the matching threshold. `same` says whether they are one item. */
+type Thing = [title: string, category: string, description: string];
+export type Pair = { lost: Thing; found: Thing; same: boolean };
+
+const same = (lost: Thing, found: Thing): Pair => ({ lost, found, same: true });
+const different = (lost: Thing, found: Thing): Pair => ({ lost, found, same: false });
+
+export const PAIRS: Pair[] = [
+  same(['Lost my AirPods', 'Electronics', 'Apple AirPods Pro in their white case, left after lunch'], ['White earbuds charging case', 'Electronics', 'Small white wireless earphone case found on a table']),
+  same(['Samsung phone', 'Electronics', 'Black Samsung Galaxy with a cracked corner and blue cover'], ['Black mobile phone', 'Electronics', 'Samsung phone in a blue back cover, one corner of the glass is broken']),
+  same(['HP laptop charger', 'Electronics', 'Black 65W HP adapter with a round pin'], ['Laptop adapter', 'Electronics', 'HP power adapter, black, with the cable tied']),
+  same(['Casio calculator', 'Electronics', 'fx-991 scientific calculator, my name is on the back'], ['Scientific calculator', 'Electronics', 'Grey Casio calculator with a name written behind it']),
+  same(['Pendrive', 'Electronics', '32 GB SanDisk USB drive, red and black'], ['USB stick', 'Electronics', 'Small SanDisk pen drive in black and red found in a lab computer']),
+  same(['Smart watch', 'Electronics', 'Noise smartwatch with a black strap'], ['Black digital watch', 'Accessories', 'Noise fitness watch, rubber strap, screen turns on']),
+  same(['boAt earphones', 'Electronics', 'Neckband earphones, black with red buttons'], ['Bluetooth neckband', 'Electronics', 'boAt wireless neckband, black and red']),
+  same(['Brown wallet', 'Wallets', 'Leather wallet with my licence and some cash'], ['Leather purse', 'Wallets', 'Brown gents wallet containing a driving licence and money']),
+  same(['Ladies purse', 'Wallets', 'Small pink purse with a zip and metro card'], ['Pink pouch', 'Wallets', 'Pink zipped purse with a travel card inside']),
+  same(['College ID card', 'ID Cards', 'My PICT identity card in a blue lanyard'], ['Student identity card', 'ID Cards', 'College ID with a blue neck strap']),
+  same(['PAN card', 'ID Cards', 'PAN card in a clear plastic sleeve'], ['Government card', 'ID Cards', 'A PAN card inside a transparent cover']),
+  same(['Hostel room keys', 'Keys', 'Two keys on a ring with a football keychain'], ['Bunch of keys', 'Keys', 'Two small keys with a football shaped key ring']),
+  same(['Bike key', 'Keys', 'Honda Activa key with a leather tag'], ['Scooter key', 'Keys', 'Honda two wheeler key with a brown leather keychain']),
+  same(['Maths textbook', 'Books', 'Engineering Mathematics by Grewal, second hand'], ['Higher Engineering Mathematics', 'Books', 'Thick maths book by B S Grewal, old copy']),
+  same(['Novel', 'Books', 'The Alchemist paperback with a bookmark'], ['Story book', 'Books', 'The Alchemist by Paulo Coelho, has a bookmark in it']),
+  same(['DBMS notes', 'Study Material', 'Spiral notebook with database notes, green cover'], ['Green notebook', 'Study Material', 'Spiral bound notebook with notes about SQL and databases']),
+  same(['Lab journal', 'Study Material', 'Physics practical journal with completed experiments'], ['Practical file', 'Study Material', 'Completed physics lab record book']),
+  same(['Geometry box', 'Stationery', 'Camlin compass box with a dent in the lid'], ['Metal compass box', 'Stationery', 'Camlin geometry set, the lid is dented']),
+  same(['Parker pen', 'Stationery', 'Silver Parker ball pen, a gift from my father'], ['Silver pen', 'Stationery', 'Steel coloured Parker pen']),
+  same(['Grey backpack', 'Bags', 'Wildcraft bag with a laptop sleeve and a bottle pocket'], ['School bag', 'Bags', 'Grey Wildcraft rucksack with books inside']),
+  same(['Black hoodie', 'Clothing', 'Black hooded sweatshirt with the college logo, size L'], ['Sweatshirt', 'Clothing', 'Large black hoodie with a college print']),
+  same(['Lab coat', 'Clothing', 'White apron with an ink stain on the pocket'], ['White apron', 'Clothing', 'Lab coat, blue ink mark near the pocket']),
+  same(['Steel water bottle', 'Accessories', 'Milton blue steel flask with a dent'], ['Blue flask', 'Accessories', 'Milton metal bottle, dented at the bottom']),
+  same(['My specs', 'Accessories', 'Black frame glasses in a brown case'], ['Spectacles', 'Accessories', 'Eyeglasses with a black frame, in a brown box']),
+  same(['Umbrella', 'Accessories', 'Folding black umbrella with a wooden handle'], ['Black umbrella', 'Other', 'Foldable umbrella, handle made of wood']),
+
+  different(['iPhone 13', 'Electronics', 'Blue iPhone with a clear cover'], ['OnePlus phone', 'Electronics', 'Green OnePlus mobile with a black cover']),
+  different(['Dell laptop', 'Electronics', 'Silver Dell Inspiron with stickers'], ['Laptop charger', 'Electronics', 'Dell adapter with a long black cable']),
+  different(['Casio calculator', 'Electronics', 'Scientific calculator fx-991'], ['Computer mouse', 'Electronics', 'Wireless Logitech mouse, black']),
+  different(['Power bank', 'Electronics', 'White Mi power bank 10000 mAh'], ['Wireless earbuds', 'Electronics', 'White earbuds in a small charging case']),
+  different(['Black wallet', 'Wallets', 'Black leather wallet with three bank cards'], ['Red purse', 'Wallets', 'Ladies red cloth purse with coins']),
+  different(['Brown wallet', 'Wallets', 'Brown Woodland wallet with a photo inside'], ['Card holder', 'Wallets', 'Slim steel card holder with a metro card']),
+  different(['Aadhaar card', 'ID Cards', 'My Aadhaar card, laminated'], ['Library card', 'ID Cards', 'College library card without a cover']),
+  different(['Cupboard key', 'Keys', 'One small steel key on a red thread'], ['Car keys', 'Keys', 'Maruti car remote key with a black case']),
+  different(['Data structures book', 'Books', 'Data Structures using C by Reema Thareja'], ['Chemistry book', 'Books', 'Engineering Chemistry by Jain and Jain']),
+  different(['Java notes', 'Study Material', 'Blue notebook with Java programs'], ['Drawing sheets', 'Study Material', 'Roll of engineering drawing sheets']),
+  different(['Mechanical pencil', 'Stationery', 'Black Pentel pencil with 0.5 lead'], ['Highlighter set', 'Stationery', 'Pack of four coloured highlighters']),
+  different(['Gym bag', 'Bags', 'Black Nike duffel bag with shoes'], ['Sling bag', 'Bags', 'Small brown leather sling bag, empty']),
+  different(['Denim jacket', 'Clothing', 'Light blue denim jacket, size M'], ['Woollen scarf', 'Clothing', 'Red knitted scarf']),
+  different(['Sports shoes', 'Clothing', 'White Puma running shoes, size 9'], ['Baseball cap', 'Clothing', 'White Puma cap']),
+  different(['Titan watch', 'Accessories', 'Gold Titan watch with a metal strap'], ['Silver ring', 'Accessories', 'Plain silver finger ring']),
+  different(['Tiffin box', 'Accessories', 'Three layer steel tiffin with a blue bag'], ['Water bottle', 'Accessories', 'Pink plastic water bottle']),
+  different(['Sunglasses', 'Accessories', 'Ray-Ban aviator sunglasses'], ['Reading glasses', 'Accessories', 'Thin framed reading glasses in a red case']),
+  different(['Cricket bat', 'Other', 'SG cricket bat with a green grip'], ['Badminton racket', 'Other', 'Yonex racket with a torn cover']),
+  different(['Phone', 'Electronics', 'Black Redmi phone with a cracked screen'], ['Phone cover', 'Accessories', 'Transparent phone cover, new']),
+  different(['Laptop bag', 'Bags', 'Black HP laptop bag'], ['HP laptop', 'Electronics', 'HP laptop without a bag or charger']),
+];

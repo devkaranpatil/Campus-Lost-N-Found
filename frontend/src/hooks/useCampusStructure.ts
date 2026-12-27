@@ -5,8 +5,8 @@ import { getErrorMessage } from '../utils/getErrorMessage';
 
 /**
  * The campus buildings, floors and areas, with loading and error state.
- * `fresh` skips the page-wide cache on first load: the report form uses it so
- * a long-open tab never offers an area a guard has since retired.
+ * `fresh` skips the page-wide cache on first load: the forms use it so
+ * a long-open tab never offers an area an admin has since retired.
  */
 export const useCampusStructure = ({ fresh = false }: { fresh?: boolean } = {}) => {
   const [buildings, setBuildings] = useState<Building[]>([]);

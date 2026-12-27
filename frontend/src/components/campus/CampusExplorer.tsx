@@ -58,15 +58,13 @@ const SceneNotice = () => (
 );
 
 interface CampusExplorerProps {
-  /** public: item cards. guard: compact rows with status. */
-  mode: 'public' | 'guard';
   /** Which reports to count. The reports listed for a place use the same filters. */
   heat: HeatParams;
   caption?: string;
 }
 
 /** The campus by report count: pick a building, a floor, an area, and see the reports there. */
-const CampusExplorer = ({ mode, heat, caption }: CampusExplorerProps) => {
+const CampusExplorer = ({ heat, caption }: CampusExplorerProps) => {
   const { buildings, loading: structureLoading, error: structureError, reload } = useCampusStructure();
   const [rows, setRows] = useState<HeatRow[]>([]);
   const [heatError, setHeatError] = useState('');
@@ -95,14 +93,7 @@ const CampusExplorer = ({ mode, heat, caption }: CampusExplorerProps) => {
   }, [type, status, days, attempt]);
 
   const index = useMemo(() => buildHeatIndex(rows), [rows]);
-  const filters = useMemo(
-    () => ({
-      type: type || ('' as const),
-      status: status && status !== 'ALL' ? status : ('' as const),
-      createdSince: days ? new Date(Date.now() - days * 86_400_000).toISOString() : undefined,
-    }),
-    [type, status, days]
-  );
+  const since = useMemo(() => (days ? new Date(Date.now() - days * 86_400_000).toISOString() : undefined), [days]);
 
   // An open building's floors are coloured against the busiest floor; a place without floors stays on the building scale.
   const openCode = selectedBuildingCode(selection);
@@ -156,7 +147,7 @@ const CampusExplorer = ({ mode, heat, caption }: CampusExplorerProps) => {
         <HeatLegend max={legendMax} />
         {index.unplaced.total > 0 && <span>{reportCount(index.unplaced.total)} from before the campus model are not placed yet.</span>}
       </p>
-      <PlacePanel mode={mode} selection={selection} buildings={buildings} index={index} filters={filters} />
+      <PlacePanel selection={selection} buildings={buildings} index={index} since={since} showItems={type !== 'LOST'} />
     </div>
   );
 };

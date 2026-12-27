@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '../types/user';
 import { supabase } from '../api/supabase';
 import { loadCampusUser, loginRequest, logoutRequest, registerRequest } from '../api/auth';
+import { forgetPhotoUrls } from '../api/desk';
 import { AuthContext } from './auth.context';
 
 /**
@@ -25,7 +26,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     // Sign-out anywhere (or an expired session) clears the user here.
     const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') setUser(null);
+      if (event === 'SIGNED_OUT') {
+        forgetPhotoUrls();
+        setUser(null);
+      }
       if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         // Defer: calling Supabase inside this callback can deadlock the client.
         setTimeout(() => {
@@ -39,8 +43,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
-  const login = async (email: string, password: string, guardLogin = false) => {
-    const loggedInUser = await loginRequest({ email, password, guardLogin });
+  const login = async (email: string, password: string) => {
+    const loggedInUser = await loginRequest({ email, password });
     setUser(loggedInUser);
     return loggedInUser;
   };

@@ -183,6 +183,7 @@ revoke execute on function campus_private.claimed_item(uuid), campus_private.is_
   from public, anon, authenticated;
 grant execute on function campus_private.claimed_item(uuid), campus_private.is_held_photo(text), campus_private.can_view_old_photo(text) to authenticated;
 
-select cron.unschedule('campus-expiry-sweep');
+-- The job may already be gone, and unscheduling a missing job is an error.
+select cron.unschedule(jobname) from cron.job where jobname = 'campus-expiry-sweep';
 
 notify pgrst, 'reload schema';

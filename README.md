@@ -1,5 +1,9 @@
 # Campus Lost & Found
 
+> **This is a prototype.** The people, items and requests on the
+> [live site](https://campus-lost-n-found-nu.vercel.app) are mock data for
+> testing. It is not in use by the college.
+
 The college holds every found item. A guard logs it at the desk, a student asks
 for what they lost, an admin checks who owns it, and the guard hands it over.
 Students never see items or each other's requests.
@@ -19,6 +23,40 @@ Storage, Realtime, Edge Functions, pgvector).
 The database enforces every rule. The person who approves a release can't be
 the one who logged the item, and every decision needs a written reason.
 
+## Mock accounts
+
+The local database starts with an account for every role. The password for all
+of them is `pict123`, and they exist only on your machine.
+
+| Role | Email |
+|---|---|
+| Principal | `principal@pict.edu` |
+| College admin | `admin@pict.edu` |
+| Guard | `guard@pict.edu`, `guard2@pict.edu` |
+| Student | `asha@pict.edu`, `rohan@pict.edu`, `priya@pict.edu` |
+
+The live site has the same roles under `@campus-mock.example`, with sample items
+and requests at each stage. Those passwords are not kept in this repository; ask
+the maintainer.
+
+### Try the workflow
+
+Use a separate browser profile for each person, so they can stay signed in.
+
+1. **Guard** logs a found item with a photo under Log item. Electronics and
+   wallets count as high value.
+2. **Student** asks for it at `/requests` in their own words, then answers the
+   questions.
+3. **Admin** opens the case at `/admin` and approves or rejects it, with a reason.
+4. **Principal** decides at `/principal` if the item is high value, if two
+   students ask for the same item, if the admin escalates it, or if a student
+   appeals a rejection.
+5. **Student** gets a pickup code once the request is approved.
+6. **Guard** enters the item tag and code under Hand over, checks the college ID
+   and gives the item back.
+
+Everything done on the live site stays in its permanent log, mock or not.
+
 ## Structure
 
 ```
@@ -26,7 +64,7 @@ supabase/
 ├── migrations/      campus schema, RLS + grants, rules as SQL functions, storage, pg_cron
 ├── functions/       Edge Functions: submit-request, embed-item (matching), assistant (chat helper)
 ├── tests/           rule, RLS and switchover tests against the local stack; matching/ tunes the threshold
-└── seed.sql         local-only demo staff: guard@, admin@ and principal@pict.edu (password pict123)
+└── seed.sql         local-only mock accounts for every role (see Mock accounts)
 
 frontend/src/
 ├── api/             Supabase client + one module per area
@@ -79,7 +117,7 @@ npm run dev                 # http://localhost:5173
 Local auth emails (confirmation, password reset) land in Mailpit at
 http://127.0.0.1:55324 while `supabase/.env` has `CAMPUS_SMTP_ENABLED=false` (copy `supabase/.env.example`; Redis keys go in `supabase/functions/.env`, see `supabase/functions/.env.example`)
 (required for `npm test` in `e2e/`). Set it to `true` with a `RESEND_API_KEY` to
-send real email through Resend instead, then `supabase stop && supabase start`. The demo staff accounts in `supabase/seed.sql` exist only locally.
+send real email through Resend instead, then `supabase stop && supabase start`. The mock accounts in `supabase/seed.sql` exist only locally.
 
 ## Staff access
 

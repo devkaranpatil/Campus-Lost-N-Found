@@ -1,5 +1,5 @@
 -- Local development only (runs on `supabase start` / `supabase db reset`,
--- never on the hosted project): one demo account per staff role, password pict123.
+-- never on the hosted project): mock accounts for every role, password pict123.
 do $$
 declare
   demo record;
@@ -8,7 +8,11 @@ begin
     select * from (values
       ('00000000-0000-4000-8000-00000000a001'::uuid, 'guard@pict.edu', 'PICT Guard Desk', 'GUARD'),
       ('00000000-0000-4000-8000-00000000a002'::uuid, 'admin@pict.edu', 'PICT Admin Office', 'ADMIN'),
-      ('00000000-0000-4000-8000-00000000a003'::uuid, 'principal@pict.edu', 'PICT Principal', 'PRINCIPAL')
+      ('00000000-0000-4000-8000-00000000a003'::uuid, 'principal@pict.edu', 'PICT Principal', 'PRINCIPAL'),
+      ('00000000-0000-4000-8000-00000000a004'::uuid, 'guard2@pict.edu', 'PICT Guard Two', 'GUARD'),
+      ('00000000-0000-4000-8000-00000000a005'::uuid, 'asha@pict.edu', 'Mock Asha', 'STUDENT'),
+      ('00000000-0000-4000-8000-00000000a006'::uuid, 'rohan@pict.edu', 'Mock Rohan', 'STUDENT'),
+      ('00000000-0000-4000-8000-00000000a007'::uuid, 'priya@pict.edu', 'Mock Priya', 'STUDENT')
     ) as accounts(id, email, name, role)
   loop
     continue when exists (select 1 from auth.users where email = demo.email);

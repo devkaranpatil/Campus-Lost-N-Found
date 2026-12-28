@@ -192,6 +192,6 @@ pool settings: 15 connections per user/database pair, 200 clients max
 
 ## Not yet on the Supabase version
 
-- **Email and push delivery of alerts.** The switches under Account are saved but nothing is sent yet. Alerts are created, shown in the app
+- **Email and push delivery of alerts.** Nothing is sent yet. The push switches under Account are saved; the email ones are hidden. Alerts are created, shown in the app
   and pushed live over Realtime (plus desktop notifications while the app is
   open). Sending them by email or Web Push needs a dispatcher Edge Function.

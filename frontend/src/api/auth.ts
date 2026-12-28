@@ -120,8 +120,6 @@ export const resetPasswordRequest = async (payload: { password: string; confirmP
 
 export interface AlertPreference {
   type: string;
-  emailAvailable: boolean;
-  email: boolean;
   push: boolean;
 }
 
@@ -132,7 +130,6 @@ const ALERT_TYPES: Record<UserRole, NotificationType[]> = {
   ADMIN: ['REVIEW_NEEDED', 'MESSAGE_RECEIVED'],
   PRINCIPAL: ['REVIEW_NEEDED', 'MESSAGE_RECEIVED', 'OVERSIGHT'],
 };
-const EMAIL_BY_DEFAULT = new Set<string>(['REQUEST_UPDATE', 'FINDER_RECEIPT', 'REVIEW_NEEDED', 'OVERSIGHT']);
 
 const currentUserId = async () => {
   const id = (await supabase.auth.getUser()).data.user?.id;
@@ -140,11 +137,9 @@ const currentUserId = async () => {
   return id;
 };
 
-const describePrefs = (profile: Pick<ProfileRow, 'role' | 'email_alerts' | 'push_alerts'>): AlertPreference[] =>
+const describePrefs = (profile: Pick<ProfileRow, 'role' | 'push_alerts'>): AlertPreference[] =>
   ALERT_TYPES[profile.role].map((type) => ({
     type,
-    emailAvailable: EMAIL_BY_DEFAULT.has(type),
-    email: EMAIL_BY_DEFAULT.has(type) && profile.email_alerts?.[type] !== false,
     push: profile.push_alerts?.[type] !== false,
   }));
 
@@ -169,21 +164,15 @@ export const changePasswordRequest = async (payload: { currentPassword: string; 
 };
 
 export const getAlertPreferencesRequest = async (): Promise<AlertPreference[]> => {
-  const row = check(await supabase.from('profiles').select('role, email_alerts, push_alerts').eq('id', await currentUserId()).single());
+  const row = check(await supabase.from('profiles').select('role, push_alerts').eq('id', await currentUserId()).single());
   return describePrefs(row as ProfileRow);
 };
 
-export const updateAlertPreferencesRequest = async (changes: {
-  email?: Record<string, boolean>;
-  push?: Record<string, boolean>;
-}): Promise<AlertPreference[]> => {
+export const updateAlertPreferencesRequest = async (push: Record<string, boolean>): Promise<AlertPreference[]> => {
   const id = await currentUserId();
-  const current = check(await supabase.from('profiles').select('role, email_alerts, push_alerts').eq('id', id).single()) as ProfileRow;
-  const next = {
-    email_alerts: { ...current.email_alerts, ...changes.email },
-    push_alerts: { ...current.push_alerts, ...changes.push },
-  };
-  const row = check(await supabase.from('profiles').update(next).eq('id', id).select('role, email_alerts, push_alerts').single());
+  const current = check(await supabase.from('profiles').select('role, push_alerts').eq('id', id).single()) as ProfileRow;
+  const next = { push_alerts: { ...current.push_alerts, ...push } };
+  const row = check(await supabase.from('profiles').update(next).eq('id', id).select('role, push_alerts').single());
   return describePrefs(row as ProfileRow);
 };
 

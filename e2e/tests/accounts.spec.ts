@@ -10,11 +10,11 @@ test('account settings: rename, alert preferences, change password', async ({ pa
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByText('Name updated.')).toBeVisible();
 
-  const emailToggle = page.getByLabel('Email: Something changes on a request');
-  await expect(emailToggle).toBeChecked();
-  await emailToggle.uncheck();
+  const pushToggle = page.getByLabel('Push: Something changes on a request');
+  await expect(pushToggle).toBeChecked();
+  await pushToggle.uncheck();
   await page.reload();
-  await expect(page.getByLabel('Email: Something changes on a request')).not.toBeChecked();
+  await expect(page.getByLabel('Push: Something changes on a request')).not.toBeChecked();
 
   await page.locator('#currentPassword').fill('password123');
   await page.locator('#newPassword').fill('changed-pass-1');

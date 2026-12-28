@@ -104,10 +104,10 @@ const Account = () => {
     }
   };
 
-  const togglePref = async (type: string, channel: 'email' | 'push', value: boolean) => {
-    setPrefs((current) => current.map((pref) => (pref.type === type ? { ...pref, [channel]: value } : pref)));
+  const togglePref = async (type: string, value: boolean) => {
+    setPrefs((current) => current.map((pref) => (pref.type === type ? { ...pref, push: value } : pref)));
     try {
-      setPrefs(await updateAlertPreferencesRequest({ [channel]: { [type]: value } }));
+      setPrefs(await updateAlertPreferencesRequest({ [type]: value }));
     } catch (err) {
       setPrefsError(getErrorMessage(err, 'Could not save that setting'));
     }
@@ -188,7 +188,7 @@ const Account = () => {
           <Status {...passwordStatus} />
         </Section>
 
-        <Section title="Alerts" description="Every alert always appears under Alerts in the app. Choose which ones also reach your inbox or this device.">
+        <Section title="Alerts" description="Every alert always appears under Alerts in the app. Once push alerts are set up, the ones you tick will also reach your devices.">
           <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm">
             <span className="min-w-0 flex-1 text-slate-700">
               {pushSupport === 'unsupported' && 'This browser does not support push notifications.'}
@@ -205,21 +205,14 @@ const Account = () => {
           {prefsError && <p className="mt-3 text-sm text-red-600">{prefsError}</p>}
           <table className="mt-4 w-full text-sm">
             <thead className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <tr><th className="py-2">When…</th><th className="w-20 py-2 text-center">Email</th><th className="w-20 py-2 text-center">Push</th></tr>
+              <tr><th className="py-2">When…</th><th className="w-20 py-2 text-center">Push</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {prefs.map((pref) => (
                 <tr key={pref.type}>
                   <td className="py-2 text-slate-800">{ALERT_LABELS[pref.type] || pref.type}</td>
                   <td className="py-2 text-center">
-                    {pref.emailAvailable ? (
-                      <input type="checkbox" aria-label={`Email: ${ALERT_LABELS[pref.type] || pref.type}`} checked={pref.email} onChange={(event) => void togglePref(pref.type, 'email', event.target.checked)} />
-                    ) : (
-                      <span className="text-xs text-slate-400" title="Not emailed">—</span>
-                    )}
-                  </td>
-                  <td className="py-2 text-center">
-                    <input type="checkbox" aria-label={`Push: ${ALERT_LABELS[pref.type] || pref.type}`} checked={pref.push} onChange={(event) => void togglePref(pref.type, 'push', event.target.checked)} />
+                    <input type="checkbox" aria-label={`Push: ${ALERT_LABELS[pref.type] || pref.type}`} checked={pref.push} onChange={(event) => void togglePref(pref.type, event.target.checked)} />
                   </td>
                 </tr>
               ))}

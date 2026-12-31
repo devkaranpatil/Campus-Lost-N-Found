@@ -1,6 +1,6 @@
-import type { caseState } from '../../custody/states';
+import type { Tone } from '../../custody/states';
 
-/** A coloured label for a request or item state. */
-const StateBadge = ({ label, tone }: ReturnType<typeof caseState>) => <span className={`status-badge status-badge--${tone}`}>{label}</span>;
+/** A state in words. Blue means ready to go, red means a problem, grey means finished. */
+const StateBadge = ({ label, tone }: { label: string; tone: Tone }) => <span className={`state state--${tone}`}>{label}</span>;
 
 export default StateBadge;

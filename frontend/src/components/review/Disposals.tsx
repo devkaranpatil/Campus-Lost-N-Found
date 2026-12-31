@@ -8,6 +8,7 @@ import Button from '../common/Button';
 import EmptyState from '../common/EmptyState';
 import LoadState from '../common/LoadState';
 import ReasonDialog from '../common/ReasonDialog';
+import StateBadge from '../common/StateBadge';
 
 const Disposals = ({ canDecide = false }: { canDecide?: boolean }) => {
   const { data, error, loading, reload } = useLoad(getDisposals);
@@ -20,7 +21,7 @@ const Disposals = ({ canDecide = false }: { canDecide?: boolean }) => {
             <li key={disposal.id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-semibold text-slate-950">Item {disposal.item?.tag}: {disposal.item?.title}</h2>
-                <span className={`status-badge status-badge--${disposal.approved === null ? 'claimed' : disposal.approved ? 'open' : 'rejected'}`}>{disposal.approved === null ? 'Waiting for the principal' : disposal.approved ? 'Approved' : 'Refused'}</span>
+                {disposal.approved === null ? <StateBadge label="Waiting for the principal" tone="open" /> : <StateBadge label={disposal.approved ? 'Approved' : 'Refused'} tone="closed" />}
               </div>
               <p className="mt-2 text-sm text-slate-700">{disposal.outcome === 'DONATED' ? 'Donate to' : 'Dispose of through'} {disposal.recipient}</p>
               <p className="mt-1 text-sm text-slate-600">{disposal.item && `Held since ${formatDate(disposal.item.received_at)}. `}Proposed by {disposal.proposer?.name ?? 'someone who has left'}, {formatDateTime(disposal.proposed_at)}: {disposal.reason}</p>

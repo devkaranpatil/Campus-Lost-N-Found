@@ -11,6 +11,7 @@ test('a guard asks for a correction and an admin approves it', async ({ browser 
   const { tag } = await logItem('Gita', BOTTLE);
   const guard = await openAs(browser, 'Gita', 'GUARD', true);
   await guard.goto('/desk?tab=items');
+  await guard.getByTestId(`item-${tag}`).locator('summary').click();
   await guard.getByTestId(`item-${tag}`).getByRole('button', { name: 'Ask for a correction' }).click();
   await guard.locator('#fix-title').fill('Steel flask');
   await giveReason(guard, 'Ask for correction', 'It is a flask');
@@ -47,6 +48,7 @@ test('a stock count finds a missing item and the principal restores it', async (
   const principal = await openAs(browser, 'Pavan', 'PRINCIPAL');
   await principal.goto('/principal?tab=items');
   await principal.getByLabel('Which items').selectOption('MISSING');
+  await principal.getByTestId(`item-${tag}`).locator('summary').click();
   await principal.getByTestId(`item-${tag}`).getByRole('button', { name: 'It was found' }).click();
   await giveReason(principal, 'Restore', 'Behind the shelf');
   await principal.getByLabel('Which items').selectOption('AT_DESK');

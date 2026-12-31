@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import Button from '../components/common/Button';
 import MeaningDemo from '../components/home/MeaningDemo';
 import ReturnStory from '../components/home/ReturnStory';
 import ReceiptCheck from '../components/requests/ReceiptCheck';
@@ -32,15 +31,17 @@ const Home = () => {
   return (
     <main className="home">
       <section className="home-hero">
-        <div>
-          <h1>Lost something on campus? <span>Let’s get it back.</span></h1>
-          <p>Found items are kept safely at the PICT guard desk. Describe yours, prove it is yours, and collect it with your college ID.</p>
-          <div className="home-actions">
-            <Link to={target}><Button>{label}</Button></Link>
-            <Link to="/#how-it-works"><Button variant="secondary">See how it works</Button></Link>
+        <div className="home-hero-inner">
+          <div>
+            <h1>Lost something on campus? <span>Let’s get it back.</span></h1>
+            <p>Found items are kept safely at the PICT guard desk. Describe yours, prove it is yours, and collect it with your college ID.</p>
+            <div className="home-actions">
+              <Link to={target} className="hero-cta">{label}</Link>
+              <Link to="/#how-it-works" className="hero-more">See how it works</Link>
+            </div>
           </div>
+          <ReturnStory />
         </div>
-        <ReturnStory />
       </section>
 
       <section id="how-it-works" aria-labelledby="how-title">
@@ -55,7 +56,7 @@ const Home = () => {
       <section id="features" aria-labelledby="features-title">
         <h2 id="features-title">Fair to the owner, hard to cheat</h2>
         <div className="features">
-          <article className="feature feature--meaning on-deep">
+          <article className="feature feature--meaning">
             <h3>It understands what you mean</h3>
             <p>You don’t have to guess the guard’s words. Pick what a student wrote:</p>
             <MeaningDemo />

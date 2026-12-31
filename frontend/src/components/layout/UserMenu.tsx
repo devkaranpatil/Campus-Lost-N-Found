@@ -8,7 +8,7 @@ import Icon from '../common/Icon';
 export const initialsOf = (name: string) =>
   name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
 
-/** The person's name at the foot of the left panel: settings and log out. */
+/** The person's name, at the foot of the left panel or in the site header: settings and log out. */
 const UserMenu = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();

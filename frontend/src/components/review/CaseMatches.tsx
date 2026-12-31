@@ -1,6 +1,7 @@
 import { itemState } from '../../custody/states';
 import type { Case, CaseMatch } from '../../types/custody';
 import Button from '../common/Button';
+import HighValueTag from '../common/HighValueTag';
 import PrivatePhotos from '../common/PrivatePhotos';
 import StateBadge from '../common/StateBadge';
 
@@ -25,8 +26,8 @@ const CaseMatches = ({ data, selected, onSelect, onRuleOut }: CaseMatchesProps) 
             <div className="flex flex-wrap items-center gap-2">
               <strong className="break-words text-slate-950">{item.tag} · {item.title}</strong>
               <StateBadge {...itemState(item.state)} />
-              {item.high_value && <span className="status-badge status-badge--lost">High value</span>}
-              {out && <span className="status-badge status-badge--returned">Ruled out</span>}
+              {item.high_value && <HighValueTag />}
+              {out && <StateBadge label="Ruled out" tone="closed" />}
             </div>
             {match.finder_is_student && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This student handed this item in. Ask why they are now claiming it.</p>}
             <div className="mt-3"><PrivatePhotos photos={match.photos} alt={item.title} /></div>

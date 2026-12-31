@@ -6,31 +6,31 @@ export type CaseState = Exclude<RequestState, 'BEING_CHECKED'> | 'ADMIN_REVIEW' 
 export const ITEM_STATES = ['HELD', 'RESERVED', 'RETURNED', 'DISPOSAL_PROPOSED', 'DISPOSED', 'MISSING'] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
 
-type Tone = 'open' | 'claimed' | 'returned' | 'rejected' | 'found';
+export type Tone = 'open' | 'ready' | 'closed' | 'problem';
 interface Shown { label: string; tone: Tone }
 
 const REQUESTS: Record<RequestState, Shown & { message: string }> = {
-  NOT_AT_DESK: { label: 'Not at the desk', tone: 'returned', message: "Not at the desk. We'll tell you if that changes." },
-  QUESTIONS: { label: 'Answer questions', tone: 'claimed', message: 'Verification started. Answer a few questions about your item.' },
-  BEING_CHECKED: { label: 'Being checked', tone: 'found', message: 'The college is checking your answers. An admin may ask more here.' },
-  APPROVED: { label: 'Ready to collect', tone: 'open', message: 'Approved. Bring your college ID and pickup code to the guard desk.' },
-  COLLECTED: { label: 'Collected', tone: 'returned', message: "This item was handed over. If that wasn't you, tell the college at once." },
-  REJECTED: { label: 'Not approved', tone: 'rejected', message: 'The college did not approve this request. The reason is below.' },
-  WITHDRAWN: { label: 'Withdrawn', tone: 'returned', message: 'This request is closed. You can send a new one at any time.' },
-  EXPIRED: { label: 'Closed', tone: 'returned', message: 'This request closed because its time ran out. You can send a new one.' },
+  NOT_AT_DESK: { label: 'Not at the desk', tone: 'open', message: "Not at the desk. We'll tell you if that changes." },
+  QUESTIONS: { label: 'Answer questions', tone: 'open', message: 'Verification started. Answer a few questions about your item.' },
+  BEING_CHECKED: { label: 'Being checked', tone: 'open', message: 'The college is checking your answers. An admin may ask more here.' },
+  APPROVED: { label: 'Ready to collect', tone: 'ready', message: 'Approved. Bring your college ID and pickup code to the guard desk.' },
+  COLLECTED: { label: 'Collected', tone: 'closed', message: "This item was handed over. If that wasn't you, tell the college at once." },
+  REJECTED: { label: 'Not approved', tone: 'problem', message: 'The college did not approve this request. The reason is below.' },
+  WITHDRAWN: { label: 'Withdrawn', tone: 'closed', message: 'This request is closed. You can send a new one at any time.' },
+  EXPIRED: { label: 'Closed', tone: 'closed', message: 'This request closed because its time ran out. You can send a new one.' },
 };
 const CASES: Record<CaseState, Shown> = {
   ...REQUESTS,
-  ADMIN_REVIEW: { label: 'With an admin', tone: 'claimed' },
-  PRINCIPAL_REVIEW: { label: 'With the principal', tone: 'found' },
+  ADMIN_REVIEW: { label: 'With an admin', tone: 'open' },
+  PRINCIPAL_REVIEW: { label: 'With the principal', tone: 'open' },
 };
 const ITEMS: Record<ItemState, Shown> = {
   HELD: { label: 'At the desk', tone: 'open' },
-  RESERVED: { label: 'Approved for a student', tone: 'claimed' },
-  RETURNED: { label: 'Handed over', tone: 'returned' },
-  DISPOSAL_PROPOSED: { label: 'Disposal proposed', tone: 'claimed' },
-  DISPOSED: { label: 'Disposed of', tone: 'returned' },
-  MISSING: { label: 'Missing', tone: 'rejected' },
+  RESERVED: { label: 'Approved for a student', tone: 'ready' },
+  RETURNED: { label: 'Handed over', tone: 'closed' },
+  DISPOSAL_PROPOSED: { label: 'Disposal proposed', tone: 'open' },
+  DISPOSED: { label: 'Disposed of', tone: 'closed' },
+  MISSING: { label: 'Missing', tone: 'problem' },
 };
 
 export const requestState = (state: RequestState) => REQUESTS[state];

@@ -241,3 +241,8 @@ See [DEPLOY.md](DEPLOY.md).
   sees the copy sent with each request.
 - Suspending or leaving changes campus data only. The Supabase login itself stays,
   so it no longer opens any campus records but is not deleted.
+
+## Licence
+
+[MIT](LICENSE). You may use, change and share this code if you keep the copyright
+notice.

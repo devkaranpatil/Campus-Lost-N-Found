@@ -59,6 +59,8 @@ test('the principal checks and exports the log, and manages roles', async ({ pag
   await page.goto('/principal?tab=people');
   await page.getByLabel('Search by name or email').fill(emailFor('Newguard'));
   const person = page.getByTestId(`person-${emailFor('Newguard')}`);
+  // Wait for the search: the list it replaces takes an open dialog with it.
+  await expect(page.getByTestId(/^person-/)).toHaveCount(1);
   await person.getByRole('button', { name: 'Change role' }).click();
   await page.getByLabel('New role').selectOption('GUARD');
   await giveReason(page, 'Change role', 'Joined the desk today');
@@ -78,6 +80,7 @@ test('an admin suspends a student, who can sign in but not ask', async ({ browse
   const admin = await openAs(browser, 'Amar', 'ADMIN');
   await admin.goto('/admin?tab=students');
   await admin.getByLabel('Search by name or email').fill(emailFor('Rohan'));
+  await expect(admin.getByTestId(/^person-/)).toHaveCount(1);
   await admin.getByTestId(`person-${emailFor('Rohan')}`).getByRole('button', { name: 'Suspend' }).click();
   await giveReason(admin, 'Suspend', 'Repeated false requests');
   await expect(admin.getByTestId(`person-${emailFor('Rohan')}`)).toContainText('Suspended');

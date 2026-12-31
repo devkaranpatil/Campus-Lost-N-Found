@@ -97,6 +97,8 @@ test('a student can leave, and the login no longer opens their records', async (
 test('forgot password and an invalid verification link', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The sign-in page has an #email too, so wait until it is gone.
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   await page.locator('#email').fill('nobody@e2e.test');
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText(/If an account exists for that email/)).toBeVisible();

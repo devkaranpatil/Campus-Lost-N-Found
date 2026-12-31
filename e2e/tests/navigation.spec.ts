@@ -6,11 +6,10 @@ test('visitors see no items, can switch theme, and old links lead somewhere sens
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Lost something on campus/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Check a receipt' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Account and theme' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Create free account' })).toBeVisible();
-  const next = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'Light' : 'Dark';
-  await page.getByRole('menuitemradio', { name: next }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', next.toLowerCase());
+  await expect(page.getByRole('link', { name: 'Get started' })).toBeVisible();
+  const next = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'light' : 'dark';
+  await page.getByRole('button', { name: `Use the ${next} theme` }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', next);
 
   await page.goto('/browse');
   await expect(page.getByText("This page isn't on the map")).toBeVisible();
@@ -28,21 +27,54 @@ test('each role lands on its own page and is kept out of the others', async ({ b
   const guard = await openAs(browser, 'Navguard', 'GUARD');
   await guard.goto('/admin');
   await expect(guard).toHaveURL(/\/desk$/);
+  // The panel holds every page, and marks the open one.
+  await guard.getByRole('link', { name: 'Items held' }).click();
+  await expect(guard).toHaveURL(/tab=items$/);
+  await expect(guard.locator('.sidebar-link--active')).toHaveText('Items held');
+  await expect(guard.getByRole('heading', { level: 1, name: 'Items held' })).toBeVisible();
 });
 
-test('the chat helper fills in the Ask form and shows no items', async ({ page }) => {
+test('a plain description fills in the Ask form and shows no items', async ({ page }) => {
   await signIn(page, 'Seeker');
-  await page.getByRole('button', { name: 'Open the lost and found helper' }).click();
-  const helper = page.getByRole('dialog', { name: 'Lost and found helper' });
-  await helper.getByLabel('Describe the item').fill('I lost my grey casio calculator in the library yesterday');
-  await helper.getByRole('button', { name: 'Send' }).click();
-  await helper.getByRole('button', { name: 'Fill in the form with these details' }).click();
-  await expect(page).toHaveURL(/\/ask$/);
+  await page.goto('/ask');
+  await page.getByLabel('Describe the item').fill('I lost my grey casio calculator in the library yesterday');
+  await page.getByRole('button', { name: 'Fill in the form' }).click();
   await expect(page.locator('#title')).toHaveValue(/casio calculator/i);
   await expect(page.locator('#building')).toHaveValue('A2');
   await expect(page.locator('#floor')).toHaveValue('1');
   await expect(page.locator('#area option:checked')).toHaveText('Library');
   await expect(page.locator('#category')).toHaveValue('Electronics');
+});
+
+test('on a phone, the pages that do not fit the bottom bar are under More', async ({ browser }) => {
+  const admin = await openAs(browser, 'Phoneadmin', 'ADMIN', true);
+  await admin.getByRole('button', { name: 'More' }).click();
+  await admin.getByRole('navigation', { name: 'More pages' }).getByRole('link', { name: 'Stock count' }).click();
+  await expect(admin).toHaveURL(/tab=count$/);
+  await expect(admin.getByRole('navigation', { name: 'More pages' })).toHaveCount(0);
+});
+
+test('signing in plays the logo animation once, and never with less motion', async ({ page, browser }) => {
+  // Counts covers as they appear, because one lasts under a second.
+  const count = () => {
+    const seen = window as unknown as { covers: number };
+    seen.covers = 0;
+    new MutationObserver((changes) => changes.forEach((change) => change.addedNodes.forEach((node) => { if (node instanceof Element && node.matches('.signin-cover')) seen.covers += 1; }))).observe(document, { childList: true, subtree: true });
+  };
+  const covers = (on: typeof page) => on.evaluate(() => (window as unknown as { covers: number }).covers);
+  await page.addInitScript(count);
+  await signIn(page, 'Animated');
+  await expect(page.locator('.signin-cover')).toHaveCount(0);
+  expect(await covers(page)).toBe(1);
+  await page.reload();
+  await expect(page.locator('.sidebar')).toBeVisible();
+  expect(await covers(page)).toBe(0);
+
+  const calm = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
+  await calm.addInitScript(count);
+  await signIn(calm, 'Animated');
+  await expect(calm.locator('.sidebar')).toBeVisible();
+  expect(await covers(calm)).toBe(0);
 });
 
 test('reports from the old app stay readable to the person who made them', async ({ browser }) => {

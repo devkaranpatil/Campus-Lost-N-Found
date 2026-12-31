@@ -22,15 +22,15 @@ const Requests = () => {
   return (
     <main className="app-page">
       <section className="page-frame">
-        <PageHeader kicker="My requests" title={`Hello, ${user?.name.split(' ')[0] ?? 'there'}`} subtitle="Everything you have asked the guard desk about, and what happens next." actions={ask} />
+        <PageHeader title={`Hello, ${user?.name.split(' ')[0] ?? 'there'}`} subtitle="Everything you have asked the guard desk about, and what happens next." actions={ask} />
         <LoadState loading={loading} error={error} onRetry={() => void reload()}>
           {data?.length ? (
-            <ul className="space-y-3">
+            <ul className="list-panel">
               {sortRequests(data).map((request) => {
                 const shown = requestState(request.state);
                 return (
                   <li key={request.id}>
-                    <Link to={`/requests/${request.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-900">
+                    <Link to={`/requests/${request.id}`} className="list-row">
                       <span className="min-w-0 flex-1 basis-60">
                         <strong className="block break-words text-slate-950">{request.title}</strong>
                         <span className="mt-1 block text-sm text-slate-500">Lost {formatDate(request.lost_on)} · {request.location}</span>

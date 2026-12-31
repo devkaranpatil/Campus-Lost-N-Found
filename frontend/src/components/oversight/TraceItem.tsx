@@ -20,7 +20,7 @@ const TraceItem = () => {
   const search = (event: FormEvent) => { event.preventDefault(); setParams({ tab: 'trace', tag: typed.trim() }); };
   return (
     <div className="space-y-5">
-      <Panel title="Trace an item" note="Everything recorded about it, with names, times and reasons.">
+      <Panel note="Everything recorded about it, with names, times and reasons.">
         <form onSubmit={search} className="flex flex-wrap items-end gap-3">
           <div className="form-field min-w-0 flex-1 basis-40"><label htmlFor="trace-tag">Item tag</label><input id="trace-tag" inputMode="numeric" pattern="[0-9]+" title="The number on the label" required maxLength={12} value={typed} onChange={(event) => setTyped(event.target.value)} /></div>
           <Button type="submit">Trace</Button>

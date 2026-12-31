@@ -28,7 +28,7 @@ const toUser = (profile: ProfileRow): User => ({
 
 /**
  * The campus profile of the signed-in Supabase user. Auth is shared with
- * another app, so someone with an existing login joins CampusFind the first
+ * another app, so someone with an existing login joins Refound the first
  * time they sign in here.
  */
 export const loadCampusUser = async (): Promise<User | null> => {
@@ -181,13 +181,13 @@ export const downloadMyDataRequest = async (): Promise<void> => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'campusfind-my-data.json';
+  link.download = 'refound-my-data.json';
   link.click();
   URL.revokeObjectURL(link.href);
 };
 
 /**
- * Leaves CampusFind. The college keeps the records of requests and handovers;
+ * Leaves Refound. The college keeps the records of requests and handovers;
  * the login itself is shared with another app, so it stays.
  */
 export const deleteAccountRequest = async (password: string): Promise<void> => {

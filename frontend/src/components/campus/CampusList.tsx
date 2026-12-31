@@ -123,7 +123,7 @@ const CampusList = ({ buildings, index, selection, onSelect }: CampusListProps) 
       </ul>
       {(notSure.total > 0 || index.unplaced.total > 0) && (
         <div className="mt-2 border-t border-slate-200 pt-2">
-          <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Not on the model</p>
+          <p className="px-3 pb-1 text-xs font-semibold text-slate-500">Not on the model</p>
           <ul className="space-y-1">
             {notSure.total > 0 && (
               <li>

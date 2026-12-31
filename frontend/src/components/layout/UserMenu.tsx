@@ -1,27 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../../hooks/useAuth';
-import { useTheme } from '../../hooks/useTheme';
-import { homeFor, roleLabel } from '../../custody/roles';
+import { roleLabel } from '../../custody/roles';
 import Icon from '../common/Icon';
 
-interface UserMenuProps {
-  /** Opens upward from the sidebar foot, downward from a top bar. */
-  placement?: 'up' | 'down';
-  /** Shows the name beside the avatar (desktop sidebar). */
-  showName?: boolean;
-}
-
-const initialsOf = (name: string) =>
+export const initialsOf = (name: string) =>
   name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
 
-/** The account button: theme, profile and sign-in/out live behind the user icon. */
-const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
+/** The person's name at the foot of the left panel: settings and log out. */
+const UserMenu = () => {
   const { user, logout } = useAuth();
-  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
-  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -49,89 +39,31 @@ const UserMenu = ({ placement = 'down', showName = false }: UserMenuProps) => {
     navigate('/');
   };
 
-  const fromY = placement === 'up' ? 8 : -8;
+  if (!user) return null;
 
   return (
-    <div className={`user-menu user-menu--${placement}`} ref={rootRef}>
-      <button
-        type="button"
-        className={`user-menu-trigger ${showName ? 'user-menu-trigger--wide' : ''}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={menuId}
-        aria-label={user ? `Account menu for ${user.name}` : 'Account and theme'}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span className="avatar">{user ? initialsOf(user.name) : <Icon name="user" size={17} />}</span>
-        {showName && user && (
-          <span className="user-menu-who">
-            <strong>{user.name}</strong>
-            <small>{roleLabel(user.role)}</small>
-          </span>
-        )}
-        {showName && <Icon name="chevron-down" size={15} />}
+    <div className="user-menu" ref={rootRef}>
+      <button type="button" className="user-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} aria-label={`Account menu for ${user.name}`} onClick={() => setOpen((current) => !current)}>
+        <span className="avatar">{initialsOf(user.name)}</span>
+        <span className="user-menu-who">
+          <strong>{user.name}</strong>
+          <small>{roleLabel(user.role)}</small>
+        </span>
+        <Icon name="chevron-down" size={16} />
       </button>
-
       <AnimatePresence>
         {open && (
           <motion.div
-            id={menuId}
-            role="menu"
-            className="user-menu-panel"
-            initial={{ opacity: 0, y: reduceMotion ? 0 : fromY, scale: reduceMotion ? 1 : 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: reduceMotion ? 0 : fromY / 2, scale: reduceMotion ? 1 : 0.98, transition: { duration: 0.12 } }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            id={menuId} role="menu" className="user-menu-panel"
+            initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
-            {user ? (
-              <div className="user-menu-head">
-                <strong>{user.name}</strong>
-                <small>{user.email}</small>
-              </div>
-            ) : (
-              <div className="user-menu-head">
-                <strong>Welcome to CampusFind</strong>
-                <small>Sign in with your PICT email to ask about a lost item.</small>
-              </div>
-            )}
-
-            <div className="user-menu-theme" role="group" aria-label="Theme">
-              {(['light', 'dark'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={theme === option}
-                  className={theme === option ? 'is-active' : ''}
-                  onClick={() => setTheme(option)}
-                >
-                  {theme === option && (
-                    <motion.span layoutId={`${menuId}-theme`} className="user-menu-theme-pill" transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.16, 1, 0.3, 1] }} />
-                  )}
-                  <Icon name={option === 'light' ? 'sun' : 'moon'} size={15} />
-                  <span>{option === 'light' ? 'Light' : 'Dark'}</span>
-                </button>
-              ))}
-            </div>
-
+            <div className="user-menu-head"><strong>{user.name}</strong><small>{user.email}</small></div>
             <div className="user-menu-links">
-              {user ? (
-                <>
-                  <Link role="menuitem" to={homeFor(user.role)} onClick={close}>
-                    <Icon name={user.role === 'STUDENT' ? 'clipboard' : 'shield'} size={16} />
-                    {user.role === 'STUDENT' ? 'My requests' : roleLabel(user.role)}
-                  </Link>
-                  <Link role="menuitem" to="/account" onClick={close}><Icon name="settings" size={16} /> Profile &amp; settings</Link>
-                  <button role="menuitem" type="button" className="user-menu-danger" onClick={() => void handleLogout()}>
-                    <Icon name="log-out" size={16} /> Log out
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link role="menuitem" to="/login" onClick={close}><Icon name="key" size={16} /> Sign in</Link>
-                  <Link role="menuitem" to="/register" onClick={close} className="user-menu-primary"><Icon name="plus" size={16} /> Create free account</Link>
-                </>
-              )}
+              <Link role="menuitem" to="/account" onClick={close}><Icon name="settings" size={18} /> Settings</Link>
+              <Link role="menuitem" to="/account?tab=appearance" onClick={close}><Icon name="moon" size={18} /> Appearance</Link>
+              <Link role="menuitem" to="/account?tab=help" onClick={close}><Icon name="help" size={18} /> Help</Link>
+              <button role="menuitem" type="button" className="user-menu-danger" onClick={() => void handleLogout()}><Icon name="log-out" size={18} /> Log out</button>
             </div>
           </motion.div>
         )}

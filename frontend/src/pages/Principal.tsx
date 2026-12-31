@@ -1,5 +1,4 @@
 import PageHeader from '../components/common/PageHeader';
-import Tabs from '../components/common/Tabs';
 import HighValueButton from '../components/desk/HighValueButton';
 import ItemList from '../components/desk/ItemList';
 import HighValueList from '../components/oversight/HighValueList';
@@ -30,12 +29,11 @@ type PrincipalTab = (typeof TABS)[number]['id'];
 
 const Principal = () => {
   const { user } = useAuth();
-  const [tab, setTab] = useTab<PrincipalTab>(TABS.map((entry) => entry.id));
+  const [tab] = useTab<PrincipalTab>(TABS.map((entry) => entry.id));
   return (
     <main className="app-page">
       <section className="page-frame">
-        <PageHeader kicker="Principal" title={TABS.find((entry) => entry.id === tab)!.label} />
-        <Tabs label="Principal" tabs={TABS} current={tab} onChange={setTab} />
+        <PageHeader title={TABS.find((entry) => entry.id === tab)!.label} />
         {tab === 'cases' && <Queue basePath="/principal" order={['PRINCIPAL_REVIEW', 'APPROVED', 'ADMIN_REVIEW']} />}
         {tab === 'disposals' && <Disposals canDecide />}
         {tab === 'flags' && <RedFlags />}

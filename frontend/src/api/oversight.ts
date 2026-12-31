@@ -25,9 +25,10 @@ export const getRedFlags = async () => check(await supabase.rpc('red_flags')) as
 export const traceItem = async (tag: number) => check(await supabase.rpc('trace_item', { item_tag: tag })) as ItemTrace | null;
 
 export const LOG_PAGE = 50;
-export interface LogQuery { page: number; role?: string; targetId?: string }
-export const getLog = async ({ page, role, targetId }: LogQuery) => {
+export interface LogQuery { page: number; role?: string; targetId?: string; /** Also list who opened which case. */ withViews?: boolean }
+export const getLog = async ({ page, role, targetId, withViews }: LogQuery) => {
   let query = supabase.from('audit_events').select('*', { count: 'exact' });
+  if (!withViews) query = query.neq('action', 'CASE_OPENED');
   if (role) query = query.eq('actor_role', role);
   if (targetId) query = query.or(`target_id.eq.${targetId},actor_id.eq.${targetId}`);
   const from = (page - 1) * LOG_PAGE;

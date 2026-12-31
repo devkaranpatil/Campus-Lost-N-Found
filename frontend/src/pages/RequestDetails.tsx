@@ -47,7 +47,7 @@ const RequestDetails = () => {
         <LoadState loading={loading} error={error} onRetry={() => void reload()}>
           {request && shown && (
             <>
-              <PageHeader kicker={request.category} title={request.title} subtitle={`Lost ${formatDate(request.lost_on)} · ${request.location}`} actions={<StateBadge {...shown} />} />
+              <PageHeader title={request.title} subtitle={`${request.category}, lost ${formatDate(request.lost_on)} · ${request.location}`} actions={<StateBadge {...shown} />} />
               <div className="space-y-5">
                 <Panel>
                   <p className="text-slate-900" role="status">{shown.message}</p>

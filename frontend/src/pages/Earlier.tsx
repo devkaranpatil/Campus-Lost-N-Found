@@ -95,7 +95,7 @@ const Earlier = () => {
   return (
     <main className="app-page">
       <section className="page-frame max-w-4xl">
-        <PageHeader kicker="Archive" title="Earlier reports" subtitle="From before the college kept every found item at the guard desk. These are read-only." />
+        <PageHeader title="Earlier reports" subtitle="From before the college kept every found item at the guard desk. These are read-only." />
         {reviewer && <Tabs label="Archive" tabs={TABS} current={tab} onChange={setTab} />}
         {tab === 'reports' ? <><OldReports /><HeldClaims /></> : <OldActions />}
       </section>

@@ -13,6 +13,11 @@ export type IconName =
   | 'close'
   | 'dashboard'
   | 'file'
+  | 'flag'
+  | 'help'
+  | 'history'
+  | 'pencil'
+  | 'trash'
   | 'filter'
   | 'home'
   | 'key'
@@ -50,6 +55,11 @@ const paths: Record<IconName, ReactNode> = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
   dashboard: <><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /></>,
   file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" /><path d="M14 2v6h6M8 13h8M8 17h6" /></>,
+  flag: <path d="M5 21V4h12l-2 4.5L17 13H5" />,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2-2.5 3.8M12 17.2v.1" /></>,
+  history: <><path d="M3.5 9A9 9 0 1 1 3 12" /><path d="M3 4v5h5M12 7.5V12l3 2" /></>,
+  pencil: <path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19 4 20Z" />,
+  trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6" />,
   filter: <path d="M4 5h16M7 12h10m-7 7h4" />,
   home: <><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10Z" /><path d="M9 22v-7h6v7" /></>,
   key: <><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8m-2 0h3v3m-6 3 3 3" /></>,

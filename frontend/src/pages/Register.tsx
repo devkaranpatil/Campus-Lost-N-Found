@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import FormInput from '../components/common/FormInput';
 import Button from '../components/common/Button';
-import Logo from '../components/common/Logo';
-import Icon from '../components/common/Icon';
+import AuthStory from '../components/layout/AuthStory';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 const Register = () => {
@@ -39,21 +38,11 @@ const Register = () => {
 
   return (
     <main className="auth-page">
-      <section className="auth-story">
-        <Link to="/" className="auth-brand"><Logo size={20} className="auth-brand-mark" /><b>Campus<span>Find</span></b></Link>
-        <p className="auth-eyebrow">PICT LOST &amp; FOUND</p>
-        <h1>One campus.<br /><em>More returns.</em></h1>
-        <p className="auth-copy">Every found item goes to the guard desk, where the college checks who it belongs to.</p>
-        <div className="auth-trust"><Icon name="shield" size={15} /><span>Built for PICT students, staff, and campus security.</span></div>
-      </section>
+      <AuthStory title="Lost it? Start here." copy="Every found item goes to the guard desk, where the college checks who it belongs to." />
 
       <section className="auth-form-panel">
-        <div className="auth-tabs">
-          <Link to="/login">Sign in</Link>
-          <Link to="/register" className="auth-tab--active">Create account</Link>
-        </div>
         <div className="auth-form-heading">
-          <h2>Join your campus</h2>
+          <h2>Create your account</h2>
           <p>Use your PICT email to ask about lost items and keep receipts for items you hand in.</p>
         </div>
 

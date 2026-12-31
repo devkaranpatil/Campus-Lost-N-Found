@@ -52,9 +52,9 @@ const Conversation = ({ messages, viewer, onSend, closedNote }: ConversationProp
             : viewer === 'STUDENT' && mine ? 'You' : `${message.sender_name} (${SENDERS[message.sender_kind]})`;
           return (
             <li key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${mine ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800'}`}>
+              <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${mine ? 'bg-slate-900 text-white' : viewer === 'STAFF' && message.sender_kind === 'STUDENT' ? 'bg-blue-50 text-slate-900' : 'bg-slate-100 text-slate-800'}`}>
                 <p className="whitespace-pre-wrap break-words">{message.body}</p>
-                <p className="mt-1 text-[11px] opacity-75">{who} · {formatDateTime(message.created_at)}</p>
+                <p className="mt-1 text-xs opacity-80">{who} · {formatDateTime(message.created_at)}</p>
               </div>
             </li>
           );

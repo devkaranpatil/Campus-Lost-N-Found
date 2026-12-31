@@ -80,43 +80,32 @@ const CasePage = ({ level }: { level: 'ADMIN' | 'PRINCIPAL' }) => {
         <LoadState loading={loading} error={error} onRetry={() => void reload()}>
           {data && request && (
             <>
-              <PageHeader kicker={request.category} title={request.title} subtitle={`Lost ${formatDate(request.lost_on)} · ${request.location} · asked ${formatDateTime(request.created_at)}`} actions={<StateBadge {...caseState(request.state)} />} />
+              <PageHeader title={request.title} subtitle={`${request.category}, lost ${formatDate(request.lost_on)} · ${request.location} · asked ${formatDateTime(request.created_at)}`} actions={<StateBadge {...caseState(request.state)} />} />
               {request.principal_because && <p className="mb-5 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Why the principal decides: {request.principal_because}</p>}
               {data.code_locked && <p className="app-error mb-5" role="alert">The pickup code is locked after too many wrong tries. {admin ? 'Speak to the student, then issue a new code.' : 'An admin can issue a new code.'}</p>}
+              <Panel className="mb-5">
+                <dl className="facts">
+                  <div><dt>Student</dt><dd>{request.student_name}</dd></div>
+                  <div><dt>Roll number</dt><dd>{request.roll_number}</dd></div>
+                  <div><dt>Contact</dt><dd>{request.contact_number}</dd></div>
+                  <div><dt>Requests so far</dt><dd>{data.student.requests}, {data.student.rejected} rejected</dd></div>
+                </dl>
+              </Panel>
               <div className="grid items-start gap-5 lg:grid-cols-2">
                 <div className="space-y-5">
-                  <Panel title="The student">
-                    <dl className="grid grid-cols-2 gap-3 text-sm">
-                      <div><dt className="text-slate-500">Name</dt><dd className="font-semibold text-slate-950">{request.student_name}</dd></div>
-                      <div><dt className="text-slate-500">Roll number</dt><dd className="font-semibold text-slate-950">{request.roll_number}</dd></div>
-                      <div><dt className="text-slate-500">Contact</dt><dd className="font-semibold text-slate-950">{request.contact_number}</dd></div>
-                      <div><dt className="text-slate-500">Requests so far</dt><dd className="font-semibold text-slate-950">{data.student.requests}, {data.student.rejected} rejected</dd></div>
-                    </dl>
-                    <p className="mt-4 whitespace-pre-wrap break-words text-sm text-slate-800">{request.description}</p>
+                  <Panel title="What the student said">
+                    <p className="whitespace-pre-wrap break-words text-slate-800">{request.description}</p>
                   </Panel>
-                  <Panel title="Verification chat" note="Ask for something the item itself does not show, such as a bill or serial number. Never reveal what the desk recorded.">
+                  <Panel title="Answers and messages" note="Ask for something the item itself does not show, such as a bill or serial number. Never reveal what the desk recorded.">
                     <Conversation messages={messages} viewer="STAFF" closedNote={mine ? '' : 'You can write here while the case is with you.'}
                       onSend={mine ? async (body) => { await sendRequestMessage(id, body); await reload(); } : undefined} />
                   </Panel>
                 </div>
                 <div className="space-y-5">
-                  <Panel title="Possible items">
+                  <Panel title="What the desk recorded">
                     <CaseMatches data={data} selected={mine ? itemId : request.item_id} onSelect={mine && !fixedItem ? setPicked : undefined} onRuleOut={mine && admin ? ruleOut : undefined} />
                     {admin && ['ADMIN_REVIEW', 'NOT_AT_DESK'].includes(request.state) && <Button type="button" variant="secondary" className="mt-4" onClick={() => setLinking(true)}>Link another item</Button>}
                   </Panel>
-                  {(mine || request.state === 'APPROVED') && (
-                    <Panel title="Decision" note={mine && !itemId ? 'Choose the matching item before approving.' : undefined}>
-                      <div className="flex flex-wrap gap-2">
-                        {mine && <Button type="button" disabled={!itemId} onClick={() => setStep(steps.approve)}>Approve</Button>}
-                        {mine && <Button type="button" variant="secondary" onClick={() => setStep(steps.reject)}>Reject</Button>}
-                        {mine && admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.escalate)}>Send to principal</Button>}
-                        {mine && !admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.sendBack)}>Send back</Button>}
-                        {request.state === 'APPROVED' && admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.reissue)}>Issue a new code</Button>}
-                        {request.state === 'APPROVED' && !admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.revoke)}>Revoke approval</Button>}
-                      </div>
-                      {request.state === 'APPROVED' && request.collect_by && <p className="mt-3 text-sm text-slate-600">Waiting for collection until {formatDate(request.collect_by)}.</p>}
-                    </Panel>
-                  )}
                   <Panel title="Decisions so far">
                     {data.decisions.length === 0 ? <p className="text-sm text-slate-600">None yet.</p> : (
                       <ol className="space-y-3 text-sm">
@@ -142,6 +131,19 @@ const CasePage = ({ level }: { level: 'ADMIN' | 'PRINCIPAL' }) => {
                   </Panel>
                 </div>
               </div>
+              {(mine || request.state === 'APPROVED') && (
+                <Panel title="Decision" className="decision-bar" note={mine && !itemId ? 'Choose the matching item before approving.' : undefined}>
+                  <div className="flex flex-wrap gap-2">
+                    {mine && <Button type="button" disabled={!itemId} onClick={() => setStep(steps.approve)}>Approve</Button>}
+                    {mine && <Button type="button" variant="secondary" onClick={() => setStep(steps.reject)}>Reject</Button>}
+                    {mine && admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.escalate)}>Send to principal</Button>}
+                    {mine && !admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.sendBack)}>Send back</Button>}
+                    {request.state === 'APPROVED' && admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.reissue)}>Issue a new code</Button>}
+                    {request.state === 'APPROVED' && !admin && <Button type="button" variant="secondary" onClick={() => setStep(steps.revoke)}>Revoke approval</Button>}
+                  </div>
+                  {request.state === 'APPROVED' && request.collect_by && <p className="mt-3 text-sm text-slate-600">Waiting for collection until {formatDate(request.collect_by)}.</p>}
+                </Panel>
+              )}
             </>
           )}
         </LoadState>

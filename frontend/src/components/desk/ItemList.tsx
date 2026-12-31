@@ -53,7 +53,7 @@ const ItemList = ({ states = ITEM_STATES, fixedStates, actions, emptyMessage = '
       <div className="mb-5 flex flex-wrap gap-3">
         <input type="search" aria-label="Search by tag or title" placeholder="Tag or title" className="form-control min-w-0 flex-1 basis-48" value={typed} onChange={(event) => setTyped(event.target.value)} />
         {!fixedStates && (
-          <select aria-label="Which items" className="form-control basis-48" value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(1); }}>
+          <select aria-label="Which items" className="form-control basis-60" value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(1); }}>
             <option value="AT_DESK">Everything at the desk</option>
             {states.map((state) => <option key={state} value={state}>{itemState(state).label}</option>)}
           </select>
@@ -61,33 +61,33 @@ const ItemList = ({ states = ITEM_STATES, fixedStates, actions, emptyMessage = '
       </div>
       <LoadState loading={loading} error={error} onRetry={() => void reload()}>
         {data?.items.length ? (
-          <ul className="space-y-3">
-            {data.items.map((item) => (
-              <li key={item.id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" data-testid={`item-${item.tag}`}>
-                <div className="flex gap-4">
-                  <PrivatePhotos thumbnail photos={item.photos.map((photo) => ({ bucket: photo.bucket, path: photo.storage_path }))} alt="" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <strong className="break-words text-slate-950">{item.tag} · {item.title}</strong>
-                      <StateBadge {...itemState(item.state)} />
-                      {item.high_value && <span className="status-badge status-badge--lost">High value</span>}
-                      {data.waiting.has(item.id) && <span className="status-badge status-badge--returned" title="It will be compared with requests at the next try">Not matched yet</span>}
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">{item.category} · {item.location} · {formatDateTime(item.received_at)}</p>
-                    <details className="mt-2 text-sm">
-                      <summary className="cursor-pointer py-1 font-semibold text-slate-700">Details</summary>
-                      <p className="mt-2 whitespace-pre-wrap break-words text-slate-700">{item.details?.description}</p>
-                      {item.details?.marks && <p className="mt-2 whitespace-pre-wrap break-words text-slate-700"><strong>Marks:</strong> {item.details.marks}</p>}
-                      <p className="mt-2 text-slate-600">Logged by {item.logged_by_name}{item.moved_from && item.logged_by_name !== 'the old app' ? ', moved from the old app' : ''}</p>
-                      {item.receipt?.finder_name && <p className="mt-1 text-slate-600">Handed in by {item.receipt.finder_name}{item.receipt.finder_contact ? `, ${item.receipt.finder_contact}` : ''}</p>}
-                      {item.returned_at && <p className="mt-1 text-slate-600">Given to {item.collector_name} ({item.collector_roll}) on {formatDate(item.returned_at)}</p>}
-                    </details>
-                    {actions && <div className="mt-2 flex flex-wrap gap-2 empty:hidden">{actions(item, () => void reload())}</div>}
+          <div className="list-panel">
+            <div className="item-head" aria-hidden="true"><span>Photo</span><span>Item</span><span>Found</span><span>Received</span><span>Status</span></div>
+            <ul>
+              {data.items.map((item) => (
+                <li key={item.id} className="item-row border-t border-slate-200 text-sm" data-testid={`item-${item.tag}`}>
+                  <div className="item-photo"><PrivatePhotos thumbnail photos={item.photos.map((photo) => ({ bucket: photo.bucket, path: photo.storage_path }))} alt="" /></div>
+                  <div className="min-w-0"><strong className="block break-words text-base text-slate-950">{item.title}</strong><span className="text-slate-600">Tag {item.tag}, {item.category}</span></div>
+                  <span className="text-slate-600">{item.location}</span>
+                  <span className="text-slate-600">{formatDateTime(item.received_at)}</span>
+                  <div className="flex flex-wrap gap-1.5 max-[1099px]:col-start-2">
+                    <StateBadge {...itemState(item.state)} />
+                    {item.high_value && <span className="status-badge status-badge--lost">High value</span>}
+                    {data.waiting.has(item.id) && <span className="status-badge status-badge--returned" title="It will be compared with requests at the next try">Not matched yet</span>}
                   </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+                  <details className="item-more">
+                    <summary className="cursor-pointer py-1 font-semibold text-slate-700">Details</summary>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-slate-700">{item.details?.description}</p>
+                    {item.details?.marks && <p className="mt-2 whitespace-pre-wrap break-words text-slate-700"><strong>Marks:</strong> {item.details.marks}</p>}
+                    <p className="mt-2 text-slate-600">Logged by {item.logged_by_name}{item.moved_from && item.logged_by_name !== 'the old app' ? ', moved from the old app' : ''}</p>
+                    {item.receipt?.finder_name && <p className="mt-1 text-slate-600">Handed in by {item.receipt.finder_name}{item.receipt.finder_contact ? `, ${item.receipt.finder_contact}` : ''}</p>}
+                    {item.returned_at && <p className="mt-1 text-slate-600">Given to {item.collector_name} ({item.collector_roll}) on {formatDate(item.returned_at)}</p>}
+                  </details>
+                  {actions && <div className="item-actions">{actions(item, () => void reload())}</div>}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : <EmptyState icon="box" title="No items" message={emptyMessage} />}
         <Pager page={page} pages={Math.ceil((data?.total ?? 0) / ITEMS_PER_PAGE)} onChange={setPage} />
       </LoadState>

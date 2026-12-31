@@ -69,7 +69,7 @@ test('the principal checks and exports the log, and manages roles', async ({ pag
   await page.getByRole('button', { name: 'Check the log' }).click();
   await expect(page.getByText(/All \d+ entries are intact/)).toBeVisible();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export' }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^campusfind-log-.*\.csv$/);
+  expect(file.suggestedFilename()).toMatch(/^refound-log-.*\.csv$/);
   expect(readFileSync((await file.path())!, 'utf8')).toContain('Joined the desk today');
 });
 
@@ -84,7 +84,8 @@ test('an admin suspends a student, who can sign in but not ask', async ({ browse
 
   const student = await openAs(browser, 'Rohan');
   await expect(student.getByText(/Repeated false requests/)).toBeVisible();
-  await expect(student.getByRole('button', { name: 'Open the lost and found helper' })).toHaveCount(0);
+  await student.goto('/ask');
+  await expect(student.getByRole('button', { name: 'Send request' })).toHaveCount(0);
 });
 
 test('an admin adds, renames and retires an area; students see the change', async ({ browser, page }) => {

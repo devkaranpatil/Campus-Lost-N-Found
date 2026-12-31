@@ -31,10 +31,10 @@ const CaseMatches = ({ data, selected, onSelect, onRuleOut }: CaseMatchesProps) 
             {match.finder_is_student && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This student handed this item in. Ask why they are now claiming it.</p>}
             <div className="mt-3"><PrivatePhotos photos={match.photos} alt={item.title} /></div>
             <dl className="mt-3 space-y-2 text-sm text-slate-700">
+              <div className="marks"><dt className="font-semibold">Marks only the owner would know</dt><dd className="whitespace-pre-wrap break-words">{match.marks || 'None recorded'}</dd></div>
               <div><dt className="font-semibold">Recorded at the desk</dt><dd className="whitespace-pre-wrap break-words">{match.description}</dd></div>
-              <div><dt className="font-semibold">Marks only the owner would know</dt><dd className="whitespace-pre-wrap break-words">{match.marks || 'None recorded'}</dd></div>
               <div><dt className="font-semibold">Found</dt><dd>{item.category} · {item.location}</dd></div>
-              <div><dt className="font-semibold">How it was linked</dt><dd>{match.source === 'STAFF' ? 'By an admin' : `Automatic match, ${Math.min(100, Math.round((match.strength ?? 0) * 100))}% alike`}</dd></div>
+              <div><dt className="font-semibold">How it was linked</dt><dd>{match.source === 'STAFF' ? 'By an admin' : `Automatic, ${(match.strength ?? 0) >= 0.95 ? 'a strong' : 'a possible'} match by description, place and date`}</dd></div>
             </dl>
             {(onSelect || onRuleOut) && !out && (
               <div className="mt-3 flex flex-wrap gap-2">

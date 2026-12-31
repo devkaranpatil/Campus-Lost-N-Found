@@ -12,7 +12,7 @@ const RankedList = ({ title, rows }: { title: string; rows: Numbers['hot_spots']
   const max = Math.max(1, ...rows.map((row) => row.count));
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      <h3 className="text-sm font-semibold text-slate-950">{title}</h3>
       <div className="mt-4 space-y-3">
         {rows.length === 0 && <p className="text-sm text-slate-500">Nothing logged yet.</p>}
         {rows.map((row) => (
@@ -62,14 +62,14 @@ const Insights = () => {
         {tiles.map((tile) => (
           <div key={tile.label} className="rounded-lg border border-slate-200 bg-white p-4 text-center shadow-sm">
             <p className="text-2xl font-semibold tabular-nums text-slate-950">{tile.value}</p>
-            <p className="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">{tile.label}</p>
+            <p className="mt-1 text-xs  text-slate-500">{tile.label}</p>
           </div>
         ))}
       </div>
       <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Campus heat map</h3>
-          <div className="flex flex-wrap gap-2">
+          <h3 className="text-sm font-semibold text-slate-950">Campus heat map</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
             <select aria-label="What to show" value={mapView.subject} onChange={(event) => setMapView((current) => ({ ...current, subject: event.target.value as typeof current.subject }))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
               <option value="ALL">Lost and found</option>
               <option value="LOST">Where things are lost</option>
@@ -96,8 +96,8 @@ const Insights = () => {
       </div>
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
         <table className="min-w-full divide-y divide-slate-200 text-sm">
-          <caption className="px-4 pt-4 text-left text-sm font-semibold uppercase tracking-wide text-slate-500">Last 8 weeks</caption>
-          <thead className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <caption className="px-4 pt-4 text-left text-sm font-semibold text-slate-950">Last 8 weeks</caption>
+          <thead className="text-left text-xs font-semibold text-slate-950">
             <tr><th className="px-4 py-3">Week of</th><th className="px-4 py-3 text-right">Requests</th><th className="px-4 py-3 text-right">Items logged</th><th className="px-4 py-3 text-right">Handed over</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100 tabular-nums">

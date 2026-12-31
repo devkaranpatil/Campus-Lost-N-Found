@@ -51,12 +51,12 @@ const LogItem = () => {
 
   if (logged) {
     return (
-      <Panel title="Item logged">
+      <Panel title="Item logged" className="max-w-2xl">
         <div role="status">
           <p className="text-sm text-slate-600">1. Write this tag on a label and attach it to the item.</p>
-          <p className="mt-1 text-4xl font-semibold text-slate-950" data-testid="item-tag">{logged.tag}</p>
+          <p className="item-label mt-2"><span>Item tag</span><strong data-testid="item-tag">{logged.tag}</strong></p>
           <p className="mt-6 text-sm text-slate-600">2. Give the finder this receipt code. They can check it at any time on the receipt page.</p>
-          <p className="mt-1 break-all font-mono text-3xl font-semibold tracking-widest text-slate-950" data-testid="receipt-code">{logged.receipt}</p>
+          <p className="item-label item-label--code mt-2"><span>Finder's receipt</span><strong data-testid="receipt-code">{logged.receipt}</strong></p>
           {logged.finder_linked && <p className="mt-3 text-sm text-emerald-700">It was also sent to the finder's account.</p>}
           {logged.high_value && <p className="mt-3 text-sm text-amber-700">High-value item: the principal must also approve its release.</p>}
         </div>
@@ -66,8 +66,9 @@ const LogItem = () => {
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-5">
-      <Panel title="Photos"><PhotoPicker photos={photos} onChange={setPhotos} /></Panel>
+    <form onSubmit={(event) => void submit(event)} className="split-form">
+      <aside><Panel title="Photos"><PhotoPicker photos={photos} onChange={setPhotos} /></Panel></aside>
+      <div className="space-y-5">
       <Panel title="The item">
         <div className="form-grid form-grid--two">
           <FormInput id="title" label="What is it?" required minLength={3} maxLength={100} value={form.title} onChange={set('title')} placeholder="e.g. Black wireless earbuds" />
@@ -98,11 +99,12 @@ const LogItem = () => {
         <div className="form-grid form-grid--two">
           <FormInput id="finder_name" label="Name" maxLength={80} value={form.finder_name} onChange={set('finder_name')} />
           <FormInput id="finder_contact" label="Phone or room" maxLength={120} value={form.finder_contact} onChange={set('finder_contact')} />
-          <FormInput id="finder_email" label="CampusFind email, if they have an account" type="email" maxLength={160} value={form.finder_email} onChange={set('finder_email')} />
+          <FormInput id="finder_email" label="Refound email, if they have an account" type="email" maxLength={160} value={form.finder_email} onChange={set('finder_email')} />
         </div>
       </Panel>
       {error && <p className="app-error" role="alert">{error}</p>}
       <Button type="submit" loading={saving} className="w-full sm:w-auto">Log item</Button>
+      </div>
     </form>
   );
 };

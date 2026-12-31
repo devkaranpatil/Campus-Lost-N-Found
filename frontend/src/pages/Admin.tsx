@@ -1,6 +1,5 @@
 import { getDeskSettings } from '../api/desk';
 import PageHeader from '../components/common/PageHeader';
-import Tabs from '../components/common/Tabs';
 import HighValueButton from '../components/desk/HighValueButton';
 import ItemList from '../components/desk/ItemList';
 import CampusOverview from '../components/review/CampusOverview';
@@ -28,13 +27,12 @@ type AdminTab = (typeof TABS)[number]['id'];
 
 const Admin = () => {
   const { user } = useAuth();
-  const [tab, setTab] = useTab<AdminTab>(TABS.map((entry) => entry.id));
+  const [tab] = useTab<AdminTab>(TABS.map((entry) => entry.id));
   const { data: settings } = useLoad(getDeskSettings);
   return (
     <main className="app-page">
       <section className="page-frame">
-        <PageHeader kicker="College admin" title={TABS.find((entry) => entry.id === tab)!.label} />
-        <Tabs label="Admin" tabs={TABS} current={tab} onChange={setTab} />
+        <PageHeader title={TABS.find((entry) => entry.id === tab)!.label} />
         {tab === 'queue' && <Queue key="queue" basePath="/admin" />}
         {tab === 'closed' && <Queue key="closed" basePath="/admin" closed />}
         {tab === 'items' && (

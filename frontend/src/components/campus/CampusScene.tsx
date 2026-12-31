@@ -59,7 +59,8 @@ const hoverFor = (code: string, openCode: string | null) => ({
 /** Outline of the selected place. It leaves the fill, and so the heat colour, alone. */
 const OUTLINE = { light: '#1d4ed8', dark: '#7dd3fc' } as const;
 
-/** Labels of busier places sit above quieter ones; each count has its own band so they never tie. */
+/** Only places with reports, or the open one, carry a label; the list beside the model names them all.
+ * Labels of busier places sit above quieter ones; each count has its own band so they never tie. */
 const labelRange = (count: number): [number, number] => {
   const base = 100 * Math.min(count, 500);
   return [base + 99, base];
@@ -132,7 +133,7 @@ const BuildingBlocks = ({ shape, building, index, selection, onSelect, theme, re
           </group>
         );
       })}
-      {!faded && (
+      {!faded && (selected || totals.total > 0) && (
         <Html portal={labelRoot} pointerEvents="none" position={[anchor.x, top + 4, anchor.z]} center zIndexRange={labelRange(totals.total)}>
           <span className={LABEL_CLASS}>{shape.label} · {totals.total}</span>
         </Html>
@@ -166,7 +167,7 @@ const FlatPlace = ({ shape, building, index, selection, onSelect, theme, labelRo
           {selected && <Edges color={OUTLINE[theme]} lineWidth={3} />}
         </mesh>
       ))}
-      {!faded && (
+      {!faded && (selected || totals.total > 0) && (
         <Html portal={labelRoot} pointerEvents="none" position={[anchor.x, 3, anchor.z]} center zIndexRange={labelRange(totals.total)}>
           <span className={LABEL_CLASS}>{shape.label} · {totals.total}</span>
         </Html>

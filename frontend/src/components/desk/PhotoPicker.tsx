@@ -31,7 +31,7 @@ const PhotoPicker = ({ photos, onChange }: { photos: File[]; onChange: (photos: 
   return (
     <div>
       {photos.length > 0 && (
-        <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="mb-3 grid grid-cols-2 gap-3">
           {photos.map((file, index) => <Preview key={`${file.name}-${file.lastModified}-${index}`} file={file} onRemove={() => onChange(photos.filter((_, i) => i !== index))} />)}
         </ul>
       )}

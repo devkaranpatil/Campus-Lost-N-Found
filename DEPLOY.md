@@ -18,7 +18,7 @@ npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase db push --remote          # migrations: schema, RLS, functions, bucket, cron job
 npx supabase functions deploy assistant embed-item submit-request --remote
-npx supabase db advisors --remote      # should report nothing
+npx supabase db advisors --remote      # should report no errors
 ```
 
 ## 2. Dashboard settings (one time)
@@ -101,7 +101,7 @@ boosts score up to 0.05 lower, so don't copy its suggested number directly.
    wait until none say "Not matched yet". Then write each new tag on its item.
    Items that had no building show their old location; a guard can ask to
    correct it.
-8. `npx supabase db advisors --remote` should report nothing. Then try one item
+8. `npx supabase db advisors --remote` should report no errors. Then try one item
    from logging to handover with test accounts.
 
 ## Upgrading to Refound
@@ -112,7 +112,7 @@ working after it runs. Push it before the new frontend goes out:
 
 ```bash
 npx supabase db push --remote
-npx supabase db advisors --remote      # should report nothing
+npx supabase db advisors --remote      # should report no errors
 ```
 
 If the new frontend is live first, everything else works, but **Settings >
@@ -148,7 +148,7 @@ Then push, deploy and check:
 npx supabase db push --remote
 npx supabase functions deploy assistant --remote
 # then deploy the frontend (section 4)
-npx supabase db advisors --remote      # should report nothing
+npx supabase db advisors --remote      # should report no errors
 ```
 
 People who already have the app open must reload it. Until they do, the old

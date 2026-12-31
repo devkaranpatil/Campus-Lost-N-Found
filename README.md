@@ -76,14 +76,19 @@ A rejected student can appeal once to the principal.
 ![3D campus heat map](docs/screenshots/campus.png)
 
 Also included: finder receipts anyone can check at `/receipt`, an Ask form that
-fills itself in from a plain sentence, live alerts, stock counts, disposals,
+fills itself in from a plain sentence, a "Did you mean Calculator?" hint when an
+item's name is misspelt, live alerts, stock counts, disposals,
 red flags for odd patterns, dark mode and an installable app.
 
 ## Finding your way around
 
 - The **left panel** lists every page for your role. On a phone, the main pages
   are in the bottom bar and the rest are under **More**.
-- **Settings** opens from your name at the bottom of the panel: profile,
+- The **home page** keeps its own header. When you are signed in, your account
+  menu and a link to your pages replace **Sign in**.
+- Staff open an **item** to see its details and actions, such as asking for a
+  correction or changing whether it is high value.
+- **Settings** opens from your name at the bottom of the panel or in the header: profile,
   security, notifications, appearance (theme, text size, less motion), privacy
   and data, and help. Staff also see the college's rules.
 - Students can save their roll and contact number there, and new requests fill
@@ -217,6 +222,9 @@ See [DEPLOY.md](DEPLOY.md).
 - Alerts appear in the app only. Email and push are not sent yet.
 - The matching threshold (0.90) was tuned on made-up pairs and needs checking
   against real reports.
+- Misspelt requests usually still match, but a misspelt name with a vague
+  description can be missed. The spelling hint covers common English item names
+  only, not local names such as "chhatri".
 - There are no automatic backups of the live database yet.
 - Before real use, a real principal must be appointed and the mock data removed.
 

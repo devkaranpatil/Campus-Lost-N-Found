@@ -24,6 +24,7 @@ const NotificationSettings = () => {
   const { desktopAlerts, enableDesktopAlerts } = useNotifications();
   const [prefs, setPrefs] = useState<AlertPreference[]>([]);
   const [prefsError, setPrefsError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [support, setSupport] = useState<PushSupport>('unsupported');
   const [pushOn, setPushOn] = useState(isPushEnabledHere());
   const [status, setStatus] = useState(IDLE);
@@ -36,6 +37,7 @@ const NotificationSettings = () => {
 
   const togglePref = async (type: string, push: boolean) => {
     const before = prefs;
+    setSaving(true); // One at a time: each save sends the whole set.
     setPrefsError('');
     setPrefs((current) => current.map((pref) => (pref.type === type ? { ...pref, push } : pref)));
     try {
@@ -43,6 +45,8 @@ const NotificationSettings = () => {
     } catch (err) {
       setPrefs(before);
       setPrefsError(getErrorMessage(err, 'Could not save that setting'));
+    } finally {
+      setSaving(false);
     }
   };
   const togglePush = async () => {
@@ -78,7 +82,7 @@ const NotificationSettings = () => {
       <Setting title="Push me when" note="Everything always appears under Alerts in the app. Once push alerts are set up, the ones you leave on also reach your devices.">
         {prefs.map((pref) => {
           const label = ALERT_LABELS[pref.type] ?? pref.type;
-          return <SwitchRow key={pref.type} label={label} name={`Push: ${label}`} checked={pref.push} onChange={(on) => void togglePref(pref.type, on)} />;
+          return <SwitchRow key={pref.type} label={label} name={`Push: ${label}`} checked={pref.push} disabled={saving} onChange={(on) => void togglePref(pref.type, on)} />;
         })}
         <Status text={prefsError} error />
       </Setting>

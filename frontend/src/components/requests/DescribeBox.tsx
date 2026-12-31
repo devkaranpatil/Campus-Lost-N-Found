@@ -20,12 +20,15 @@ const DescribeBox = ({ onDraft }: { onDraft: (draft: AssistantDraft) => void }) 
       setDraft(result.draft);
       onDraft(result.draft);
       setReply(result.reply);
+      setText(''); // The reply may ask for what is missing, so the next message adds to this one.
     } catch (err) {
       setReply(getErrorMessage(err, "Sorry, I couldn't read that. You can fill in the form yourself."));
     } finally {
       setReading(false);
     }
   };
+
+  const startOver = () => { setDraft({}); setReply(''); setText(''); };
 
   return (
     <form className="panel mb-5" onSubmit={(event) => void read(event)}>
@@ -35,7 +38,12 @@ const DescribeBox = ({ onDraft }: { onDraft: (draft: AssistantDraft) => void }) 
         <input className="form-control min-w-0 flex-1 basis-64" aria-label="Describe the item" maxLength={500} value={text} onChange={(event) => setText(event.target.value)} placeholder="Lost my black boAt earbuds near the canteen yesterday" />
         <Button type="submit" variant="secondary" loading={reading} disabled={!text.trim()}>Fill in the form</Button>
       </div>
-      {reply && <p role="status" className="mt-3 whitespace-pre-wrap text-sm text-slate-800">{reply}</p>}
+      {reply && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4">
+          <p role="status" className="min-w-0 flex-1 basis-64 whitespace-pre-wrap text-sm text-slate-800">{reply}</p>
+          <Button type="button" variant="quiet" disabled={reading} onClick={startOver}>Start over</Button>
+        </div>
+      )}
     </form>
   );
 };

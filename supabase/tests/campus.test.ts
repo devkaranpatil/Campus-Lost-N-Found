@@ -110,7 +110,8 @@ test('a saved contact is readable only by the student, even for reviewers', asyn
   assert.ifError((await lena.client.from('saved_contacts').upsert({ user_id: lena.id, ...saved })).error);
   assert.deepEqual((await lena.client.from('saved_contacts').select('roll_number, contact_number')).data, [saved]);
   for (const reader of [other, principal]) assert.deepEqual((await reader.client.from('saved_contacts').select('*')).data, []);
-  assert.ok((await other.client.from('saved_contacts').insert({ user_id: lena.id, ...saved })).error, 'nobody can write for someone else');
+  // The principal has no row yet, so only the ownership rule can refuse this.
+  assert.equal((await other.client.from('saved_contacts').insert({ user_id: principal.id, ...saved })).error?.code, '42501', 'nobody can write for someone else');
   assert.ok((await lena.client.from('saved_contacts').update({ contact_number: '12' }).eq('user_id', lena.id)).error, 'too short');
   assert.deepEqual((await lena.client.rpc('export_my_data')).data.saved_contact, saved);
   assert.ifError((await lena.client.rpc('leave_campus')).error);

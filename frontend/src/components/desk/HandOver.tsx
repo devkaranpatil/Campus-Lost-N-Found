@@ -105,9 +105,10 @@ const HandOver = () => {
                 {unlocked === false && <FormInput id="device-note" label="Why not?" required minLength={5} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} placeholder="e.g. The battery is flat" />}
               </fieldset>
             )}
+            {error && <p className="app-error" role="alert">{error}</p>}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" loading={busy}>Hand over the item</Button>
-              <Button type="button" variant="secondary" disabled={busy} onClick={reset}>Back</Button>
+              <Button type="button" variant="secondary" disabled={busy} onClick={() => { reset(); setError(''); }}>Back</Button>
             </div>
           </form>
         </Panel>

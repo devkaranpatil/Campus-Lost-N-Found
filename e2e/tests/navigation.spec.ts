@@ -44,6 +44,12 @@ test('a plain description fills in the Ask form and shows no items', async ({ pa
   await expect(page.locator('#floor')).toHaveValue('1');
   await expect(page.locator('#area option:checked')).toHaveText('Library');
   await expect(page.locator('#category')).toHaveValue('Electronics');
+  // A second try can start fresh instead of adding to the first.
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByLabel('Describe the item').fill('Lost a red scarf');
+  await page.getByRole('button', { name: 'Fill in the form' }).click();
+  await expect(page.locator('#description')).toHaveValue(/scarf/i);
+  await expect(page.locator('#description')).not.toHaveValue(/casio/i);
 });
 
 test('on a phone, the pages that do not fit the bottom bar are under More', async ({ browser }) => {

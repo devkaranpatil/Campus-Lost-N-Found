@@ -35,7 +35,7 @@ const DescribeBox = ({ onDraft }: { onDraft: (draft: AssistantDraft) => void }) 
       <h2 className="flex items-center gap-2"><Icon name="sparkle" size={19} /> Describe it in your own words</h2>
       <p className="mb-3 mt-1 text-sm text-slate-600">Optional. One sentence is enough, and the form below fills itself in.</p>
       <div className="flex flex-wrap gap-2">
-        <input className="form-control min-w-0 flex-1 basis-64" aria-label="Describe the item" maxLength={500} value={text} onChange={(event) => setText(event.target.value)} placeholder="Lost my black boAt earbuds near the canteen yesterday" />
+        <input className="form-control min-w-0 flex-1 basis-64" aria-label="Describe the item" readOnly={reading} maxLength={500} value={text} onChange={(event) => setText(event.target.value)} placeholder="Lost my black boAt earbuds near the canteen yesterday" />
         <Button type="submit" variant="secondary" loading={reading} disabled={!text.trim()}>Fill in the form</Button>
       </div>
       {reply && (

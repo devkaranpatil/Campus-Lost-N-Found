@@ -9,6 +9,7 @@ import { getErrorMessage } from '../../utils/getErrorMessage';
 import LocationPicker from '../campus/LocationPicker';
 import Button from '../common/Button';
 import FormInput from '../common/FormInput';
+import ItemNameInput from '../common/ItemNameInput';
 import Panel from '../common/Panel';
 import PhotoPicker from './PhotoPicker';
 
@@ -71,7 +72,7 @@ const LogItem = () => {
       <div className="space-y-5">
       <Panel title="The item">
         <div className="form-grid form-grid--two">
-          <FormInput id="title" label="What is it?" required minLength={3} maxLength={100} value={form.title} onChange={set('title')} placeholder="e.g. Black wireless earbuds" />
+          <ItemNameInput id="title" label="What is it?" value={form.title} onChange={(title) => setForm((current) => ({ ...current, title }))} placeholder="e.g. Black wireless earbuds" />
           <div className="form-field">
             <label htmlFor="category">Category</label>
             <select id="category" required value={form.category} onChange={set('category')}>
@@ -92,7 +93,7 @@ const LogItem = () => {
         {placesError && <p className="app-error mt-3" role="alert">{placesError} <button type="button" className="underline" onClick={() => void reload()}>Try again</button></p>}
         <label className="mt-4 flex min-h-11 items-center gap-3 text-sm text-slate-800">
           <input type="checkbox" className="h-5 w-5" checked={valuable || alwaysValuable} disabled={alwaysValuable} onChange={(event) => setValuable(event.target.checked)} />
-          High value{alwaysValuable ? ' (always, for this category)' : ', so the principal must also approve'}
+          High value{alwaysValuable ? ' (always, for this category)' : ', so the principal must also approve its release'}
         </label>
       </Panel>
       <Panel title="The finder" note="Optional, but a receipt protects both of you. Only admins and the principal can see these details.">

@@ -7,6 +7,7 @@ import { useLiveUpdates } from '../../hooks/useLiveUpdates';
 import { useLoad } from '../../hooks/useLoad';
 import type { QueueEntry } from '../../types/custody';
 import EmptyState from '../common/EmptyState';
+import Icon from '../common/Icon';
 import LoadState from '../common/LoadState';
 import RefreshError from '../common/RefreshError';
 import StateBadge from '../common/StateBadge';
@@ -32,19 +33,27 @@ const Queue = ({ basePath, order = ['ADMIN_REVIEW', 'PRINCIPAL_REVIEW', 'APPROVE
   useLiveUpdates((event) => { if (event?.event !== 'message') void reload(); });
   const shown = data ?? [];
 
-  const row = (entry: QueueEntry) => (
-    <li key={entry.id}>
-      <Link to={`${basePath}/cases/${entry.id}`} className="list-row">
-        <span className="min-w-0 flex-1 basis-60">
-          <strong className="block break-words text-slate-950">{entry.title}</strong>
-          <span className="mt-1 block text-sm text-slate-600">{entry.category} · lost {formatDate(entry.lost_on)} · {entry.location}</span>
-          {entry.principal_because && <span className="mt-1 block text-sm text-amber-700">{entry.principal_because}</span>}
-          <span className="mt-1 block text-xs text-slate-500">Last change {formatDateTime(entry.updated_at)}</span>
-        </span>
-        {entry.appealed && <span className="status-badge status-badge--lost">Appeal</span>}
-        <StateBadge {...caseState(entry.state)} />
-      </Link>
-    </li>
+  const table = (entries: QueueEntry[]) => (
+    <div className="list-panel">
+      <div className="record-head record--case" aria-hidden="true"><span>Lost item</span><span>Lost at</span><span>Lost on</span><span>Last change</span></div>
+      <ul>
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <Link to={`${basePath}/cases/${entry.id}`} className="record-row record--case text-sm">
+              <span className="record-main">
+                <strong>{entry.title}</strong>
+                <span className="record-sub">{entry.category}{entry.appealed && <span className="value-tag">Appeal</span>}</span>
+                {entry.principal_because && <span className="record-why">{entry.principal_because}</span>}
+              </span>
+              <span className="record-cell">{entry.location}</span>
+              <span className="record-cell"><span className="record-label">Lost </span>{formatDate(entry.lost_on)}</span>
+              <span className="record-cell"><span className="record-label">Last change </span>{formatDateTime(entry.updated_at)}</span>
+              <Icon name="chevron-down" size={18} className="record-chevron record-chevron--go" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 
   return (
@@ -54,13 +63,13 @@ const Queue = ({ basePath, order = ['ADMIN_REVIEW', 'PRINCIPAL_REVIEW', 'APPROVE
       <RefreshError message={refreshError} onRetry={() => void reload()} />
       <LoadState loading={loading} error={error} onRetry={() => void reload()}>
         {shown.length === 0 ? <EmptyState icon="check" title={search ? 'No requests found' : 'Nothing waiting'} message={search ? 'Try another word.' : 'New cases appear here as they arrive.'} />
-          : closed ? <ul className="list-panel">{shown.map(row)}</ul>
+          : closed ? table(shown)
           : order.map((state) => {
             const group = shown.filter((entry) => entry.state === state);
             return group.length > 0 && (
               <section key={state} className="mb-7">
-                <h2 className="mb-3 text-lg">{TITLES[state]} ({group.length})</h2>
-                <ul className="list-panel">{group.map(row)}</ul>
+                <h2 className="group-title"><StateBadge label={TITLES[state] ?? caseState(state).label} tone={caseState(state).tone} /> <span>{group.length}</span></h2>
+                {table(group)}
               </section>
             );
           })}

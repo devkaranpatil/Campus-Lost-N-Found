@@ -55,7 +55,7 @@ const Navbar = ({ role }: { role: UserRole }) => {
 
   return (
     <>
-      <aside className="sidebar on-deep">
+      <aside className="sidebar">
         <Link to={homeFor(user?.role)} className="wordmark" aria-label="Refound home"><Wordmark /></Link>
         <nav className="sidebar-nav" aria-label="Main navigation"><NavLinks role={role} active={active} /></nav>
         <UserMenu />

@@ -6,7 +6,7 @@ import type { PlaceValue } from '../../types/campus';
 import type { CorrectionChanges, DeskItemWithDetails } from '../../types/custody';
 import { ITEM_CATEGORIES, type ItemCategory } from '../../types/item';
 import LocationPicker from '../campus/LocationPicker';
-import FormInput from '../common/FormInput';
+import ItemNameInput from '../common/ItemNameInput';
 import ReasonDialog from '../common/ReasonDialog';
 
 /** A guard proposes a correction. Nothing changes until an admin approves it. */
@@ -30,7 +30,7 @@ const CorrectionForm = ({ item, onClose, onSent }: { item: DeskItemWithDetails; 
 
   return (
     <ReasonDialog title={`Correct item ${item.tag}`} note="An admin checks the change before it is made. The log keeps the old and new details." confirmLabel="Ask for correction" onConfirm={send} onClose={onClose}>
-      <FormInput id="fix-title" label="Title" required minLength={3} maxLength={100} value={form.title} onChange={set('title')} />
+      <ItemNameInput id="fix-title" label="Title" value={form.title} onChange={(title) => setForm((current) => ({ ...current, title }))} />
       <div className="form-field">
         <label htmlFor="fix-category">Category</label>
         <select id="fix-category" value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value as ItemCategory }))}>

@@ -17,6 +17,7 @@ describe('what a student sees', () => {
   it('never hints that an item is there before approval', () => {
     for (const state of ['NOT_AT_DESK', 'QUESTIONS', 'BEING_CHECKED', 'REJECTED', 'WITHDRAWN', 'EXPIRED'] as const) {
       expect(requestState(state).message).not.toMatch(/match|found your|we have/i);
+      expect(requestState(state).tone).not.toBe('ready');
     }
   });
 

@@ -41,7 +41,8 @@ const AppRoutes = () => {
   const navigation = useNavigationType();
   const { user, loading } = useAuth();
   const authPage = pathname === '/login' || pathname === '/register';
-  const visitor = !loading && !user;
+  // The site's own pages keep the site header and footer, signed in or not.
+  const sitePage = !loading && !authPage && (!user || pathname === '/' || pathname === '/receipt');
   // A new page or tab starts at the top and settles in; going back keeps the browser's place.
   const page = `${pathname}?${new URLSearchParams(search).get('tab') ?? ''}`;
   useEffect(() => {
@@ -49,8 +50,8 @@ const AppRoutes = () => {
   }, [page, navigation, hash]);
 
   return (
-    <div className={`app-shell ${authPage || !user ? 'app-shell--public' : ''}`}>
-      {!authPage && (user ? <Navbar role={user.role} /> : visitor && <TopNav />)}
+    <div className={`app-shell ${authPage || sitePage || !user ? 'app-shell--public' : ''}`}>
+      {sitePage ? <TopNav /> : !authPage && user && <Navbar role={user.role} />}
       <div className="app-content">
         <VerifyEmailBanner />
         <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500" role="status">Loading…</div>}>
@@ -91,7 +92,7 @@ const AppRoutes = () => {
           </Routes>
           </div>
         </Suspense>
-        {visitor && !authPage && <Footer />}
+        {sitePage && <Footer />}
       </div>
       <SignInCover />
     </div>

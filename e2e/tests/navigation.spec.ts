@@ -34,6 +34,36 @@ test('each role lands on its own page and is kept out of the others', async ({ b
   await expect(guard.getByRole('heading', { level: 1, name: 'Items held' })).toBeVisible();
 });
 
+test('the landing page keeps its header when signed in, with the account in place of Sign in', async ({ page }) => {
+  await signIn(page, 'Seeker');
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('link', { name: 'My requests' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+  await expect(page.locator('.sidebar')).toHaveCount(0);
+  await header.getByRole('button', { name: /^Account menu/ }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Account menu/ }).click();
+  await page.getByRole('menuitem', { name: 'Log out' }).click();
+  await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible();
+});
+
+test('a misspelt item name is offered a correction, never forced', async ({ page }) => {
+  await signIn(page, 'Seeker');
+  await page.goto('/ask');
+  const title = page.locator('#title');
+  await title.fill('Black kalculaor');
+  await page.getByRole('button', { name: 'Black calculator' }).click();
+  await expect(title).toHaveValue('Black calculator');
+  await expect(page.getByText('Did you mean')).toHaveCount(0);
+  await title.fill('Casio umbrela');
+  await expect(page.getByText('Did you mean')).toBeVisible();
+  await expect(title).toHaveValue('Casio umbrela');
+});
+
 test('a plain description fills in the Ask form and shows no items', async ({ page }) => {
   await signIn(page, 'Seeker');
   await page.goto('/ask');

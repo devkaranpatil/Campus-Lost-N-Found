@@ -10,6 +10,7 @@ import EmptyState from '../common/EmptyState';
 import LoadState from '../common/LoadState';
 import Pager from '../common/Pager';
 import ReasonDialog from '../common/ReasonDialog';
+import StateBadge from '../common/StateBadge';
 
 const History = ({ userId }: { userId: string }) => {
   const { data, error } = useLoad(() => getPersonHistory(userId), userId);
@@ -55,7 +56,7 @@ const People = ({ role, canSuspendStaff = false, myId, actions }: PeopleProps) =
                 <div className="flex flex-wrap items-start gap-3">
                   <div className="min-w-0 flex-1 basis-60 text-sm">
                     <strong className="break-words text-base text-slate-950">{person.name}</strong>
-                    {person.suspended_at && <span className="status-badge status-badge--rejected ml-2">Suspended</span>}
+                    {person.suspended_at && <span className="ml-3 inline-block"><StateBadge label="Suspended" tone="problem" /></span>}
                     <p className="break-all text-slate-600">{person.email}</p>
                     <p className="mt-1 text-slate-600">{roleLabel(person.role)} · joined {formatDate(person.created_at)}{person.role === 'STUDENT' && ` · ${person.requests} request${person.requests === 1 ? '' : 's'}, ${person.rejected_requests} rejected`}</p>
                     {person.suspended_reason && <p className="mt-1 text-slate-700">Reason: {person.suspended_reason}</p>}

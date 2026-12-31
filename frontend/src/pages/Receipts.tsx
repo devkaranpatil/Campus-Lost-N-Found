@@ -3,6 +3,7 @@ import EmptyState from '../components/common/EmptyState';
 import LoadState from '../components/common/LoadState';
 import PageHeader from '../components/common/PageHeader';
 import Panel from '../components/common/Panel';
+import StateBadge from '../components/common/StateBadge';
 import ReceiptCheck from '../components/requests/ReceiptCheck';
 import { formatDateTime } from '../custody/format';
 import { useLoad } from '../hooks/useLoad';
@@ -21,7 +22,7 @@ const Receipts = () => {
                 <li key={receipt.code} className="list-row">
                   <span className="font-mono text-lg font-semibold tracking-widest text-slate-950">{receipt.code}</span>
                   <span className="min-w-0 flex-1 text-sm text-slate-600">{receipt.category} · {formatDateTime(receipt.logged_at)}</span>
-                  <span className={`status-badge status-badge--${receipt.status === 'Held' ? 'open' : 'returned'}`}>{receipt.status}</span>
+                  <StateBadge label={receipt.status} tone={receipt.status === 'Held' ? 'open' : 'closed'} />
                 </li>
               ))}
             </ul>

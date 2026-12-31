@@ -9,6 +9,7 @@ import EmptyState from '../components/common/EmptyState';
 import Button from '../components/common/Button';
 import FormInput from '../components/common/FormInput';
 import Icon from '../components/common/Icon';
+import ItemNameInput from '../components/common/ItemNameInput';
 import PageHeader from '../components/common/PageHeader';
 import Panel from '../components/common/Panel';
 import DescribeBox from '../components/requests/DescribeBox';
@@ -96,7 +97,7 @@ const Ask = () => {
         <Panel title="What you lost">
           <div className="form-grid form-grid--two">
             <div className="form-field form-field--full">
-              <FormInput id="title" label="What is it?" required minLength={3} maxLength={100} value={form.title} onChange={set('title')} placeholder="e.g. Black boAt earbuds" />
+              <ItemNameInput id="title" label="What is it?" value={form.title} onChange={(title) => setForm((current) => ({ ...current, title }))} placeholder="e.g. Black boAt earbuds" />
             </div>
             <div className="form-field">
               <label htmlFor="category">Category</label>

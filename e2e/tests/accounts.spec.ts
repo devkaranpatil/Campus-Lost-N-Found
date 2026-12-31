@@ -10,12 +10,24 @@ test('account settings: rename, alert preferences, change password', async ({ pa
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByText('Name updated.')).toBeVisible();
 
+  // Saved details fill in new requests.
+  await page.locator('#saved-roll').fill('21CS077');
+  await page.locator('#saved-contact').fill('9876511111');
+  await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByText('Details saved.')).toBeVisible();
+  await page.goto('/ask');
+  await expect(page.locator('#roll_number')).toHaveValue('21CS077');
+  await expect(page.locator('#contact_number')).toHaveValue('9876511111');
+
+  await page.goto('/account?tab=notifications');
   const pushToggle = page.getByLabel('Push: Something changes on a request');
   await expect(pushToggle).toBeChecked();
   await pushToggle.uncheck();
   await page.reload();
   await expect(page.getByLabel('Push: Something changes on a request')).not.toBeChecked();
 
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Security' }).click();
   await page.locator('#currentPassword').fill('password123');
   await page.locator('#newPassword').fill('changed-pass-1');
   await page.locator('#confirmNewPassword').fill('changed-pass-1');
@@ -23,14 +35,29 @@ test('account settings: rename, alert preferences, change password', async ({ pa
   await expect(page.getByText('Password changed. Other devices have been signed out.')).toBeVisible();
 
   // This device stays signed in with the new tokens.
-  await page.reload();
+  await page.goto('/account');
   await expect(page.locator('#name')).toHaveValue('Priya Kulkarni');
+});
+
+test('appearance settings stay on this device', async ({ page }) => {
+  await signIn(page, 'Themed');
+  await page.goto('/account?tab=appearance');
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await page.getByRole('radio', { name: 'Large', exact: true }).click();
+  await page.getByLabel(/Less motion/).check();
+  await page.reload();
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(html).toHaveAttribute('data-text', 'large');
+  await expect(html).toHaveAttribute('data-motion', 'less');
 });
 
 test('staff names are locked, because the log refers to them', async ({ browser }) => {
   const guard = await openAs(browser, 'Nameguard', 'GUARD');
   await guard.goto('/account');
   await expect(guard.locator('#name')).toBeDisabled();
+  await guard.getByRole('button', { name: 'Privacy and data' }).click();
+  await expect(guard.getByRole('heading', { name: 'Your data' })).toBeVisible();
   await expect(guard.getByRole('heading', { name: 'Delete account' })).toHaveCount(0);
 });
 
@@ -53,7 +80,7 @@ test('sign up, confirm by email, and land on your requests', async ({ page }) =>
 test('a student can leave, and the login no longer opens their records', async ({ page }) => {
   await makeAccount('Leaver');
   await signIn(page, 'Leaver');
-  await page.goto('/account');
+  await page.goto('/account?tab=privacy');
   await expect(page.getByRole('heading', { name: 'Delete account' })).toBeVisible();
   await page.waitForLoadState('networkidle'); // The page's own reads are done.
   // Checking the password must not make the app think someone just signed in.
@@ -70,6 +97,8 @@ test('a student can leave, and the login no longer opens their records', async (
 test('forgot password and an invalid verification link', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The sign-in page has an #email too, so wait until it is gone.
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   await page.locator('#email').fill('nobody@e2e.test');
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText(/If an account exists for that email/)).toBeVisible();

@@ -1,4 +1,4 @@
-# Campus Lost & Found
+# Refound (campus lost and found)
 React + TypeScript + Vite + Tailwind frontend in `frontend/`, on Supabase (Postgres with RLS, Auth, Storage, Realtime, Edge Functions) in `supabase/`. The older Express + MongoDB version is only in Git history; a leftover `backend/` folder is its build output and is not part of the app. The college holds all found items; roles are STUDENT, GUARD, ADMIN and PRINCIPAL. Architecture: `README.md`; deployment: `DEPLOY.md`.
 
 ## Commands
@@ -10,6 +10,7 @@ React + TypeScript + Vite + Tailwind frontend in `frontend/`, on Supabase (Postg
 - `npm run tune:matching` runs the model many times; don't run it as a routine check.
 
 ## Conventions
+- The pages in each role's left panel are listed in `frontend/src/custody/nav.ts`; the tab stays in the address (`?tab=`).
 - Data access goes through `frontend/src/api/`, one module per area. Pages don't call Supabase directly.
 - Business rules live in SQL functions and RLS policies. Change them with a new migration and a test in `supabase/tests/`.
 - Nothing about an item may reach a student before approval, in any response. Staff decisions carry a written reason and call `campus_private.record_event`.

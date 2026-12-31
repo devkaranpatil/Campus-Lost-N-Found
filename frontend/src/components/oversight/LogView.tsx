@@ -20,9 +20,10 @@ const LogView = () => {
   const about = UUID.test(asked) ? asked : undefined;
   const [role, setRole] = useState('');
   const [page, setPage] = useState(1);
+  const [withViews, setWithViews] = useState(false);
   const [message, setMessage] = useState({ text: '', bad: false });
   const [busy, setBusy] = useState('');
-  const { data, error, loading, reload } = useLoad(() => getLog({ page, role, targetId: about }), `${page}|${role}|${about}`);
+  const { data, error, loading, reload } = useLoad(() => getLog({ page, role, targetId: about, withViews }), `${page}|${role}|${about}|${withViews}`);
 
   const run = async (name: string, step: () => Promise<{ text: string; bad: boolean }>) => {
     setBusy(name);
@@ -36,19 +37,20 @@ const LogView = () => {
   const save = async () => {
     const entries = await getWholeLog();
     const last = entries.at(-1);
-    downloadFile(`campusfind-log-${today()}.csv`, 'text/csv', toCsv(
+    downloadFile(`refound-log-${today()}.csv`, 'text/csv', toCsv(
       ['id', 'created_at', 'actor_name', 'actor_role', 'actor_id', 'action', 'target_type', 'target_id', 'reason', 'old_values', 'new_values', 'prev_hash', 'hash'], entries));
     return { text: `Saved ${entries.length} entries. Latest hash: ${last?.hash ?? 'none'}. Keep the file somewhere outside this system.`, bad: false };
   };
 
   return (
-    <Panel title="The log" note="Nobody can change or delete an entry. Check the chain now and then, and keep an exported copy outside this system: that copy is what proves the log was not rewritten.">
+    <Panel note="Nobody can change or delete an entry. Check the chain now and then, and keep an exported copy outside this system: that copy is what proves the log was not rewritten.">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" loading={busy === 'check'} onClick={() => void run('check', check)}>Check the log</Button>
         <Button type="button" variant="secondary" loading={busy === 'save'} onClick={() => void run('save', save)}>Export</Button>
         <select aria-label="Whose entries" className="form-control basis-44" value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }}>
           <option value="">Everyone</option><option value="GUARD">Guards</option><option value="ADMIN">Admins</option><option value="PRINCIPAL">Principal</option><option value="STUDENT">Students</option><option value="SYSTEM">System</option>
         </select>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={withViews} onChange={(event) => { setWithViews(event.target.checked); setPage(1); }} /> Show when cases were opened</label>
         {about && <Button type="button" variant="quiet" onClick={() => { setPage(1); setParams({ tab: 'log' }); }}>Show all entries</Button>}
       </div>
       {message.text && <p role="status" className={`mb-4 break-all text-sm font-medium ${message.bad ? 'text-red-700' : 'text-emerald-700'}`}>{message.text}</p>}

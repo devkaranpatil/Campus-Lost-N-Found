@@ -1,32 +1,18 @@
-type LogoProps = {
-  size?: number;
-  className?: string;
-};
+type LogoProps = { size?: number; className?: string };
 
-/**
- * Geometric mark: a location pin with a return arrow cut through it —
- * "something lost, on its way back to a place." No gradients, no
- * decoration — just two shapes that read at 16px and at favicon size.
- */
-const Logo = ({ size = 22, className }: LogoProps) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 32 32"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-hidden="true"
-  >
-    <path
-      d="M16 3C10.477 3 6 7.395 6 12.813 6 20.25 16 29 16 29s10-8.75 10-16.188C26 7.395 21.523 3 16 3Z"
-      fill="currentColor"
-    />
-    <path
-      d="M11.8 13.6c1.3-2 3.6-3.2 6-3l3.6.3-1.4-1.8 1.5-1.2 3.1 3.9-3.6 3.2-1.3-1.4 1.4-1.2-2.9-.2c-1.8-.1-3.5.7-4.5 2.2l-1.9-.8Z"
-      fill="var(--surface)"
-    />
+/** The two halves of the mark: the lost report and the found item, meeting. */
+export const LOST_HALF = 'M30 8a22 22 0 0 0 0 44z';
+export const FOUND_HALF = 'M34 12a22 22 0 0 1 0 44z';
+
+/** On dark surfaces a parent with `.on-deep` turns the first half white. */
+const Logo = ({ size = 26, className }: LogoProps) => (
+  <svg width={size} height={size} viewBox="6 6 52 52" className={className} aria-hidden="true">
+    <path d={LOST_HALF} fill="var(--logo-lost, var(--brand))" />
+    <path d={FOUND_HALF} fill="var(--yellow)" />
   </svg>
 );
+
+/** Logo and name together. */
+export const Wordmark = ({ size }: { size?: number }) => <><Logo size={size} /><span>Refound</span></>;
 
 export default Logo;

@@ -1,6 +1,6 @@
-/* CampusFind service worker: offline app shell + notification clicks.
+/* Refound service worker: offline app shell + notification clicks.
    API requests (another origin) are never cached. */
-const CACHE = 'campusfind-v2';
+const CACHE = 'refound-v1';
 // Registered as /sw.js?dev=1 by the dev server: push only, no caching.
 const DEV = new URL(self.location.href).searchParams.has('dev');
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
@@ -55,9 +55,9 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// Web Push: alerts that arrive while CampusFind is closed.
+// Web Push: alerts that arrive while Refound is closed.
 self.addEventListener('push', (event) => {
-  let payload = { title: 'CampusFind', body: 'You have a new alert', link: '/notifications' };
+  let payload = { title: 'Refound', body: 'You have a new alert', link: '/notifications' };
   try {
     payload = { ...payload, ...event.data.json() };
   } catch {

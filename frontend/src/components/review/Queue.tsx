@@ -34,7 +34,7 @@ const Queue = ({ basePath, order = ['ADMIN_REVIEW', 'PRINCIPAL_REVIEW', 'APPROVE
 
   const row = (entry: QueueEntry) => (
     <li key={entry.id}>
-      <Link to={`${basePath}/cases/${entry.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-900">
+      <Link to={`${basePath}/cases/${entry.id}`} className="list-row">
         <span className="min-w-0 flex-1 basis-60">
           <strong className="block break-words text-slate-950">{entry.title}</strong>
           <span className="mt-1 block text-sm text-slate-600">{entry.category} · lost {formatDate(entry.lost_on)} · {entry.location}</span>
@@ -54,13 +54,13 @@ const Queue = ({ basePath, order = ['ADMIN_REVIEW', 'PRINCIPAL_REVIEW', 'APPROVE
       <RefreshError message={refreshError} onRetry={() => void reload()} />
       <LoadState loading={loading} error={error} onRetry={() => void reload()}>
         {shown.length === 0 ? <EmptyState icon="check" title={search ? 'No requests found' : 'Nothing waiting'} message={search ? 'Try another word.' : 'New cases appear here as they arrive.'} />
-          : closed ? <ul className="space-y-3">{shown.map(row)}</ul>
+          : closed ? <ul className="list-panel">{shown.map(row)}</ul>
           : order.map((state) => {
             const group = shown.filter((entry) => entry.state === state);
             return group.length > 0 && (
               <section key={state} className="mb-7">
-                <h2 className="mb-3 text-lg font-semibold text-slate-950">{TITLES[state]} ({group.length})</h2>
-                <ul className="space-y-3">{group.map(row)}</ul>
+                <h2 className="mb-3 text-lg">{TITLES[state]} ({group.length})</h2>
+                <ul className="list-panel">{group.map(row)}</ul>
               </section>
             );
           })}

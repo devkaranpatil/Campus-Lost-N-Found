@@ -4,6 +4,7 @@ import { shapeFor } from '../../campus/geometry';
 import { buildHeatIndex } from '../../campus/heat';
 import { reportCount, selectedBuildingCode } from '../../campus/selection';
 import { useCampusStructure } from '../../hooks/useCampusStructure';
+import { useLessMotion } from '../../hooks/useLessMotion';
 import { useTheme } from '../../hooks/useTheme';
 import type { HeatRow, PlaceSelection } from '../../types/campus';
 import { getErrorMessage } from '../../utils/getErrorMessage';
@@ -72,7 +73,7 @@ const CampusExplorer = ({ heat, caption }: CampusExplorerProps) => {
   const [selection, setSelection] = useState<PlaceSelection>({ kind: 'campus' });
   const { theme } = useTheme();
   const [webgl] = useState(supportsWebGL);
-  const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reducedMotion = useLessMotion();
   const { type, status, days } = heat;
 
   useEffect(() => {

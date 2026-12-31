@@ -1,142 +1,94 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion, useReducedMotion, type Variants } from 'motion/react';
 import Button from '../components/common/Button';
-import Icon, { type IconName } from '../components/common/Icon';
-import MatchStage from '../components/home/MatchStage';
-import ReturnJourney from '../components/home/ReturnJourney';
+import MeaningDemo from '../components/home/MeaningDemo';
+import ReturnStory from '../components/home/ReturnStory';
+import ReceiptCheck from '../components/requests/ReceiptCheck';
 import { homeFor } from '../custody/roles';
 import { useAuth } from '../hooks/useAuth';
+import { useLessMotion } from '../hooks/useLessMotion';
 import './home.css';
 
-const EASE = [0.16, 1, 0.3, 1] as const;
-
-const benefits: { icon: IconName; title: string; copy: string }[] = [
-  { icon: 'location', title: 'Campus-specific', copy: "Built around PICT's buildings, labs and hostels, not a generic form." },
-  { icon: 'sparkle', title: 'Matches by meaning', copy: '“Black brolly near the canteen” finds “dark umbrella, food court”.' },
-  { icon: 'key', title: 'Proof before handover', copy: 'The college checks your answers, then you collect with a one-time code and your college ID.' },
-  { icon: 'bell', title: 'It keeps looking', copy: 'If nothing matches today, we keep looking and tell you when something does.' },
+const STEPS = [
+  { title: 'Ask', copy: 'Say what you lost, where and when. Only the college sees it.' },
+  { title: 'Get matched', copy: 'Your words are compared with what the guard desk holds.' },
+  { title: 'Prove it', copy: 'Answer a few questions only the owner could. A person reads them.' },
+  { title: 'Collect it', copy: 'Show your code and college ID at the guard desk.' },
 ];
-
-const HEADLINE = ['Lost', 'something', 'on', 'campus?'];
 
 const Home = () => {
   const { user } = useAuth();
   const { hash } = useLocation();
-  const reduceMotion = useReducedMotion();
-
+  const lessMotion = useLessMotion();
   const staff = user && user.role !== 'STUDENT';
-  const mainTarget = staff ? homeFor(user.role) : user ? '/ask' : '/register';
-  const mainLabel = staff ? 'Open my page' : user ? 'Ask about a lost item' : 'Get started';
+  const target = staff ? homeFor(user.role) : user ? '/ask' : '/register';
+  const label = staff ? 'Open my page' : 'Ask about a lost item';
 
-  // Router links like /#how-it-works don't scroll on their own.
+  // Router links like /#features don't scroll on their own.
   useEffect(() => {
-    if (!hash) return;
-    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [hash, reduceMotion]);
-
-  const rise: Variants = {
-    hidden: { opacity: 0, y: reduceMotion ? 0 : 18 },
-    show: (i: number = 0) => ({ opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE, delay: reduceMotion ? 0 : i * 0.07 } }),
-  };
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: lessMotion ? 'auto' : 'smooth' });
+  }, [hash, lessMotion]);
 
   return (
-    <main className="app-page hm-page">
-      <section className="hm-hero">
-        <div className="hm-hero-copy">
-          <h1 className="hm-title">
-            <span className="sr-only">Lost something on campus? Let’s get it back.</span>
-            <span aria-hidden="true">
-              {HEADLINE.map((word, index) => (
-                <span className="hm-word" key={word}>
-                  <motion.span
-                    initial={{ y: reduceMotion ? 0 : '105%' }}
-                    animate={{ y: 0 }}
-                    transition={{ duration: 0.8, ease: EASE, delay: reduceMotion ? 0 : 0.08 + index * 0.07 }}
-                  >
-                    {word}
-                  </motion.span>
-                </span>
-              ))}
-              <br />
-              <span className="hm-word">
-                <motion.em
-                  initial={{ y: reduceMotion ? 0 : '105%' }}
-                  animate={{ y: 0 }}
-                  transition={{ duration: 0.8, ease: EASE, delay: reduceMotion ? 0 : 0.45 }}
-                >
-                  Let’s get it back.
-                </motion.em>
-              </span>
-            </span>
-          </h1>
-
-          <motion.p className="hm-lede" variants={rise} initial="hidden" animate="show" custom={6}>
-            Found items are kept safely at the guard desk. Describe what you lost, prove it is yours, and
-            collect it with your college ID. Made for PICT.
-          </motion.p>
-
-          <motion.div className="hero-actions" variants={rise} initial="hidden" animate="show" custom={7}>
-            <Link to={mainTarget}><Button icon={<Icon name="plus" size={16} />}>{mainLabel}</Button></Link>
-            <Link to="/receipt"><Button variant="secondary" icon={<Icon name="clipboard" size={16} />}>Check a receipt</Button></Link>
-          </motion.div>
-        </div>
-
-        <motion.div
-          className="hm-hero-stage"
-          initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.9, ease: EASE, delay: reduceMotion ? 0 : 0.25 }}
-        >
-          <MatchStage />
-        </motion.div>
-      </section>
-
-      <ReturnJourney />
-
-      <section className="hm-section hm-why" aria-labelledby="why-title">
-        <h2 id="why-title">Built for how PICT actually loses things.</h2>
-        <motion.ul className="hm-why-list" initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.25 }}>
-          {benefits.map((benefit, index) => (
-            <motion.li key={benefit.title} variants={rise} custom={index}>
-              <span className="hm-why-icon"><Icon name={benefit.icon} size={18} /></span>
-              <div>
-                <strong>{benefit.title}</strong>
-                <p>{benefit.copy}</p>
-              </div>
-            </motion.li>
-          ))}
-        </motion.ul>
-      </section>
-
-      <motion.section
-        className="hm-final"
-        initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 0.7, ease: EASE }}
-      >
-        <h2>Lost something? Ask the desk.</h2>
-        <p>Found something? Take it to the guard desk and ask for a receipt.</p>
-        <div className="hero-actions">
-          <Link to={mainTarget}><Button icon={<Icon name="plus" size={16} />}>{mainLabel}</Button></Link>
-          <Link to="/receipt"><Button variant="secondary">Check a receipt</Button></Link>
-        </div>
-      </motion.section>
-
-      <footer className="home-footer">
-        <div className="home-footer-inner">
-          <div>
-            <strong>CampusFind</strong>
-            <p>PICT Lost &amp; Found</p>
+    <main className="home">
+      <section className="home-hero">
+        <div>
+          <h1>Lost something on campus? <span>Let’s get it back.</span></h1>
+          <p>Found items are kept safely at the PICT guard desk. Describe yours, prove it is yours, and collect it with your college ID.</p>
+          <div className="home-actions">
+            <Link to={target}><Button>{label}</Button></Link>
+            <Link to="/#how-it-works"><Button variant="secondary">See how it works</Button></Link>
           </div>
-          <nav aria-label="Footer">
-            <Link to="/receipt">Check a receipt</Link>
-            <Link to="/#how-it-works">How it works</Link>
-            {user ? <Link to="/account">Your account</Link> : <><Link to="/login">Sign in</Link><Link to="/register">Create account</Link></>}
-          </nav>
         </div>
-      </footer>
+        <ReturnStory />
+      </section>
+
+      <section id="how-it-works" aria-labelledby="how-title">
+        <h2 id="how-title">From lost to back in your hands</h2>
+        <ol className="home-steps">
+          {STEPS.map((step, index) => (
+            <li key={step.title}><span aria-hidden="true">{index + 1}</span><h3>{step.title}</h3><p>{step.copy}</p></li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="features" aria-labelledby="features-title">
+        <h2 id="features-title">Fair to the owner, hard to cheat</h2>
+        <div className="features">
+          <article className="feature feature--meaning on-deep">
+            <h3>It understands what you mean</h3>
+            <p>You don’t have to guess the guard’s words. Pick what a student wrote:</p>
+            <MeaningDemo />
+          </article>
+
+          <article className="feature feature--proof">
+            <h3>You prove it is yours</h3>
+            <p>You never see the item first, so nobody can copy the answers.</p>
+            <ul className="chat" aria-label="Sample questions">
+              <li>What brand, model and colour is it?</li>
+              <li className="chat-mine">White, with a small scratch on the lid</li>
+              <li>What engraving, scratches or damage does it have?</li>
+            </ul>
+          </article>
+
+          <article className="feature feature--code">
+            <h3>One code, one handover</h3>
+            <p>It works only with your college ID, and five wrong tries lock it.</p>
+            <strong className="sample-code" aria-label="Sample pickup code">K7M2QX</strong>
+          </article>
+
+          <article className="feature feature--receipt">
+            <h3>Finders get a receipt</h3>
+            <p>Handed something in? Type the code from the guard to see that the item was logged.</p>
+            <ReceiptCheck />
+          </article>
+        </div>
+        <dl className="promises">
+          <div><dt>It keeps looking</dt><dd>If nothing matches today, your request stays on watch for 60 days and reopens by itself.</dd></div>
+          <div><dt>People decide</dt><dd>Matching only starts the questions. College staff decide, and must write down why.</dd></div>
+          <div><dt>Never one person alone</dt><dd>Whoever logged an item can’t approve its release. High-value items also need the principal.</dd></div>
+        </dl>
+      </section>
     </main>
   );
 };

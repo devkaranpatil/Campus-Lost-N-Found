@@ -89,12 +89,11 @@ const Notifications = () => {
   const unreadCount = notifications.filter((notification) => !notification.readAt).length;
 
   return (
-    <main className="min-h-[calc(100vh-73px)] bg-slate-50">
-      <section className="mx-auto max-w-4xl px-6 py-10">
+    <main className="app-page">
+      <section className="page-frame max-w-4xl">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="page-kicker">Alerts</p>
-            <h1 className="page-title">Your notifications</h1>
+            <h1 className="page-title">Alerts</h1>
             <p className="mt-2 text-sm text-slate-600">{student ? 'News about your requests, messages and receipts.' : 'Cases, messages and events that need you.'} New ones appear by themselves.</p>
           </div>
           <div className="flex flex-wrap gap-2">

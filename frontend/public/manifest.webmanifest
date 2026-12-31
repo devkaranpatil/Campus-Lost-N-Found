@@ -1,12 +1,12 @@
 {
-  "name": "CampusFind - Campus Lost & Found",
-  "short_name": "CampusFind",
+  "name": "Refound - Campus Lost & Found",
+  "short_name": "Refound",
   "description": "Ask the guard desk about lost items on campus.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#11291e",
-  "theme_color": "#11291e",
+  "background_color": "#151a33",
+  "theme_color": "#151a33",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

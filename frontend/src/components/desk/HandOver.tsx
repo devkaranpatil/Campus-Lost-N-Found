@@ -10,6 +10,8 @@ import PrivatePhotos from '../common/PrivatePhotos';
 // The QR reader is large and only needed when the camera is used.
 const QrScanner = lazy(() => import('./QrScanner'));
 
+const STEPS = ['Look up', 'Check the college ID', 'Done'];
+
 type Found = Extract<ReleaseCheck, { ok: true }>;
 
 /** The guard matches tag, code and college ID, then hands the item over. */
@@ -61,12 +63,17 @@ const HandOver = () => {
     }, 'The handover was not saved');
   };
 
+  const at = found ? 1 : done ? 2 : 0;
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
-      <Panel title="Hand over an item" note="Read the tag on the item. The student shows you the pickup code.">
+    <div className="max-w-2xl">
+      <ol className="steps">
+        {STEPS.map((step, index) => <li key={step} className={index < at ? 'is-done' : ''} aria-current={index === at ? 'step' : undefined}>{step}</li>)}
+      </ol>
+      {done && <p className="panel mb-5 font-medium text-emerald-700" role="status">{done}</p>}
+      {!found && <Panel title={done ? 'Next item' : 'Look up the item'} note="Read the tag on the item. The student shows you the pickup code.">
         <form onSubmit={lookUp} className="space-y-4">
           <FormInput id="release-tag" label="Item tag" inputMode="numeric" pattern="[0-9]+" title="The number on the label" required maxLength={12} autoComplete="off" value={tag} onChange={(event) => { setTag(event.target.value.trim()); reset(); }} />
-          <FormInput id="release-code" label="Pickup code" required minLength={6} maxLength={6} autoComplete="off" autoCapitalize="characters" className="font-mono text-lg tracking-widest" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase().trim()); reset(); }} />
+          <FormInput id="release-code" label="Pickup code" required minLength={6} maxLength={6} autoComplete="off" autoCapitalize="characters" className="code-input" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase().trim()); reset(); }} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={busy && !found}>Look up</Button>
             {!scanning && <Button type="button" variant="secondary" onClick={() => setScanning(true)}>Scan code</Button>}
@@ -74,8 +81,7 @@ const HandOver = () => {
         </form>
         {scanning && <Suspense fallback={<p className="mt-4 text-sm text-slate-500">Starting the camera…</p>}><QrScanner onCode={onCode} onClose={() => setScanning(false)} /></Suspense>}
         {error && <p className="app-error mt-4" role="alert">{error}</p>}
-        {done && <p className="mt-4 text-sm font-medium text-emerald-700" role="status">{done}</p>}
-      </Panel>
+      </Panel>}
 
       {found && (
         <Panel title={found.title} note={`Tag ${found.tag} · ${found.category}`}>
@@ -99,7 +105,11 @@ const HandOver = () => {
                 {unlocked === false && <FormInput id="device-note" label="Why not?" required minLength={5} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} placeholder="e.g. The battery is flat" />}
               </fieldset>
             )}
-            <Button type="submit" loading={busy} className="w-full">Hand over the item</Button>
+            {error && <p className="app-error" role="alert">{error}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" loading={busy}>Hand over the item</Button>
+              <Button type="button" variant="secondary" disabled={busy} onClick={() => { reset(); setError(''); }}>Back</Button>
+            </div>
           </form>
         </Panel>
       )}

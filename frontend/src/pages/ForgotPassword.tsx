@@ -25,7 +25,7 @@ const ForgotPassword = () => {
   };
 
   return (
-    <main className="min-h-[calc(100vh-73px)] bg-slate-50 px-6 py-16">
+    <main className="min-h-[60vh] px-6 py-16">
       <section className="mx-auto max-w-md rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
         <h1 className="text-2xl font-semibold text-slate-950">Reset your password</h1>
         <p className="mt-2 text-sm text-slate-600">Enter your account email and we'll send you a link to choose a new password.</p>

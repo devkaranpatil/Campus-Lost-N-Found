@@ -1,7 +1,9 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import AssistantChat from './components/assistant/AssistantChat';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import Footer from './components/layout/Footer';
 import Navbar from './components/layout/Navbar';
+import SignInCover from './components/layout/SignInCover';
+import TopNav from './components/layout/TopNav';
 import VerifyEmailBanner from './components/layout/VerifyEmailBanner';
 import { AuthProvider } from './context/AuthContext';
 import { NotificationsProvider } from './context/NotificationsContext';
@@ -35,17 +37,24 @@ const CasePage = lazy(() => import('./pages/CasePage'));
 const ToHome = () => <Navigate to={homeFor(useAuth().user?.role)} replace />;
 
 const AppRoutes = () => {
-  const { pathname, key } = useLocation();
+  const { pathname, search, hash, key } = useLocation();
+  const navigation = useNavigationType();
   const { user, loading } = useAuth();
   const authPage = pathname === '/login' || pathname === '/register';
-  const publicPage = !authPage && !loading && !user;
+  const visitor = !loading && !user;
+  // A new page or tab starts at the top and settles in; going back keeps the browser's place.
+  const page = `${pathname}?${new URLSearchParams(search).get('tab') ?? ''}`;
+  useEffect(() => {
+    if (navigation !== 'POP' && !hash) window.scrollTo({ top: 0 });
+  }, [page, navigation, hash]);
 
   return (
-    <div className={`app-shell ${authPage || publicPage ? 'app-shell--auth' : ''}`}>
-      <Navbar />
+    <div className={`app-shell ${authPage || !user ? 'app-shell--public' : ''}`}>
+      {!authPage && (user ? <Navbar role={user.role} /> : visitor && <TopNav />)}
       <div className="app-content">
         <VerifyEmailBanner />
         <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500" role="status">Loading…</div>}>
+          <div key={page} className="page-in">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
@@ -80,10 +89,11 @@ const AppRoutes = () => {
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </div>
         </Suspense>
-        {/* Inside .app-content so the helper picks up the theme mappings. */}
-        {user?.role === 'STUDENT' && !user.suspended && <AssistantChat />}
+        {visitor && !authPage && <Footer />}
       </div>
+      <SignInCover />
     </div>
   );
 };

@@ -3,14 +3,13 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useAuth } from '../hooks/useAuth';
 import FormInput from '../components/common/FormInput';
 import Button from '../components/common/Button';
-import Logo from '../components/common/Logo';
-import Icon from '../components/common/Icon';
+import AuthStory from '../components/layout/AuthStory';
 import { afterSignIn } from '../custody/roles';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import { resendVerificationRequest } from '../api/auth';
 
-// Demo staff accounts exist only on local databases, so they are named in dev builds only.
-const demoStaff = import.meta.env.DEV ? ['guard@pict.edu', 'admin@pict.edu', 'principal@pict.edu'] : [];
+// Demo accounts exist only on local databases, so they are named in dev builds only.
+const demoAccounts = import.meta.env.DEV ? ['asha', 'guard', 'admin', 'principal'] : [];
 
 /** One sign-in page for everyone; the account's role decides which screens open. */
 const Login = () => {
@@ -42,31 +41,27 @@ const Login = () => {
 
   return (
     <main className="auth-page">
-      <section className="auth-story">
-        <Link to="/" className="auth-brand"><Logo size={20} className="auth-brand-mark" /><b>Campus<span>Find</span></b></Link>
-        <p className="auth-eyebrow">PICT LOST &amp; FOUND</p>
-        <h1>Find what matters.<br /><em>Return what counts.</em></h1>
-        <p className="auth-copy">Found items are kept at the guard desk. Ask about yours, prove it is yours, and collect it with your college ID.</p>
-        <div className="auth-trust"><Icon name="shield" size={15} /><span>Built for PICT students, staff, and campus security.</span></div>
-      </section>
+      <AuthStory title="Welcome back." copy="Found items are kept at the guard desk. Ask about yours, prove it is yours, and collect it with your college ID." />
 
       <section className="auth-form-panel">
-        <div className="auth-tabs">
-          <Link to="/login" className="auth-tab--active">Sign in</Link>
-          <Link to="/register">Create account</Link>
-        </div>
         <div className="auth-form-heading">
           <h2>Sign in</h2>
           <p>Students, guards and college staff all sign in here.</p>
         </div>
 
-        {demoStaff.length > 0 && <div className="auth-info"><b>Local demo accounts</b><span>{demoStaff.join(', ')} (password pict123)</span></div>}
+        {demoAccounts.length > 0 && (
+          <div className="auth-info">
+            <b>Local demo accounts</b>
+            <div>{demoAccounts.map((name) => <button key={name} type="button" onClick={() => { setEmail(`${name}@pict.edu`); setPassword('pict123'); }}>{name}</button>)}</div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="auth-form">
           <FormInput
             id="email"
             label="Email address"
             type="email"
+            autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -76,6 +71,7 @@ const Login = () => {
             id="password"
             label="Password"
             type="password"
+            autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -115,7 +111,7 @@ const Login = () => {
           <p>
             <Link to="/forgot-password">Forgot your password?</Link>
           </p>
-          <p>Don't have an account? <Link to="/register">Register here</Link></p>
+          <p>Don't have an account? <Link to="/register">Create one</Link></p>
         </div>
       </section>
     </main>

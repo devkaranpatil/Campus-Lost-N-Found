@@ -1,4 +1,4 @@
-# Deploying Campus Lost & Found (Supabase)
+# Deploying Refound (Supabase)
 
 > **The `20261224` migrations, the Edge Functions and the frontend must go out in one sitting.** The live frontend stops working as soon as the migrations run. Follow [Switching to college custody](#switching-to-college-custody).
 
@@ -6,9 +6,8 @@ The app is a static React build (`frontend/`) on top of Supabase: Postgres
 with row-level security, Auth, Storage, Realtime and three Edge Functions.
 Everything server-side lives in `supabase/`.
 
-This project shares its Supabase project (and therefore its user logins)
-with another app. Campus data is kept in its own `campus` schema; campus
-sign-ups get a profile, and existing users join the first time they sign in.
+The app has its own Supabase project. Its data is in the `campus` schema, and
+sign-ups from the app get a campus profile.
 
 ## 1. Database, storage and functions
 
@@ -65,9 +64,8 @@ migrations drop the old access rules, close the old functions and lock the old
 tables, so loading old rows into the new database does not bring the old app
 back. Returning to it means restoring the whole Supabase project to a backup from
 before step 3 (Dashboard > Database > Backups) and redeploying the old frontend.
-That also rewinds the other app in this project, and photos in Storage are not
-part of database backups. Check that such a backup exists before you start; if
-your plan has none, try the switchover on a copy of the project first. For a
+Photos in Storage are not part of database backups. Check that such a backup
+exists before you start; if your plan has none, try the switchover on a copy of the project first. For a
 smaller fault, fix it with a new migration instead.
 
 The matching threshold is 0.90, chosen on 2026-12-24 with `npm run tune:matching`.
@@ -105,6 +103,24 @@ boosts score up to 0.05 lower, so don't copy its suggested number directly.
    correct it.
 8. `npx supabase db advisors --remote` should report nothing. Then try one item
    from logging to handover with test accounts.
+
+## Upgrading to Refound
+
+One migration, `20261231100000_saved_contacts`, adds the table for a student's
+saved roll and contact number. It only adds things, so the older frontend keeps
+working after it runs. Push it before the new frontend goes out:
+
+```bash
+npx supabase db push --remote
+npx supabase db advisors --remote      # should report nothing
+```
+
+If the new frontend is live first, everything else works, but **Settings >
+Profile** can't load or save those two details until the migration has run.
+
+The Edge Functions did not change. The sender name in `supabase/config.toml` is
+for the local stack; on the hosted project, change it under **Authentication >
+SMTP** if a provider is set up.
 
 ## Upgrading to the 3D campus model
 
@@ -164,7 +180,7 @@ floors are seeded by the first migration; admins add areas in the app
 ## Redis (Upstash)
 
 The Edge Functions use an Upstash Redis database (`campusfind`, Mumbai) to
-limit how often each person can call the chat helper, send requests and run
+limit how often each person can fill in the Ask form, send requests and run
 matching. Set the secrets once:
 
 ```bash

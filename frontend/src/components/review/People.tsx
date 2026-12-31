@@ -49,9 +49,9 @@ const People = ({ role, canSuspendStaff = false, myId, actions }: PeopleProps) =
       </div>
       <LoadState loading={loading} error={error} onRetry={() => void reload()}>
         {data?.users.length ? (
-          <ul className="space-y-3">
+          <ul className="list-panel">
             {data.users.map((person) => (
-              <li key={person.id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" data-testid={`person-${person.email}`}>
+              <li key={person.id} className="px-5 py-4" data-testid={`person-${person.email}`}>
                 <div className="flex flex-wrap items-start gap-3">
                   <div className="min-w-0 flex-1 basis-60 text-sm">
                     <strong className="break-words text-base text-slate-950">{person.name}</strong>
@@ -75,7 +75,7 @@ const People = ({ role, canSuspendStaff = false, myId, actions }: PeopleProps) =
       </LoadState>
       {changing && (
         <ReasonDialog title={`${changing.suspended_at ? 'Reinstate' : 'Suspend'} ${changing.name}`} confirmLabel={changing.suspended_at ? 'Reinstate' : 'Suspend'}
-          note={changing.suspended_at ? 'They can use CampusFind again.' : 'Their open requests are closed, any reserved item is released, and they see this reason.'}
+          note={changing.suspended_at ? 'They can use Refound again.' : 'Their open requests are closed, any reserved item is released, and they see this reason.'}
           onClose={() => setChanging(null)} onConfirm={async (reason) => { await setSuspended(changing.id, !changing.suspended_at, reason); await reload(); }} />
       )}
     </div>

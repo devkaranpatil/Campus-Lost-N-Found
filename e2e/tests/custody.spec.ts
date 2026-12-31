@@ -87,12 +87,17 @@ test('no match, then a later match, questions, approval and handover', async ({ 
   await expect(student.getByAltText('Navy umbrella')).toBeVisible();
   await expect(admin.getByText(code)).toHaveCount(0);
 
-  await guard.getByRole('button', { name: 'Hand over', exact: true }).click();
+  await guard.getByRole('link', { name: 'Hand over', exact: true }).click();
   await guard.locator('#release-tag').fill(tag);
   await guard.locator('#release-code').fill(code);
   await guard.getByRole('button', { name: 'Look up' }).click();
   await expect(guard.getByText('21CS042')).toBeVisible();
   await guard.getByLabel(/college ID matches/).check();
+  // A failed save says so and keeps the form, so the guard can try again.
+  await guard.route('**/rpc/complete_release', (route) => route.abort());
+  await guard.getByRole('button', { name: 'Hand over the item' }).click();
+  await expect(guard.getByRole('alert')).toBeVisible();
+  await guard.unroute('**/rpc/complete_release');
   await guard.getByRole('button', { name: 'Hand over the item' }).click();
   await expect(guard.getByText(/was handed to Asha/)).toBeVisible();
   await expect(student.getByText('Collected', { exact: true })).toBeVisible();
@@ -123,7 +128,7 @@ test('high value goes through the principal; five wrong codes lock the release',
   await student.goto(`/requests/${id}`);
   await expect(student.getByTestId('pickup-code')).toBeVisible();
 
-  await guard.getByRole('button', { name: 'Hand over', exact: true }).click();
+  await guard.getByRole('link', { name: 'Hand over', exact: true }).click();
   await guard.locator('#release-tag').fill(String(tag));
   for (const wrong of ['ZZZZZ2', 'ZZZZZ3', 'ZZZZZ4', 'ZZZZZ5', 'ZZZZZ6']) {
     await guard.locator('#release-code').fill(wrong);

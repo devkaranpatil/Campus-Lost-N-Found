@@ -2,7 +2,7 @@
  * Web Push is not wired up on the Supabase version yet: it needs a sender
  * (an Edge Function with VAPID keys, triggered on new alerts). Until then
  * the Account page reports push as not set up, and live alerts plus
- * desktop notifications (while CampusFind is open) still work.
+ * desktop notifications (while Refound is open) still work.
  */
 export type PushSupport = 'unsupported' | 'unconfigured' | 'available';
 

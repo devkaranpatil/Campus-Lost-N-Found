@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Button from '../components/common/Button';
 import PageHeader from '../components/common/PageHeader';
-import Tabs from '../components/common/Tabs';
 import CorrectionForm from '../components/desk/CorrectionForm';
 import HandOver from '../components/desk/HandOver';
 import HighValueButton from '../components/desk/HighValueButton';
@@ -19,15 +18,14 @@ const TABS = [
 ] as const;
 type DeskTab = (typeof TABS)[number]['id'];
 
-/** The guard desk, designed for a phone first. */
+/** The guard desk, designed for a phone first. The left panel links to each tab. */
 const Desk = () => {
-  const [tab, setTab] = useTab<DeskTab>(TABS.map((entry) => entry.id));
+  const [tab] = useTab<DeskTab>(TABS.map((entry) => entry.id));
   const [correcting, setCorrecting] = useState<{ item: DeskItemWithDetails; reload: () => void } | null>(null);
   return (
     <main className="app-page">
-      <section className="page-frame max-w-5xl">
-        <PageHeader kicker="Guard desk" title={TABS.find((entry) => entry.id === tab)!.label} />
-        <Tabs label="Guard desk" tabs={TABS} current={tab} onChange={setTab} />
+      <section className="page-frame">
+        <PageHeader title={TABS.find((entry) => entry.id === tab)!.label} />
         {tab === 'log' && <LogItem />}
         {tab === 'handover' && <HandOver />}
         {tab === 'items' && (

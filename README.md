@@ -1,6 +1,6 @@
 <div align="center">
 
-# CampusFind
+# Refound
 
 **Lost something on campus? Let's get it back.**
 
@@ -11,7 +11,7 @@ works by meaning, and nobody collects anything without proving it is theirs.
 
 [Demo script](#demo-script) · [How it works](#how-it-works) · [What makes it different](#what-makes-it-different) · [Run it locally](#run-it-locally)
 
-![CampusFind home page](docs/screenshots/home.png)
+![Refound home page](docs/screenshots/home.png)
 
 </div>
 
@@ -75,9 +75,19 @@ A rejected student can appeal once to the principal.
 
 ![3D campus heat map](docs/screenshots/campus.png)
 
-Also included: finder receipts anyone can check at `/receipt`, a chat helper that
-turns plain words into a filled-in form, live alerts, stock counts, disposals,
+Also included: finder receipts anyone can check at `/receipt`, an Ask form that
+fills itself in from a plain sentence, live alerts, stock counts, disposals,
 red flags for odd patterns, dark mode and an installable app.
+
+## Finding your way around
+
+- The **left panel** lists every page for your role. On a phone, the main pages
+  are in the bottom bar and the rest are under **More**.
+- **Settings** opens from your name at the bottom of the panel: profile,
+  security, notifications, appearance (theme, text size, less motion), privacy
+  and data, and help. Staff also see the college's rules.
+- Students can save their roll and contact number there, and new requests fill
+  them in.
 
 ## Demo script
 
@@ -124,7 +134,7 @@ permanent log.
 ```mermaid
 flowchart LR
     U[React app<br/>on Vercel] -->|SQL functions, RLS| D[(Postgres<br/>+ pgvector)]
-    U --> F[Edge Functions<br/>matching, chat helper]
+    U --> F[Edge Functions<br/>matching, form filling]
     F --> D
     F -.-> X[(Upstash Redis)]
     U --> S[Private photo<br/>storage]
@@ -160,15 +170,15 @@ are optional and go in `supabase/functions/.env` (see
 ```
 supabase/
 ├── migrations/      campus schema, RLS + grants, rules as SQL functions, storage, pg_cron
-├── functions/       Edge Functions: submit-request, embed-item (matching), assistant (chat helper)
+├── functions/       Edge Functions: submit-request, embed-item (matching), assistant (fills in the Ask form)
 ├── tests/           rule, RLS and switchover tests against the local stack; matching/ tunes the threshold
 └── seed.sql         local-only mock accounts for every role (see Demo accounts)
 
 frontend/src/
 ├── api/             Supabase client + one module per area
 ├── pages/           one component per route
-├── components/      common/, desk/, review/, oversight/, requests/, campus/, assistant/, layout/, home/
-├── custody/         role routing, wording for each state, CSV export, photo resizing
+├── components/      common/, desk/, review/, oversight/, requests/, campus/, settings/, layout/, home/
+├── custody/         role routing, the pages in each role's panel, wording for each state, CSV export, photo resizing
 ├── context/ + hooks/  auth (Supabase Auth), theme, live alerts (Realtime)
 ├── campus/          3D campus model logic: building shapes (geometry.ts), heat, selection
 └── types/           shared TypeScript types
@@ -187,7 +197,7 @@ principal then gives guards and admins their roles under People.
 Start the local stack first (`npm run db:start`).
 
 ```bash
-npm run test:unit           # chat helper place parsing (repo root, no database)
+npm run test:unit           # Ask form place parsing (repo root, no database)
 npm run test:db             # RLS, rule, switchover and Edge Function tests (repo root)
 cd e2e && npm install && npx playwright install chromium && npm test
 cd frontend && npm test && npm run lint && npm run build
@@ -219,5 +229,7 @@ See [DEPLOY.md](DEPLOY.md).
 - Staff can't read pickup codes. Five wrong codes lock the release until an admin
   issues a new one.
 - Photos are in private buckets and shown through links that expire.
-- Auth is shared with another app in this Supabase project, so suspension
-  and leaving only affect campus data, never the shared login.
+- A student's saved roll and contact number are readable only by them. The college
+  sees the copy sent with each request.
+- Suspending or leaving changes campus data only. The Supabase login itself stays,
+  so it no longer opens any campus records but is not deleted.

@@ -6,7 +6,9 @@ import Button from '../components/common/Button';
 import AuthStory from '../components/layout/AuthStory';
 import { afterSignIn } from '../custody/roles';
 import { getErrorMessage } from '../utils/getErrorMessage';
-import { resendVerificationRequest } from '../api/auth';
+import { UnconfirmedEmailError } from '../api/auth';
+import ResendLink from '../components/common/ResendLink';
+import SocialButtons from '../components/common/SocialButtons';
 
 // Demo accounts exist only on local databases, so they are named in dev builds only.
 const demoAccounts = import.meta.env.DEV ? ['asha', 'guard', 'admin', 'principal'] : [];
@@ -18,7 +20,7 @@ const Login = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const registeredEmail = searchParams.get('registered');
-  const [resendStatus, setResendStatus] = useState('');
+  const [unconfirmed, setUnconfirmed] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -28,12 +30,14 @@ const Login = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setUnconfirmed('');
     setSubmitting(true);
     try {
       const loggedInUser = await login(email, password);
       navigate(afterSignIn(loggedInUser.role, from), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Login failed'));
+      if (err instanceof UnconfirmedEmailError) setUnconfirmed(email.trim());
     } finally {
       setSubmitting(false);
     }
@@ -78,25 +82,14 @@ const Login = () => {
             placeholder="Password"
           />
 
-          {registeredEmail && (
+          {registeredEmail && !unconfirmed && (
             <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
               <p><strong>Check your inbox.</strong> We sent a confirmation link to {registeredEmail}. Click it, then sign in here.</p>
-              <button
-                type="button"
-                className="mt-2 text-xs font-semibold underline"
-                onClick={() => {
-                  resendVerificationRequest(registeredEmail)
-                    .then(setResendStatus)
-                    .catch((err) => setResendStatus(getErrorMessage(err, 'Could not resend - try again in a minute')));
-                }}
-              >
-                Resend the link
-              </button>
-              {resendStatus && <span className="ml-2 text-xs">{resendStatus}</span>}
+              <ResendLink email={registeredEmail} />
             </div>
           )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <div><p role="alert" className="text-sm text-red-600">{error}</p>{unconfirmed && <ResendLink email={unconfirmed} />}</div>}
 
           <Button
             type="submit"
@@ -106,6 +99,7 @@ const Login = () => {
             Sign in
           </Button>
         </form>
+        <SocialButtons from={from} />
 
         <div className="auth-footer">
           <p>

@@ -4,6 +4,8 @@ import { useAuth } from '../hooks/useAuth';
 import FormInput from '../components/common/FormInput';
 import Button from '../components/common/Button';
 import AuthStory from '../components/layout/AuthStory';
+import SocialButtons from '../components/common/SocialButtons';
+import { canReceiveMail, suggestEmail } from '../utils/emailCheck';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 const Register = () => {
@@ -16,6 +18,9 @@ const Register = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // The address we already asked about, so someone who meant it can go on.
+  const [askedAbout, setAskedAbout] = useState('');
+  const suggestion = askedAbout === email ? suggestEmail(email) : null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -24,8 +29,16 @@ const Register = () => {
       setError('Passwords do not match');
       return;
     }
+    if (suggestEmail(email) && askedAbout !== email) {
+      setAskedAbout(email);
+      return;
+    }
     setSubmitting(true);
     try {
+      if (!(await canReceiveMail(email))) {
+        setError(`${email.split('@')[1]} can't receive email. Check the part after the @.`);
+        return;
+      }
       await register(name, email, password, confirmPassword);
       // Supabase emails a confirmation link; sign-in works once it's clicked.
       navigate(`/login?registered=${encodeURIComponent(email)}`, { replace: true });
@@ -65,6 +78,11 @@ const Register = () => {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@pict.edu"
           />
+          {suggestion && (
+            <p role="status" className="name-hint">
+              Did you mean <button type="button" onClick={() => setEmail(suggestion)}>{suggestion}</button>? If your address is right, press the button below again.
+            </p>
+          )}
           <FormInput
             id="password"
             label="Password"
@@ -92,6 +110,7 @@ const Register = () => {
             Create my account →
           </Button>
         </form>
+        <SocialButtons />
 
         <p className="auth-footer">
           Already have an account?{' '}

@@ -12,6 +12,7 @@ import { homeFor } from './custody/roles';
 import { useAuth } from './hooks/useAuth';
 import Account from './pages/Account';
 import Ask from './pages/Ask';
+import AuthCallback from './pages/AuthCallback';
 import Earlier from './pages/Earlier';
 import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
@@ -61,6 +62,7 @@ const AppRoutes = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/receipt" element={<Receipt />} />
+            <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />

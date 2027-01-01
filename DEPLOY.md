@@ -25,14 +25,36 @@ npx supabase db advisors --remote      # should report no errors
 
 - **Data API > Exposed schemas**: add `campus`.
 - **Authentication > URL configuration**: set the Site URL to the deployed
-  frontend and add `https://<your-site>/**` to the redirect URLs.
+  frontend and add `https://<your-site>/**` to the redirect URLs. While the Site
+  URL is `http://localhost:5173`, every emailed link opens localhost.
 - **Authentication > Sign In / Providers > Email**: keep "Confirm email" on.
 - **Authentication > Hooks > Before User Created**: Postgres function
-  `campus_private.hook_before_user_created`. It only affects campus sign-ups.
+  `campus_private.hook_before_user_created`. It covers the
+  sign-up form and Google, Facebook and Apple.
   Limit campus sign-ups to your domain with
   `update campus_private.settings set value = '["pict.edu"]' where key = 'allowed_email_domains';`
 - **Authentication > SMTP**: Supabase's built-in sender is heavily rate-limited;
   set a provider (e.g. Resend) before real students sign up.
+
+- **Authentication > Sign In / Providers**: Google, Facebook and Apple, see below.
+
+### Google, Facebook and Apple
+
+Each button appears in the app once its provider is switched on in Supabase. Until
+then it stays hidden. Every provider needs this callback address:
+
+`https://<project-ref>.supabase.co/auth/v1/callback`
+
+- **Google**: in [Google Auth Platform](https://console.cloud.google.com/auth/clients)
+  (project `refound-519509`), fill in Branding, choose External, and publish the app.
+  Then create a client of type Web application with the site as an authorised origin
+  and the callback above. Put its ID and secret in Supabase.
+- **Facebook**: create an app on [Meta for Developers](https://developers.facebook.com/apps/)
+  with Facebook Login. Add the callback under Valid OAuth Redirect URIs, and add the
+  `email` permission next to `public_profile`. Put the App ID and secret in Supabase.
+- **Apple**: needs a paid Apple Developer account. Create an App ID, a Services ID with
+  the callback, and a signing key. The secret made from the key **expires every 6
+  months**; sign-in with Apple stops until you make a new one.
 
 ## 3. First principal
 
@@ -121,6 +143,21 @@ Profile** can't load or save those two details until the migration has run.
 The Edge Functions did not change. The sender name in `supabase/config.toml` is
 for the local stack; on the hosted project, change it under **Authentication >
 SMTP** if a provider is set up.
+
+## Upgrading to social sign-in
+
+One migration, `20270101090747_social_sign_in`, applies the college email rule to
+Google, Facebook and Apple, and adds `campus.has_password()`. Push it before the new
+frontend goes out. Without it the frontend still works, but asks everyone for a
+current password, so people who only use Google can't set one or delete their account.
+
+```bash
+npx supabase db push --remote
+npx supabase db advisors --remote      # should report no errors
+```
+
+The sign-up page looks up the part of the address after the @ on `dns.google` to see
+whether it can receive email. Only the domain is sent.
 
 ## Upgrading to the 3D campus model
 

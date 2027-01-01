@@ -3,7 +3,7 @@ import path from 'path';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { sql } from '../db';
-import { MAILPIT_URL, PUBLISHABLE_KEY, SECRET_KEY, SUPABASE_URL } from '../env';
+import { MAILPIT_URL, PUBLISHABLE_KEY, SECRET_KEY, SUPABASE_URL, WEB_URL } from '../env';
 
 /** Unique per run, so reruns never collide with leftover accounts. */
 export const runId = Date.now().toString(36);
@@ -102,4 +102,15 @@ export const confirmationLinkFor = async (email: string): Promise<string> => {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error(`No confirmation email for ${email}`);
+};
+
+/** Answers the sign-up page's question about the email domain, so tests don't need the internet. */
+export const answerDns = (page: Page, json: object) => page.route('https://dns.google/**', (route) => route.fulfill({ json }));
+
+/** Opens the callback page signed in, as coming back from Google does, for someone new to the app. */
+export const callbackLinkFor = async (name: string): Promise<string> => {
+  expect((await auth.auth.admin.createUser({ email: emailFor(name), email_confirm: true, user_metadata: { name } })).error).toBeNull();
+  const { data, error } = await auth.auth.admin.generateLink({ type: 'magiclink', email: emailFor(name), options: { redirectTo: `${WEB_URL}/auth/callback` } });
+  expect(error).toBeNull();
+  return data.properties!.action_link;
 };

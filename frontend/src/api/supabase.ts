@@ -10,6 +10,13 @@ export const supabase = createClient(url, key, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
+/** What is switched on in Supabase Auth. Public, and holds no secrets. */
+export const authSettings = async (): Promise<{ external?: Record<string, boolean> }> => {
+  const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+  if (!response.ok) throw new ApiError('Could not read the sign-in settings');
+  return response.json();
+};
+
 /**
  * Checks a password without touching the app's own session. Signing in on the
  * shared client would tell the app someone signed in, and it would then create a

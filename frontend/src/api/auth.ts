@@ -39,11 +39,12 @@ export const loadCampusUser = async (): Promise<User | null> => {
   const existing = check(await supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle()) as ProfileRow | null;
   if (existing) return toUser(existing);
 
+  if (!authUser.email) throw new ApiError('That account shared no email address. Allow email access, or sign up with your email instead.');
   const name = String(authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Student').slice(0, 60);
-  const created = check(
-    await supabase.from('profiles').insert({ id: authUser.id, name: name.length >= 2 ? name : `${name} -`, email: authUser.email }).select('*').single()
-  ) as ProfileRow;
-  return toUser(created);
+  const created = await supabase.from('profiles').insert({ id: authUser.id, name: name.length >= 2 ? name : `${name} -`, email: authUser.email }).select('*').single();
+  // The first sign-in can load the profile twice at once; the second one finds it already made.
+  if (created.error?.code === '23505') return toUser(check(await supabase.from('profiles').select('*').eq('id', authUser.id).single()) as ProfileRow);
+  return toUser(check(created) as ProfileRow);
 };
 
 /** Creates the account; Supabase emails a confirmation link before the first sign-in. */
@@ -67,10 +68,14 @@ export const registerRequest = async (payload: {
   }
 };
 
+/** Right password, but the link in the email was never opened. */
+export class UnconfirmedEmailError extends ApiError {}
+
 export const loginRequest = async (payload: { email: string; password: string }): Promise<User> => {
   const { error } = await supabase.auth.signInWithPassword({ email: payload.email, password: payload.password });
   if (error) {
-    throw new ApiError(/confirm/i.test(error.message) ? 'Please confirm your email first - check your inbox for the link' : 'Invalid email or password');
+    if (/confirm/i.test(error.message)) throw new UnconfirmedEmailError('Please confirm your email first. Check your inbox for the link, or send a new one.');
+    throw new ApiError('Invalid email or password');
   }
   const user = await loadCampusUser();
   if (!user) throw new ApiError('Could not load your campus profile');
@@ -99,7 +104,7 @@ export const resendVerificationRequest = async (email?: string): Promise<string>
   if (!target) throw new ApiError('Enter your email address');
   const { error } = await supabase.auth.resend({ type: 'signup', email: target, options: { emailRedirectTo: appUrl('/verify-email') } });
   if (error) throw new ApiError(error.message);
-  return 'Verification email sent';
+  return 'Sent. If this address still needs confirming, the link arrives in a minute.';
 };
 
 export const forgotPasswordRequest = async (email: string): Promise<string> => {
@@ -150,13 +155,21 @@ export const updateProfileRequest = async (name: string): Promise<User> => {
   return toUser(row);
 };
 
-/** Checks the current password, then sets the new one and signs out other devices. */
+/** False for someone who has only used Google, Facebook or Apple. If it can't be checked, the password is asked for. */
+export const hasPasswordRequest = async (): Promise<boolean> => {
+  const { data, error } = await supabase.rpc('has_password');
+  return error ? true : data === true;
+};
+
+/** Checks the current password if there is one, then sets the new one and signs out other devices. */
 export const changePasswordRequest = async (payload: { currentPassword: string; password: string; confirmPassword: string }): Promise<User> => {
   if (payload.password !== payload.confirmPassword) throw new ApiError('Passwords do not match');
   if (payload.password.length < 8) throw new ApiError('Password must be at least 8 characters');
-  const email = (await supabase.auth.getUser()).data.user?.email ?? '';
-  const recheck = await supabase.auth.signInWithPassword({ email, password: payload.currentPassword });
-  if (recheck.error) throw new ApiError('Your current password is incorrect');
+  if (await hasPasswordRequest()) {
+    const email = (await supabase.auth.getUser()).data.user?.email ?? '';
+    const recheck = await supabase.auth.signInWithPassword({ email, password: payload.currentPassword });
+    if (recheck.error) throw new ApiError('Your current password is incorrect');
+  }
   const { error } = await supabase.auth.updateUser({ password: payload.password });
   if (error) throw new ApiError(error.message);
   await supabase.auth.signOut({ scope: 'others' });
@@ -188,11 +201,14 @@ export const downloadMyDataRequest = async (): Promise<void> => {
 
 /**
  * Leaves Refound. The college keeps the records of requests and handovers;
- * the login itself is shared with another app, so it stays.
+ * the login itself is shared with another app, so it stays. `confirm` is the
+ * password, or the word DELETE from someone who has none.
  */
-export const deleteAccountRequest = async (password: string): Promise<void> => {
+export const deleteAccountRequest = async (confirm: string): Promise<void> => {
   const { data } = await supabase.auth.getUser();
-  if (!(await isPasswordRight(data.user?.email ?? '', password))) throw new ApiError('Enter your password to confirm');
+  if (await hasPasswordRequest()) {
+    if (!(await isPasswordRight(data.user?.email ?? '', confirm))) throw new ApiError('Enter your password to confirm');
+  } else if (confirm.trim() !== 'DELETE') throw new ApiError('Type DELETE to confirm');
   // Photos from old reports, except those of items the college now holds.
   // The storage policy refuses those, so asking for all of them is safe.
   const photos = check(await supabase.from('item_images').select('storage_path, items!inner(reporter_id)').eq('items.reporter_id', data.user?.id ?? '')) as { storage_path: string }[];

@@ -195,7 +195,7 @@ test('only the functions the new app uses can be called', async () => {
   assert.deepEqual(await callable('anon'), ['check_receipt']);
   assert.deepEqual(await callable('authenticated'), [
     'add_note', 'admin_decide', 'appeal_request', 'ask_correction', 'check_receipt', 'complete_release', 'custody_insights',
-    'decide_correction', 'decide_disposal', 'desk_heat', 'desk_settings', 'export_my_data', 'finish_stock_count', 'items_waiting_for_match',
+    'decide_correction', 'decide_disposal', 'desk_heat', 'desk_settings', 'export_my_data', 'finish_stock_count', 'has_password', 'items_waiting_for_match',
     'leave_campus', 'link_item', 'list_users', 'log_desk_item', 'lookup_release', 'mark_all_notifications_read', 'mark_counted',
     'my_receipts', 'my_request', 'my_requests', 'open_case', 'principal_decide', 'propose_disposal', 'red_flags', 'reissue_code',
     'rename_staff', 'restore_item', 'review_queue', 'revoke_approval', 'rule_out_item', 'send_request_message', 'set_high_value',

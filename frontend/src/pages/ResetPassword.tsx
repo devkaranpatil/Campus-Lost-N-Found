@@ -47,7 +47,7 @@ const ResetPassword = () => {
             <p className="text-xs text-slate-500">Updating your password signs you out on every device.</p>
           </form>
         )}
-        {!message && <Link to="/forgot-password" className="mt-6 inline-block text-sm font-semibold text-slate-950 underline">Request a new link</Link>}
+        {!message && <Link to="/login?reset" className="mt-6 inline-block text-sm font-semibold text-slate-950 underline">Request a new link</Link>}
       </section>
     </main>
   );

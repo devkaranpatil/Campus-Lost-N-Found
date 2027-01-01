@@ -295,7 +295,7 @@ html[data-theme='dark'] .auth-story { background: #0b0f1f; }
 .social-or::before, .social-or::after { content: ''; height: 1px; flex: 1; background: var(--line); }
 .auth-footer { margin: 1.5rem 0 0; color: var(--muted); font-size: .95rem; line-height: 1.9; }
 .auth-footer p { margin: 0; }
-.auth-footer a { color: var(--brand); font-weight: 600; }
+.auth-footer a, .auth-footer button { color: var(--brand); font-weight: 600; }
 
 /* After sign-in the logo joins and moves to the left panel. It never takes clicks. */
 .signin-cover { position: fixed; z-index: 2000; inset: 0; pointer-events: none; }

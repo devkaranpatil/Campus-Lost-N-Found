@@ -14,7 +14,7 @@ const readError = () => {
   return found.get('error') === 'access_denied' && !/campus email/i.test(detail) ? 'Sign-in was cancelled.' : detail || 'Sign-in did not work.';
 };
 
-/** Google, Facebook and Apple send people back here; supabase-js has already read the session. */
+/** Google, Facebook and the link in a sign-in email lead here; supabase-js has already read the session. */
 const AuthCallback = () => {
   const { user, loading, setUser } = useAuth();
   const navigate = useNavigate();

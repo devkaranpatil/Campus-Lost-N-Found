@@ -7,7 +7,7 @@ const LEARN = { title: 'Learn', links: [['/#how-it-works', 'How it works'], ['/#
 const VISITOR = [
   { title: 'Lost something', links: [['/ask', 'Ask about an item'], ['/requests', 'My requests']] },
   LEARN,
-  { title: 'Account', links: [['/login', 'Sign in'], ['/register', 'Create account'], ['/forgot-password', 'Reset password']] },
+  { title: 'Account', links: [['/login', 'Sign in'], ['/register', 'Create account'], ['/login?reset', 'Reset password']] },
 ];
 
 const Footer = () => {
@@ -36,7 +36,7 @@ const Footer = () => {
           </nav>
         ))}
       </div>
-      <p className="footer-end">Student prototype with sample data. Not an official college service.</p>
+      <p className="footer-end">Student prototype with sample data. Not an official college service. <Link to="/privacy" className="underline">Privacy</Link></p>
     </div>
   </footer>
   );

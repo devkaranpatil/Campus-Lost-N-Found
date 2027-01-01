@@ -17,13 +17,17 @@ export const authSettings = async (): Promise<{ external?: Record<string, boolea
   return response.json();
 };
 
+/** A sign-in of its own, which the app never notices and the browser doesn't keep. */
+export const separateClient = () =>
+  createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'campus-password-check' } });
+
 /**
  * Checks a password without touching the app's own session. Signing in on the
  * shared client would tell the app someone signed in, and it would then create a
  * profile again for a student who is just leaving.
  */
 export const isPasswordRight = async (email: string, password: string): Promise<boolean> => {
-  const once = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'campus-password-check' } });
+  const once = separateClient();
   const { error } = await once.auth.signInWithPassword({ email, password });
   if (error) return false;
   await once.auth.signOut({ scope: 'local' });

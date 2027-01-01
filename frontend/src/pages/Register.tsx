@@ -1,16 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import FormInput from '../components/common/FormInput';
 import Button from '../components/common/Button';
 import AuthStory from '../components/layout/AuthStory';
 import SocialButtons from '../components/common/SocialButtons';
+import ConfirmEmailDialog from '../components/auth/ConfirmEmailDialog';
 import { canReceiveMail, suggestEmail } from '../utils/emailCheck';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 const Register = () => {
   const { register } = useAuth();
-  const navigate = useNavigate();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,6 +18,7 @@ const Register = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState('');
   // The address we already asked about, so someone who meant it can go on.
   const [askedAbout, setAskedAbout] = useState('');
   const suggestion = askedAbout === email ? suggestEmail(email) : null;
@@ -40,8 +41,8 @@ const Register = () => {
         return;
       }
       await register(name, email, password, confirmPassword);
-      // Supabase emails a confirmation link; sign-in works once it's clicked.
-      navigate(`/login?registered=${encodeURIComponent(email)}`, { replace: true });
+      // Supabase emails a code and a link; either one confirms the address.
+      setConfirming(email.trim());
     } catch (err) {
       setError(getErrorMessage(err, 'Registration failed'));
     } finally {
@@ -111,12 +112,15 @@ const Register = () => {
           </Button>
         </form>
         <SocialButtons />
+        {confirming && <ConfirmEmailDialog email={confirming} onClose={() => setConfirming('')} />}
 
         <p className="auth-footer">
           Already have an account?{' '}
           <Link to="/login">
             Log in
           </Link>
+          {' · '}
+          <Link to="/privacy">How your data is used</Link>
         </p>
       </section>
     </main>

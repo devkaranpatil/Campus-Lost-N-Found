@@ -1,4 +1,4 @@
-import { ApiError, check, isPasswordRight, supabase } from './supabase';
+import { ApiError, check, isPasswordRight, separateClient, supabase } from './supabase';
 import type { NotificationType } from '../types/notification';
 import type { User, UserRole } from '../types/user';
 
@@ -68,13 +68,13 @@ export const registerRequest = async (payload: {
   }
 };
 
-/** Right password, but the link in the email was never opened. */
+/** Right password, but the address was never confirmed. */
 export class UnconfirmedEmailError extends ApiError {}
 
 export const loginRequest = async (payload: { email: string; password: string }): Promise<User> => {
   const { error } = await supabase.auth.signInWithPassword({ email: payload.email, password: payload.password });
   if (error) {
-    if (/confirm/i.test(error.message)) throw new UnconfirmedEmailError('Please confirm your email first. Check your inbox for the link, or send a new one.');
+    if (/confirm/i.test(error.message)) throw new UnconfirmedEmailError('Please confirm your email first.');
     throw new ApiError('Invalid email or password');
   }
   const user = await loadCampusUser();
@@ -104,13 +104,52 @@ export const resendVerificationRequest = async (email?: string): Promise<string>
   if (!target) throw new ApiError('Enter your email address');
   const { error } = await supabase.auth.resend({ type: 'signup', email: target, options: { emailRedirectTo: appUrl('/verify-email') } });
   if (error) throw new ApiError(error.message);
-  return 'Sent. If this address still needs confirming, the link arrives in a minute.';
+  return 'Sent. If this address still needs confirming, the email arrives in a minute.';
 };
 
 export const forgotPasswordRequest = async (email: string): Promise<string> => {
   await supabase.auth.resetPasswordForEmail(email, { redirectTo: appUrl('/reset-password') });
   // Same answer either way, so this can't be used to find registered emails.
-  return 'If an account exists for that email, a reset link is on its way';
+  return 'If an account exists for that email, a code is on its way';
+};
+
+const codeError = (error: { code?: string; message: string }) =>
+  new ApiError(error.code === 'otp_expired' ? 'That code is wrong or has expired. Check it, or send a new one.' : error.message);
+
+/** Emails a code that signs an existing account in. Sign-up asks for a name, so this never makes an account. */
+export const sendSignInCodeRequest = async (email: string): Promise<string> => {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl('/auth/callback') } });
+  // An unknown address gets the same answer, so this can't be used to find registered emails.
+  if (error && error.code !== 'otp_disabled') throw new ApiError(error.message);
+  return 'If an account exists for that email, a new code is on its way.';
+};
+
+/** Confirms a new account, or signs in, with the code from the email. */
+export const confirmEmailCodeRequest = async (email: string, code: string): Promise<User> => {
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
+  if (error) throw codeError(error);
+  return getMeRequest();
+};
+
+/**
+ * Sets a new password with the code from the email, and signs out every device.
+ * A code works once, so the same reset goes on from there if the password is refused.
+ */
+export const startPasswordReset = (email: string) => {
+  const once = separateClient();
+  let codeAccepted = false;
+  return async (payload: { code: string; password: string; confirmPassword: string }): Promise<void> => {
+    if (payload.password !== payload.confirmPassword) throw new ApiError('Passwords do not match');
+    if (payload.password.length < 8) throw new ApiError('Password must be at least 8 characters');
+    if (!codeAccepted) {
+      const { error } = await once.auth.verifyOtp({ email, token: payload.code, type: 'recovery' });
+      if (error) throw codeError(error);
+      codeAccepted = true;
+    }
+    const { error } = await once.auth.updateUser({ password: payload.password });
+    if (error) throw new ApiError(error.message);
+    await once.auth.signOut({ scope: 'global' });
+  };
 };
 
 /** On the reset page the emailed link has already signed the user in for recovery. */
@@ -155,7 +194,7 @@ export const updateProfileRequest = async (name: string): Promise<User> => {
   return toUser(row);
 };
 
-/** False for someone who has only used Google, Facebook or Apple. If it can't be checked, the password is asked for. */
+/** False for someone who has only used Google or Facebook. If it can't be checked, the password is asked for. */
 export const hasPasswordRequest = async (): Promise<boolean> => {
   const { data, error } = await supabase.rpc('has_password');
   return error ? true : data === true;

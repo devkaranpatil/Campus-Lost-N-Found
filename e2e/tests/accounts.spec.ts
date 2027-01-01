@@ -23,6 +23,7 @@ test('account settings: rename, alert preferences, change password', async ({ pa
   const pushToggle = page.getByLabel('Push: Something changes on a request');
   await expect(pushToggle).toBeChecked();
   await pushToggle.uncheck();
+  await expect(pushToggle).toBeEnabled(); // It is off while the change is being saved.
   await page.reload();
   await expect(page.getByLabel('Push: Something changes on a request')).not.toBeChecked();
 
@@ -195,9 +196,9 @@ test('both pages offer Google, Facebook and Apple, and one that is not set up sa
 
 test('someone without a password joins, sets one, and can leave', async ({ page }) => {
   // Comes back from the provider with a session, no campus profile and no password.
-  await page.goto(await callbackLinkFor('Gita'));
+  await page.goto(await callbackLinkFor('Passwordless'));
   await expect(page).toHaveURL(/\/requests$/);
-  await sql`update auth.users set encrypted_password = '' where email = ${emailFor('Gita')}`;
+  await sql`update auth.users set encrypted_password = '' where email = ${emailFor('Passwordless')}`;
   await page.goto('/account?tab=privacy');
   await expect(page.getByLabel('Type DELETE to confirm')).toBeVisible();
   await page.goto('/account?tab=security');
@@ -207,11 +208,11 @@ test('someone without a password joins, sets one, and can leave', async ({ page 
   await page.getByRole('button', { name: 'Set password' }).click();
   await expect(page.getByText('Password set. Other devices have been signed out.')).toBeVisible();
   await expect(page.locator('#currentPassword')).toBeVisible();
-  await sql`update auth.users set encrypted_password = '' where email = ${emailFor('Gita')}`;
+  await sql`update auth.users set encrypted_password = '' where email = ${emailFor('Passwordless')}`;
   await page.goto('/account?tab=privacy');
   await page.getByLabel('Type DELETE to confirm').fill('DELETE');
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page).toHaveURL(/\/login$/);
-  expect(await sql`select 1 from campus.profiles where email = ${emailFor('Gita')}`).toHaveLength(0);
+  expect(await sql`select 1 from campus.profiles where email = ${emailFor('Passwordless')}`).toHaveLength(0);
 });

@@ -89,20 +89,24 @@ export const giveReason = async (page: Page, confirm: string, reason: string) =>
   await expect(dialog).toHaveCount(0);
 };
 
-/** The confirmation link Supabase emailed to this address (local Mailpit inbox). */
-export const confirmationLinkFor = async (email: string): Promise<string> => {
+/** What the newest email to this address holds: the code, or the link (local Mailpit inbox). */
+const fromEmail = async (email: string, subject: string, pattern: RegExp): Promise<string> => {
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    const search = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`).then((res) => res.json());
+    const search = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email} subject:"${subject}"`)}`).then((res) => res.json());
     const id = search.messages?.[0]?.ID;
     if (id) {
       const message = await fetch(`${MAILPIT_URL}/api/v1/message/${id}`).then((res) => res.json());
-      const link = (message.Text as string).match(/https?:\/\/\S+verify\S+/)?.[0];
-      if (link) return link;
+      const found = (message.Text as string).match(pattern)?.[0];
+      if (found) return found;
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`No confirmation email for ${email}`);
+  throw new Error(`No "${subject}" email for ${email}`);
 };
+
+export const confirmationLinkFor = (email: string) => fromEmail(email, 'Your Refound code', /https?:\/\/\S+verify[^\s)]+/);
+export const confirmationCodeFor = (email: string) => fromEmail(email, 'Your Refound code', /\b\d{6,10}\b/);
+export const resetCodeFor = (email: string) => fromEmail(email, 'Reset your Refound password', /\b\d{6,10}\b/);
 
 /** Answers the sign-up page's question about the email domain, so tests don't need the internet. */
 export const answerDns = (page: Page, json: object) => page.route('https://dns.google/**', (route) => route.fulfill({ json }));

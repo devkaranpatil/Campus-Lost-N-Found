@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { sql } from '../db';
-import { PASSWORD, answerDns, callbackLinkFor, confirmationLinkFor, emailFor, makeAccount, openAs, signIn } from './helpers';
+import { PASSWORD, answerDns, callbackLinkFor, confirmationCodeFor, confirmationLinkFor, emailFor, makeAccount, openAs, resetCodeFor, signIn } from './helpers';
 
 test('account settings: rename, alert preferences, change password', async ({ page }) => {
   await signIn(page, 'Priya');
@@ -61,7 +61,7 @@ test('staff names are locked, because the log refers to them', async ({ browser 
   await expect(guard.getByRole('heading', { name: 'Delete account' })).toHaveCount(0);
 });
 
-test('sign up, confirm by email, and land on your requests', async ({ page }) => {
+test('sign up, type the emailed code in the popup, and land on your requests', async ({ page }) => {
   await answerDns(page, { Status: 0, Answer: [{ type: 15, data: '10 mail.e2e.test.' }] });
   await page.goto('/register');
   await page.locator('#name').fill('Fiona Finder');
@@ -69,20 +69,59 @@ test('sign up, confirm by email, and land on your requests', async ({ page }) =>
   await page.locator('#password').fill(PASSWORD);
   await page.locator('#confirmPassword').fill(PASSWORD);
   await page.locator('form button[type=submit]').click();
-  await expect(page).toHaveURL(/\/login\?registered=/);
-  await expect(page.getByRole('status')).toContainText('Check your inbox');
-  await expect(page.getByRole('button', { name: 'Resend the link' })).toHaveCSS('cursor', 'pointer');
-  // Signing in too early offers a new link.
-  await page.locator('#email').fill(emailFor('Fiona'));
+  // The popup opens over the same page.
+  const popup = page.getByRole('dialog', { name: 'Check your email' });
+  await expect(popup).toContainText(emailFor('Fiona'));
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(popup.getByRole('button', { name: 'Send a new code' })).toHaveCSS('cursor', 'pointer');
+  await popup.getByLabel('Code from the email').fill('000000');
+  await popup.getByRole('button', { name: 'Confirm' }).click();
+  await expect(popup.getByRole('alert')).toContainText('wrong or has expired');
+  await popup.getByLabel('Code from the email').fill(await confirmationCodeFor(emailFor('Fiona')));
+  await popup.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page).toHaveURL(/\/requests$/);
+  await expect(page.getByText('No requests yet')).toBeVisible();
+});
+
+test('signing in before confirming opens the same popup, and the emailed link still works', async ({ page }) => {
+  await answerDns(page, { Status: 0, Answer: [{ type: 15, data: '10 mail.e2e.test.' }] });
+  await page.goto('/register');
+  await page.locator('#name').fill('Hari Hasty');
+  await page.locator('#email').fill(emailFor('Hari'));
+  await page.locator('#password').fill(PASSWORD);
+  await page.locator('#confirmPassword').fill(PASSWORD);
+  await page.getByRole('button', { name: /Create my account/ }).click();
+  const popup = page.getByRole('dialog', { name: 'Check your email' });
+  await popup.getByRole('button', { name: 'Close' }).click();
+  await expect(popup).toHaveCount(0);
+  await page.goto('/login');
+  await page.locator('#email').fill(emailFor('Hari'));
   await page.locator('#password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('confirm your email first');
-  await expect(page.getByRole('button', { name: 'Resend the link' })).toBeVisible();
-  await page.goto(await confirmationLinkFor(emailFor('Fiona')));
+  await expect(popup).toBeVisible();
+  await page.goto(await confirmationLinkFor(emailFor('Hari')));
   await expect(page.getByText(/Your email is confirmed/)).toBeVisible();
   await page.getByRole('link', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/requests$/);
-  await expect(page.getByText('No requests yet')).toBeVisible();
+});
+
+test('a forgotten password is reset in a popup with the emailed code', async ({ page }) => {
+  await makeAccount('Forgetful');
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Forgot your password?' }).click();
+  const popup = page.getByRole('dialog', { name: 'Reset your password' });
+  await popup.getByLabel('Email').fill(emailFor('Forgetful'));
+  await popup.getByRole('button', { name: 'Send the code' }).click();
+  await popup.getByLabel('Code from the email').fill(await resetCodeFor(emailFor('Forgetful')));
+  // The same password is refused; the code has been used by then, and the popup goes on without it.
+  await popup.getByLabel('New password', { exact: true }).fill(PASSWORD);
+  await popup.getByLabel('Confirm new password').fill(PASSWORD);
+  await popup.getByRole('button', { name: 'Save and sign in' }).click();
+  await expect(popup.getByRole('alert')).toContainText('different from the old password');
+  await popup.getByLabel('New password', { exact: true }).fill('a-new-pass-1');
+  await popup.getByLabel('Confirm new password').fill('a-new-pass-1');
+  await popup.getByRole('button', { name: 'Save and sign in' }).click();
+  await expect(page).toHaveURL(/\/requests$/);
 });
 
 test('a student can leave, and the login no longer opens their records', async ({ page }) => {
@@ -103,18 +142,17 @@ test('a student can leave, and the login no longer opens their records', async (
 });
 
 test('forgot password and an invalid verification link', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('link', { name: 'Forgot your password?' }).click();
-  // The sign-in page has an #email too, so wait until it is gone.
-  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
-  await page.locator('#email').fill('nobody@e2e.test');
-  await page.getByRole('button', { name: 'Send reset link' }).click();
+  // The old address opens the popup on the sign-in page.
+  await page.goto('/forgot-password');
+  await expect(page).toHaveURL(/\/login\?reset/);
+  await page.locator('#reset-email').fill('nobody@e2e.test');
+  await page.getByRole('button', { name: 'Send the code' }).click();
   await expect(page.getByText(/If an account exists for that email/)).toBeVisible();
   await page.goto(`/verify-email?token=${'0'.repeat(64)}`);
   await expect(page.getByText('This verification link is invalid or has expired')).toBeVisible();
   await page.locator('#resend-email').fill('nobody@e2e.test');
   await page.getByRole('button', { name: 'Send a new link' }).click();
-  await expect(page.getByText(/the link arrives in a minute/)).toBeVisible();
+  await expect(page.getByText(/the email arrives in a minute/)).toBeVisible();
 });
 
 test('sign-up questions a mistyped address and refuses a domain without email', async ({ page }) => {
@@ -133,10 +171,14 @@ test('sign-up questions a mistyped address and refuses a domain without email', 
   await expect(page).toHaveURL(/\/register$/);
 });
 
-test('only the sign-in providers that are set up get a button', async ({ page }) => {
-  await page.goto('/login');
-  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Continue with/ })).toHaveCount(0);
+test('both pages offer Google, Facebook and Apple, and one that is not set up says so', async ({ page }) => {
+  for (const path of ['/login', '/register']) {
+    await page.goto(path);
+    await expect(page.getByRole('button', { name: /Continue with/ })).toHaveText(['Continue with Google', 'Continue with Facebook', 'Continue with Apple']);
+    await page.getByRole('button', { name: 'Continue with Apple' }).click();
+    await expect(page.getByRole('alert')).toHaveText("Apple sign-in isn't ready yet. Please use your email for now.");
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
   await page.route('**/auth/v1/settings', (route) => route.fulfill({ json: { external: { google: true, facebook: true, apple: true } } }));
   for (const [name, id] of [['Google', 'google'], ['Facebook', 'facebook'], ['Apple', 'apple']]) {
     await page.goto(name === 'Google' ? '/register' : '/login');

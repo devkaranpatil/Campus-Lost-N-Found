@@ -7,7 +7,8 @@ import AuthStory from '../components/layout/AuthStory';
 import { afterSignIn } from '../custody/roles';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import { UnconfirmedEmailError } from '../api/auth';
-import ResendLink from '../components/common/ResendLink';
+import ConfirmEmailDialog from '../components/auth/ConfirmEmailDialog';
+import ResetPasswordDialog from '../components/auth/ResetPasswordDialog';
 import SocialButtons from '../components/common/SocialButtons';
 
 // Demo accounts exist only on local databases, so they are named in dev builds only.
@@ -18,8 +19,10 @@ const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const registeredEmail = searchParams.get('registered');
+  // /login?reset opens the popup at once; the old reset address and the footer lead here.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const resetting = searchParams.has('reset');
+  const showReset = (open: boolean) => setSearchParams(open ? { reset: '' } : {}, { replace: true, state: location.state });
   const [unconfirmed, setUnconfirmed] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -82,14 +85,7 @@ const Login = () => {
             placeholder="Password"
           />
 
-          {registeredEmail && !unconfirmed && (
-            <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-              <p><strong>Check your inbox.</strong> We sent a confirmation link to {registeredEmail}. Click it, then sign in here.</p>
-              <ResendLink email={registeredEmail} />
-            </div>
-          )}
-
-          {error && <div><p role="alert" className="text-sm text-red-600">{error}</p>{unconfirmed && <ResendLink email={unconfirmed} />}</div>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
           <Button
             type="submit"
@@ -100,10 +96,12 @@ const Login = () => {
           </Button>
         </form>
         <SocialButtons from={from} />
+        {unconfirmed && <ConfirmEmailDialog email={unconfirmed} from={from} onClose={() => setUnconfirmed('')} />}
+        {resetting && <ResetPasswordDialog initialEmail={email} from={from} onClose={() => showReset(false)} />}
 
         <div className="auth-footer">
           <p>
-            <Link to="/forgot-password">Forgot your password?</Link>
+            <button type="button" onClick={() => showReset(true)}>Forgot your password?</button>
           </p>
           <p>Don't have an account? <Link to="/register">Create one</Link></p>
         </div>

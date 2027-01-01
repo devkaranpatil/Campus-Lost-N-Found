@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Button from './Button';
+import Popup from './Popup';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 
 interface ReasonDialogProps {
@@ -17,17 +18,10 @@ interface ReasonDialogProps {
 
 /** Asks for the written reason every staff decision needs. Stays open if the step fails. */
 const ReasonDialog = ({ title, note, confirmLabel, withoutReason = false, children, onConfirm, onClose }: ReasonDialogProps) => {
-  const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
 
   const confirm = async (event: FormEvent) => {
     event.preventDefault();
@@ -47,17 +41,8 @@ const ReasonDialog = ({ title, note, confirmLabel, withoutReason = false, childr
   };
 
   return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      className="m-auto w-[min(92vw,480px)] rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-black/50"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) onClose();
-      }}
-    >
+    <Popup title={title} busy={busy} onClose={onClose}>
       <form onSubmit={(event) => void confirm(event)}>
-        <h2 className="text-lg font-semibold text-slate-950">{title}</h2>
         <p className="mt-2 text-sm text-slate-600">{note}</p>
         <div className="mt-4 space-y-4">
           {children}
@@ -74,7 +59,7 @@ const ReasonDialog = ({ title, note, confirmLabel, withoutReason = false, childr
           <Button type="submit" loading={busy}>{confirmLabel}</Button>
         </div>
       </form>
-    </dialog>
+    </Popup>
   );
 };
 

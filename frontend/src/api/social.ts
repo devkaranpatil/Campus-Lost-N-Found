@@ -10,14 +10,16 @@ export const SOCIAL_PROVIDERS: { id: SocialProvider; label: string }[] = [
 interface Place { pathname: string; search?: string }
 const RETURN_KEY = 'refound.return-to';
 
-/** Which of these are switched on in Supabase, so no button leads to an error. */
-export const getSocialProviders = async () => {
-  const { external } = await authSettings();
-  return SOCIAL_PROVIDERS.filter(({ id }) => external?.[id] === true);
-};
-
-/** Leaves for the provider's own sign-in page. It comes back to /auth/callback. */
+/**
+ * Leaves for the provider's own sign-in page. It comes back to /auth/callback.
+ * One that is switched off in Supabase would open a page of raw error text, so that is said here instead.
+ */
 export const signInWithProvider = async (provider: SocialProvider, from?: Place): Promise<void> => {
+  const settings = await authSettings().catch(() => null);
+  if (settings?.external?.[provider] === false) {
+    const label = SOCIAL_PROVIDERS.find(({ id }) => id === provider)?.label;
+    throw new ApiError(`${label} sign-in isn't ready yet. Please use your email for now.`);
+  }
   try { sessionStorage.setItem(RETURN_KEY, JSON.stringify(from ?? null)); } catch { /* Storage is off: they land on their home page. */ }
   const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/auth/callback` } });
   if (error) throw new ApiError(error.message);

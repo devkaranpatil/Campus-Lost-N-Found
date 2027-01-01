@@ -36,12 +36,16 @@ npx supabase db advisors --remote      # should report no errors
 - **Authentication > SMTP**: Supabase's built-in sender is heavily rate-limited;
   set a provider (e.g. Resend) before real students sign up.
 
+- **Authentication > Emails**: the "Confirm sign up" and "Reset password" emails must hold
+  a code (`{{ .Token }}`) for the popups in the app. The texts are in `supabase/templates/`
+  and `config.toml` names them. Without the code, only the link in the email works.
+
 - **Authentication > Sign In / Providers**: Google, Facebook and Apple, see below.
 
 ### Google, Facebook and Apple
 
-Each button appears in the app once its provider is switched on in Supabase. Until
-then it stays hidden. Every provider needs this callback address:
+All three buttons always show. Until a provider is switched on in Supabase, pressing its
+button says it isn't ready yet. Every provider needs this callback address:
 
 `https://<project-ref>.supabase.co/auth/v1/callback`
 

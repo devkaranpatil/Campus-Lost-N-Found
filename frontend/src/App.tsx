@@ -14,7 +14,6 @@ import Account from './pages/Account';
 import Ask from './pages/Ask';
 import AuthCallback from './pages/AuthCallback';
 import Earlier from './pages/Earlier';
-import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
@@ -64,7 +63,7 @@ const AppRoutes = () => {
             <Route path="/receipt" element={<Receipt />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/forgot-password" element={<Navigate to="/login?reset" replace />} />
             <Route path="/reset-password" element={<ResetPassword />} />
 
             <Route element={<ProtectedRoute />}>

@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { getSocialProviders, signInWithProvider, type SocialProvider } from '../../api/social';
+import { useState, type ReactNode } from 'react';
+import { SOCIAL_PROVIDERS, signInWithProvider, type SocialProvider } from '../../api/social';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 import Button from './Button';
 
@@ -26,22 +26,14 @@ const MARKS: Record<SocialProvider, ReactNode> = {
   ),
 };
 
-/** Google, Facebook and Apple. Shows only the ones that are set up, and nothing when none is. */
+/** Google, Facebook and Apple, under an "or". One that isn't set up yet says so when pressed. */
 const SocialButtons = ({ from }: { from?: { pathname: string; search?: string } }) => {
-  const [providers, setProviders] = useState<{ id: SocialProvider; label: string }[]>([]);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    getSocialProviders().then((found) => active && setProviders(found)).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
-
-  if (!providers.length) return null;
   return (
     <div className="social-sign-in">
       <p className="social-or"><span>or</span></p>
-      {providers.map(({ id, label }) => (
+      {SOCIAL_PROVIDERS.map(({ id, label }) => (
         <Button key={id} type="button" variant="secondary" icon={MARKS[id]} className="w-full" onClick={() => {
           setError('');
           signInWithProvider(id, from).catch((err) => setError(getErrorMessage(err, `Could not open ${label}`)));

@@ -30,21 +30,21 @@ npx supabase db advisors --remote      # should report no errors
 - **Authentication > Sign In / Providers > Email**: keep "Confirm email" on.
 - **Authentication > Hooks > Before User Created**: Postgres function
   `campus_private.hook_before_user_created`. It covers the
-  sign-up form and Google, Facebook and Apple.
+  sign-up form, Google and Facebook.
   Limit campus sign-ups to your domain with
   `update campus_private.settings set value = '["pict.edu"]' where key = 'allowed_email_domains';`
 - **Authentication > SMTP**: Supabase's built-in sender is heavily rate-limited;
   set a provider (e.g. Resend) before real students sign up.
 
-- **Authentication > Emails**: the "Confirm sign up" and "Reset password" emails must hold
+- **Authentication > Emails**: the "Confirm sign up", "Magic link" and "Reset password" emails must hold
   a code (`{{ .Token }}`) for the popups in the app. The texts are in `supabase/templates/`
   and `config.toml` names them. Without the code, only the link in the email works.
 
-- **Authentication > Sign In / Providers**: Google, Facebook and Apple, see below.
+- **Authentication > Sign In / Providers**: Google and Facebook, see below.
 
-### Google, Facebook and Apple
+### Google and Facebook
 
-All three buttons always show. Until a provider is switched on in Supabase, pressing its
+Both buttons always show. Until a provider is switched on in Supabase, pressing its
 button says it isn't ready yet. Every provider needs this callback address:
 
 `https://<project-ref>.supabase.co/auth/v1/callback`
@@ -56,9 +56,6 @@ button says it isn't ready yet. Every provider needs this callback address:
 - **Facebook**: create an app on [Meta for Developers](https://developers.facebook.com/apps/)
   with Facebook Login. Add the callback under Valid OAuth Redirect URIs, and add the
   `email` permission next to `public_profile`. Put the App ID and secret in Supabase.
-- **Apple**: needs a paid Apple Developer account. Create an App ID, a Services ID with
-  the callback, and a signing key. The secret made from the key **expires every 6
-  months**; sign-in with Apple stops until you make a new one.
 
 ## 3. First principal
 

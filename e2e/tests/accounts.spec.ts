@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { sql } from '../db';
-import { PASSWORD, answerDns, callbackLinkFor, confirmationCodeFor, confirmationLinkFor, emailFor, makeAccount, openAs, resetCodeFor, signIn } from './helpers';
+import { PASSWORD, answerDns, callbackLinkFor, confirmationCodeFor, confirmationLinkFor, emailFor, makeAccount, openAs, resetCodeFor, signIn, signInCodeFor } from './helpers';
 
 test('account settings: rename, alert preferences, change password', async ({ page }) => {
   await signIn(page, 'Priya');
@@ -125,6 +125,27 @@ test('a forgotten password is reset in a popup with the emailed code', async ({ 
   await expect(page).toHaveURL(/\/requests$/);
 });
 
+test('an emailed code signs in without the password, and an unknown address gets the same answer', async ({ page }) => {
+  await makeAccount('Codeuser');
+  const email = emailFor('Codeuser');
+  await page.goto('/register');
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Email me a sign-in code' })).toHaveCount(0);
+  const ask = async (address: string) => {
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Email me a sign-in code' }).click();
+    await page.locator('#code-email').fill(address);
+    await page.getByRole('button', { name: 'Send the code' }).click();
+    await expect(page.getByRole('dialog')).toContainText(`If ${address} has an account, a code is on its way.`);
+  };
+  await ask('nobody@e2e.test');
+  await ask(email);
+  await page.getByLabel(/code/i).fill(await signInCodeFor(email));
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('a student can leave, and the login no longer opens their records', async ({ page }) => {
   await makeAccount('Leaver');
   await signIn(page, 'Leaver');
@@ -172,16 +193,16 @@ test('sign-up questions a mistyped address and refuses a domain without email', 
   await expect(page).toHaveURL(/\/register$/);
 });
 
-test('both pages offer Google, Facebook and Apple, and one that is not set up says so', async ({ page }) => {
+test('both pages offer Google and Facebook, and one that is not set up says so', async ({ page }) => {
   for (const path of ['/login', '/register']) {
     await page.goto(path);
-    await expect(page.getByRole('button', { name: /Continue with/ })).toHaveText(['Continue with Google', 'Continue with Facebook', 'Continue with Apple']);
-    await page.getByRole('button', { name: 'Continue with Apple' }).click();
-    await expect(page.getByRole('alert')).toHaveText("Apple sign-in isn't ready yet. Please use your email for now.");
+    await expect(page.getByRole('button', { name: /Continue with/ })).toHaveText(['Continue with Google', 'Continue with Facebook']);
+    await page.getByRole('button', { name: 'Continue with Facebook' }).click();
+    await expect(page.getByRole('alert')).toHaveText("Facebook sign-in isn't ready yet. Please use your email for now.");
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
-  await page.route('**/auth/v1/settings', (route) => route.fulfill({ json: { external: { google: true, facebook: true, apple: true } } }));
-  for (const [name, id] of [['Google', 'google'], ['Facebook', 'facebook'], ['Apple', 'apple']]) {
+  await page.route('**/auth/v1/settings', (route) => route.fulfill({ json: { external: { google: true, facebook: true } } }));
+  for (const [name, id] of [['Google', 'google'], ['Facebook', 'facebook']]) {
     await page.goto(name === 'Google' ? '/register' : '/login');
     await page.route('**/auth/v1/authorize**', (route) => route.fulfill({ body: 'provider page' }));
     await page.getByRole('button', { name: `Continue with ${name}` }).click();

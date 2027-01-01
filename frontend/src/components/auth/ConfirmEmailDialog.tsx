@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { confirmEmailCodeRequest, resendVerificationRequest } from '../../api/auth';
 import { afterSignIn } from '../../custody/roles';
@@ -13,10 +13,13 @@ interface ConfirmEmailDialogProps {
   email: string;
   from?: { pathname: string; search?: string };
   onClose: () => void;
+  /** For a sign-in code, which is worded and sent differently. */
+  note?: ReactNode;
+  resend?: (email: string) => Promise<string>;
 }
 
-/** Asks for the code sent to a new address, then signs the person in. */
-const ConfirmEmailDialog = ({ email, from, onClose }: ConfirmEmailDialogProps) => {
+/** Asks for the code sent to an address, then signs the person in. */
+const ConfirmEmailDialog = ({ email, from, onClose, note, resend = resendVerificationRequest }: ConfirmEmailDialogProps) => {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
@@ -51,12 +54,12 @@ const ConfirmEmailDialog = ({ email, from, onClose }: ConfirmEmailDialogProps) =
   return (
     <Popup title="Check your email" busy={busy !== ''} onClose={onClose}>
       <form onSubmit={confirm}>
-        <p className="mt-2 mb-4 text-sm text-slate-600">We sent a code to <strong>{email}</strong>. Type it here, or open the link in the email. It may be in your spam folder.</p>
+        <p className="mt-2 mb-4 text-sm text-slate-600">{note ?? <>We sent a code to <strong>{email}</strong>. Type it here, or open the link in the email. It may be in your spam folder.</>}</p>
         <CodeInput value={code} onChange={setCode} />
         <Status {...status} />
         <Button type="submit" loading={busy === 'confirm'} disabled={busy !== ''} className="mt-5 w-full">Confirm</Button>
         <div className="mt-3 flex flex-wrap justify-between gap-2">
-          <Button type="button" variant="quiet" loading={busy === 'resend'} disabled={busy !== ''} onClick={() => void run('resend', () => resendVerificationRequest(email))}>Send a new code</Button>
+          <Button type="button" variant="quiet" loading={busy === 'resend'} disabled={busy !== ''} onClick={() => void run('resend', () => resend(email))}>Send a new code</Button>
           <Button type="button" variant="quiet" disabled={busy !== ''} onClick={onClose}>Close</Button>
         </div>
       </form>

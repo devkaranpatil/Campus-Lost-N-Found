@@ -9,7 +9,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
     title: 'What is stored',
     points: [
       'Your account: your name, your email address and a scrambled form of your password that nobody can read.',
-      'If you sign in with Google, Facebook or Apple: the name, email address and, if they send one, the link to your profile picture. Refound uses these only to sign you in and set up your account. It never sees your password there and never posts for you.',
+      'If you sign in with Google or Facebook: the name, email address and, if they send one, the link to your profile picture. Refound uses these only to sign you in and set up your account. It never sees your password there and never posts for you.',
       'Your requests: what you lost, where and when, your answers to the questions, your roll number and your contact number.',
       'Items handed in: photos and a description of the item, and the finder’s name and contact if they choose to give them.',
       'A permanent log of what was done and by whom, so a decision can be checked later.',
@@ -34,7 +34,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
       'Vercel delivers the website.',
       'Gmail sends the emails with your codes and links.',
       'Google Fonts supplies the lettering, so Google receives your IP address when a page loads. When you sign up, Google’s public DNS service is asked whether the part of your email after the @ can receive mail. It is not sent the rest of your address.',
-      'Google, Facebook or Apple, only if you choose to sign in with them.',
+      'Google or Facebook, only if you choose to sign in with them.',
       'Upstash counts how often an account sends requests, to stop misuse. It receives an account number, not your name or email.',
     ],
   },

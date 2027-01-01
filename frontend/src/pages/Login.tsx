@@ -9,6 +9,7 @@ import { getErrorMessage } from '../utils/getErrorMessage';
 import { UnconfirmedEmailError } from '../api/auth';
 import ConfirmEmailDialog from '../components/auth/ConfirmEmailDialog';
 import ResetPasswordDialog from '../components/auth/ResetPasswordDialog';
+import SignInCodeDialog from '../components/auth/SignInCodeDialog';
 import SocialButtons from '../components/common/SocialButtons';
 
 // Demo accounts exist only on local databases, so they are named in dev builds only.
@@ -24,6 +25,7 @@ const Login = () => {
   const resetting = searchParams.has('reset');
   const showReset = (open: boolean) => setSearchParams(open ? { reset: '' } : {}, { replace: true, state: location.state });
   const [unconfirmed, setUnconfirmed] = useState('');
+  const [byCode, setByCode] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -95,7 +97,8 @@ const Login = () => {
             Sign in
           </Button>
         </form>
-        <SocialButtons from={from} />
+        <SocialButtons from={from} onEmailCode={() => setByCode(true)} />
+        {byCode && <SignInCodeDialog initialEmail={email} from={from} onClose={() => setByCode(false)} />}
         {unconfirmed && <ConfirmEmailDialog email={unconfirmed} from={from} onClose={() => setUnconfirmed('')} />}
         {resetting && <ResetPasswordDialog initialEmail={email} from={from} onClose={() => showReset(false)} />}
 

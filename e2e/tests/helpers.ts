@@ -106,6 +106,7 @@ const fromEmail = async (email: string, subject: string, pattern: RegExp): Promi
 
 export const confirmationLinkFor = (email: string) => fromEmail(email, 'Your Refound code', /https?:\/\/\S+verify[^\s)]+/);
 export const confirmationCodeFor = (email: string) => fromEmail(email, 'Your Refound code', /\b\d{6,10}\b/);
+export const signInCodeFor = (email: string) => fromEmail(email, 'Your Refound sign-in code', /\b\d{6,10}\b/);
 export const resetCodeFor = (email: string) => fromEmail(email, 'Reset your Refound password', /\b\d{6,10}\b/);
 
 /** Answers the sign-up page's question about the email domain, so tests don't need the internet. */

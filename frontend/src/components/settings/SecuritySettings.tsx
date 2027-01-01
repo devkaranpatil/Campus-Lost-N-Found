@@ -49,7 +49,7 @@ const SecuritySettings = ({ setUser }: { setUser: (user: User) => void }) => {
 
   return (
     <>
-      <Setting title="Password" note={hasPassword ? 'At least 8 characters. Changing it signs you out on your other devices.' : 'You sign in with Google, Facebook or Apple. Set a password to sign in with your email as well.'}>
+      <Setting title="Password" note={hasPassword ? 'At least 8 characters. Changing it signs you out on your other devices.' : 'You sign in with Google or Facebook. Set a password to sign in with your email as well.'}>
         <form onSubmit={(event) => void changePassword(event)} className="grid max-w-md gap-4">
           {hasPassword && <FormInput id="currentPassword" label="Current password" type="password" required autoComplete="current-password" value={passwords.currentPassword} onChange={set('currentPassword')} />}
           <FormInput id="newPassword" label="New password" type="password" required minLength={8} autoComplete="new-password" value={passwords.password} onChange={set('password')} />

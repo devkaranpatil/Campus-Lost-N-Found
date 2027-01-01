@@ -116,7 +116,15 @@ export const forgotPasswordRequest = async (email: string): Promise<string> => {
 const codeError = (error: { code?: string; message: string }) =>
   new ApiError(error.code === 'otp_expired' ? 'That code is wrong or has expired. Check it, or send a new one.' : error.message);
 
-/** Confirms a new account with the code from the email, which also signs the person in. */
+/** Emails a code that signs an existing account in. Sign-up asks for a name, so this never makes an account. */
+export const sendSignInCodeRequest = async (email: string): Promise<string> => {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl('/auth/callback') } });
+  // An unknown address gets the same answer, so this can't be used to find registered emails.
+  if (error && error.code !== 'otp_disabled') throw new ApiError(error.message);
+  return 'If an account exists for that email, a new code is on its way.';
+};
+
+/** Confirms a new account, or signs in, with the code from the email. */
 export const confirmEmailCodeRequest = async (email: string, code: string): Promise<User> => {
   const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
   if (error) throw codeError(error);
@@ -186,7 +194,7 @@ export const updateProfileRequest = async (name: string): Promise<User> => {
   return toUser(row);
 };
 
-/** False for someone who has only used Google, Facebook or Apple. If it can't be checked, the password is asked for. */
+/** False for someone who has only used Google or Facebook. If it can't be checked, the password is asked for. */
 export const hasPasswordRequest = async (): Promise<boolean> => {
   const { data, error } = await supabase.rpc('has_password');
   return error ? true : data === true;

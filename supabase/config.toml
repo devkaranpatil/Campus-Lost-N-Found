@@ -250,6 +250,10 @@ content_path = "./supabase/templates/confirmation.html"
 subject = "Reset your Refound password"
 content_path = "./supabase/templates/recovery.html"
 
+[auth.email.template.magic_link]
+subject = "Your Refound sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
 [auth.email.smtp]
 enabled = "env(CAMPUS_SMTP_ENABLED)"
 host = "smtp.resend.com"

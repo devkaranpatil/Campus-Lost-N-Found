@@ -1,10 +1,9 @@
 import { ApiError, authSettings, supabase } from './supabase';
 
-export type SocialProvider = 'google' | 'facebook' | 'apple';
+export type SocialProvider = 'google' | 'facebook';
 export const SOCIAL_PROVIDERS: { id: SocialProvider; label: string }[] = [
   { id: 'google', label: 'Google' },
   { id: 'facebook', label: 'Facebook' },
-  { id: 'apple', label: 'Apple' },
 ];
 
 interface Place { pathname: string; search?: string }

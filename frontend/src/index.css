@@ -79,6 +79,8 @@ body {
 @layer base {
   button, input, select, textarea { font: inherit; }
   button { -webkit-tap-highlight-color: transparent; }
+  /* Tailwind leaves buttons with the plain arrow; show they can be clicked. */
+  button:not(:disabled) { cursor: pointer; }
   a { color: inherit; text-decoration: none; }
   img { display: block; max-width: 100%; }
   h1, h2, h3, h4, p { margin-top: 0; }
@@ -288,6 +290,9 @@ html[data-theme='dark'] .auth-story { background: #0b0f1f; }
 .auth-info div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
 .auth-info button { border: 1px solid var(--line-strong); border-radius: 99px; padding: .35rem .8rem; color: var(--ink); background: var(--surface); font-weight: 600; cursor: pointer; }
 .auth-info button:hover { border-color: var(--brand); color: var(--brand); }
+.social-sign-in { display: grid; gap: .7rem; margin-top: 1.1rem; }
+.social-or { display: flex; align-items: center; gap: .8rem; margin: 0; color: var(--muted); font-size: .9rem; }
+.social-or::before, .social-or::after { content: ''; height: 1px; flex: 1; background: var(--line); }
 .auth-footer { margin: 1.5rem 0 0; color: var(--muted); font-size: .95rem; line-height: 1.9; }
 .auth-footer p { margin: 0; }
 .auth-footer a { color: var(--brand); font-weight: 600; }

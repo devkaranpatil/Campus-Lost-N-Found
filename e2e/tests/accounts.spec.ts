@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { sql } from '../db';
-import { PASSWORD, confirmationLinkFor, emailFor, makeAccount, openAs, signIn } from './helpers';
+import { PASSWORD, answerDns, callbackLinkFor, confirmationLinkFor, emailFor, makeAccount, openAs, signIn } from './helpers';
 
 test('account settings: rename, alert preferences, change password', async ({ page }) => {
   await signIn(page, 'Priya');
@@ -62,6 +62,7 @@ test('staff names are locked, because the log refers to them', async ({ browser 
 });
 
 test('sign up, confirm by email, and land on your requests', async ({ page }) => {
+  await answerDns(page, { Status: 0, Answer: [{ type: 15, data: '10 mail.e2e.test.' }] });
   await page.goto('/register');
   await page.locator('#name').fill('Fiona Finder');
   await page.locator('#email').fill(emailFor('Fiona'));
@@ -70,6 +71,13 @@ test('sign up, confirm by email, and land on your requests', async ({ page }) =>
   await page.locator('form button[type=submit]').click();
   await expect(page).toHaveURL(/\/login\?registered=/);
   await expect(page.getByRole('status')).toContainText('Check your inbox');
+  await expect(page.getByRole('button', { name: 'Resend the link' })).toHaveCSS('cursor', 'pointer');
+  // Signing in too early offers a new link.
+  await page.locator('#email').fill(emailFor('Fiona'));
+  await page.locator('#password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('confirm your email first');
+  await expect(page.getByRole('button', { name: 'Resend the link' })).toBeVisible();
   await page.goto(await confirmationLinkFor(emailFor('Fiona')));
   await expect(page.getByText(/Your email is confirmed/)).toBeVisible();
   await page.getByRole('link', { name: 'Continue' }).click();
@@ -104,4 +112,64 @@ test('forgot password and an invalid verification link', async ({ page }) => {
   await expect(page.getByText(/If an account exists for that email/)).toBeVisible();
   await page.goto(`/verify-email?token=${'0'.repeat(64)}`);
   await expect(page.getByText('This verification link is invalid or has expired')).toBeVisible();
+  await page.locator('#resend-email').fill('nobody@e2e.test');
+  await page.getByRole('button', { name: 'Send a new link' }).click();
+  await expect(page.getByText(/the link arrives in a minute/)).toBeVisible();
+});
+
+test('sign-up questions a mistyped address and refuses a domain without email', async ({ page }) => {
+  await answerDns(page, { Status: 3 });
+  await page.goto('/register');
+  await page.locator('#name').fill('Typo Tester');
+  await page.locator('#email').fill('typo@gmial.com');
+  await page.locator('#password').fill(PASSWORD);
+  await page.locator('#confirmPassword').fill(PASSWORD);
+  await page.getByRole('button', { name: /Create my account/ }).click();
+  await page.getByRole('button', { name: 'typo@gmail.com' }).click();
+  await expect(page.locator('#email')).toHaveValue('typo@gmail.com');
+  await page.locator('#email').fill('someone@no-such-college.example');
+  await page.getByRole('button', { name: /Create my account/ }).click();
+  await expect(page.getByText("no-such-college.example can't receive email.")).toBeVisible();
+  await expect(page).toHaveURL(/\/register$/);
+});
+
+test('only the sign-in providers that are set up get a button', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Continue with/ })).toHaveCount(0);
+  await page.route('**/auth/v1/settings', (route) => route.fulfill({ json: { external: { google: true, facebook: true, apple: true } } }));
+  for (const [name, id] of [['Google', 'google'], ['Facebook', 'facebook'], ['Apple', 'apple']]) {
+    await page.goto(name === 'Google' ? '/register' : '/login');
+    await page.route('**/auth/v1/authorize**', (route) => route.fulfill({ body: 'provider page' }));
+    await page.getByRole('button', { name: `Continue with ${name}` }).click();
+    await page.waitForURL(/authorize/);
+    const sent = new URL(page.url()).searchParams;
+    expect(sent.get('provider')).toBe(id);
+    expect(sent.get('redirect_to')).toMatch(/\/auth\/callback$/);
+  }
+  await page.goto('/auth/callback#error=access_denied&error_description=User+denied');
+  await expect(page.getByRole('alert')).toHaveText('Sign-in was cancelled.');
+});
+
+test('someone without a password joins, sets one, and can leave', async ({ page }) => {
+  // Comes back from the provider with a session, no campus profile and no password.
+  await page.goto(await callbackLinkFor('Gita'));
+  await expect(page).toHaveURL(/\/requests$/);
+  await sql`update auth.users set encrypted_password = '' where email = ${emailFor('Gita')}`;
+  await page.goto('/account?tab=privacy');
+  await expect(page.getByLabel('Type DELETE to confirm')).toBeVisible();
+  await page.goto('/account?tab=security');
+  await page.locator('#newPassword').fill(PASSWORD);
+  await page.locator('#confirmNewPassword').fill(PASSWORD);
+  await expect(page.locator('#currentPassword')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Set password' }).click();
+  await expect(page.getByText('Password set. Other devices have been signed out.')).toBeVisible();
+  await expect(page.locator('#currentPassword')).toBeVisible();
+  await sql`update auth.users set encrypted_password = '' where email = ${emailFor('Gita')}`;
+  await page.goto('/account?tab=privacy');
+  await page.getByLabel('Type DELETE to confirm').fill('DELETE');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await sql`select 1 from campus.profiles where email = ${emailFor('Gita')}`).toHaveLength(0);
 });

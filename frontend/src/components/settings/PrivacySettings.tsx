@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { deleteAccountRequest, downloadMyDataRequest } from '../../api/auth';
+import { useEffect, useState, type FormEvent } from 'react';
+import { deleteAccountRequest, downloadMyDataRequest, hasPasswordRequest } from '../../api/auth';
 import type { User } from '../../types/user';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 import Button from '../common/Button';
@@ -12,6 +12,8 @@ const PrivacySettings = ({ user, onLeft }: { user: User; onLeft: () => void }) =
   const [download, setDownload] = useState(IDLE);
   const [busy, setBusy] = useState('');
   const student = user.role === 'STUDENT';
+  const [hasPassword, setHasPassword] = useState(true);
+  useEffect(() => { void hasPasswordRequest().then(setHasPassword); }, []);
 
   const save = async () => {
     setBusy('download');
@@ -59,7 +61,7 @@ const PrivacySettings = ({ user, onLeft }: { user: User; onLeft: () => void }) =
       {student && (
         <Setting title="Delete account" note="Your profile is removed and open requests are withdrawn. The college keeps its record of requests, decisions and handovers. This cannot be undone.">
           <form onSubmit={(event) => void leave(event)} className="flex flex-wrap items-end gap-3">
-            <div className="min-w-0 flex-1 basis-60"><FormInput id="deletePassword" label="Confirm with your password" type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></div>
+            <div className="min-w-0 flex-1 basis-60"><FormInput id="deletePassword" label={hasPassword ? 'Confirm with your password' : 'Type DELETE to confirm'} type={hasPassword ? 'password' : 'text'} required autoComplete={hasPassword ? 'current-password' : 'off'} value={password} onChange={(event) => setPassword(event.target.value)} /></div>
             <Button type="submit" variant="secondary" loading={busy === 'leave'} className="border-red-200 text-red-700">Delete my account</Button>
           </form>
           <Status {...status} />

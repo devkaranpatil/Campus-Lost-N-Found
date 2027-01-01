@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ResendLink from '../components/common/ResendLink';
 import { useAuth } from '../hooks/useAuth';
 
 /**
@@ -34,7 +35,8 @@ const VerifyEmail = () => {
         {!confirmed && !pending && (
           <>
             <p className="mt-3 text-sm text-red-600">{linkError || 'This verification link is invalid or has expired'}</p>
-            <p className="mt-3 text-sm text-slate-600">Sign in to request a new link.</p>
+            <p className="mt-3 text-sm text-slate-600">If you already confirmed your email, just sign in. Otherwise we can send a new link.</p>
+            <ResendLink />
             <Link to="/login" className="mt-6 inline-block text-sm font-semibold text-slate-950 underline">Sign in</Link>
           </>
         )}

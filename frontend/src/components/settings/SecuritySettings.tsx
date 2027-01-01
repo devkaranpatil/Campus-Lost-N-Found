@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { changePasswordRequest } from '../../api/auth';
+import { useEffect, useState, type FormEvent } from 'react';
+import { changePasswordRequest, hasPasswordRequest } from '../../api/auth';
 import { getAccountDates, signOutOtherDevices } from '../../api/settings';
 import { formatDateTime } from '../../custody/format';
 import { useLoad } from '../../hooks/useLoad';
@@ -17,6 +17,8 @@ const SecuritySettings = ({ setUser }: { setUser: (user: User) => void }) => {
   const [devices, setDevices] = useState(IDLE);
   const [busy, setBusy] = useState('');
   const { data: dates } = useLoad(getAccountDates);
+  const [hasPassword, setHasPassword] = useState(true);
+  useEffect(() => { void hasPasswordRequest().then(setHasPassword); }, []);
   const set = (field: keyof typeof EMPTY) => (event: { target: { value: string } }) => setPasswords((current) => ({ ...current, [field]: event.target.value }));
 
   const changePassword = async (event: FormEvent) => {
@@ -25,7 +27,8 @@ const SecuritySettings = ({ setUser }: { setUser: (user: User) => void }) => {
     try {
       setUser(await changePasswordRequest(passwords));
       setPasswords(EMPTY);
-      setStatus({ text: 'Password changed. Other devices have been signed out.', error: false });
+      setHasPassword(true);
+      setStatus({ text: `Password ${hasPassword ? 'changed' : 'set'}. Other devices have been signed out.`, error: false });
     } catch (err) {
       setStatus({ text: getErrorMessage(err, 'Could not change your password'), error: true });
     } finally {
@@ -46,12 +49,12 @@ const SecuritySettings = ({ setUser }: { setUser: (user: User) => void }) => {
 
   return (
     <>
-      <Setting title="Password" note="At least 8 characters. Changing it signs you out on your other devices.">
+      <Setting title="Password" note={hasPassword ? 'At least 8 characters. Changing it signs you out on your other devices.' : 'You sign in with Google, Facebook or Apple. Set a password to sign in with your email as well.'}>
         <form onSubmit={(event) => void changePassword(event)} className="grid max-w-md gap-4">
-          <FormInput id="currentPassword" label="Current password" type="password" required autoComplete="current-password" value={passwords.currentPassword} onChange={set('currentPassword')} />
+          {hasPassword && <FormInput id="currentPassword" label="Current password" type="password" required autoComplete="current-password" value={passwords.currentPassword} onChange={set('currentPassword')} />}
           <FormInput id="newPassword" label="New password" type="password" required minLength={8} autoComplete="new-password" value={passwords.password} onChange={set('password')} />
           <FormInput id="confirmNewPassword" label="Confirm new password" type="password" required minLength={8} autoComplete="new-password" value={passwords.confirmPassword} onChange={set('confirmPassword')} />
-          <div><Button type="submit" loading={busy === 'password'}>Change password</Button></div>
+          <div><Button type="submit" loading={busy === 'password'}>{hasPassword ? 'Change password' : 'Set password'}</Button></div>
         </form>
         <Status {...status} />
       </Setting>

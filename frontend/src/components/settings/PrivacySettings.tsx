@@ -59,7 +59,7 @@ const PrivacySettings = ({ user, onLeft }: { user: User; onLeft: () => void }) =
         <Status {...download} />
       </Setting>
       {student && (
-        <Setting title="Delete account" note="Your profile is removed and open requests are withdrawn. The college keeps its record of requests, decisions and handovers. This cannot be undone.">
+        <Setting title="Delete account" note="Your profile and sign-in are removed, including your email address. You can do this once 7 days have passed since your last request. The college keeps its record of requests, decisions and handovers. This cannot be undone.">
           <form onSubmit={(event) => void leave(event)} className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1 basis-60"><FormInput id="deletePassword" label={hasPassword ? 'Confirm with your password' : 'Type DELETE to confirm'} type={hasPassword ? 'password' : 'text'} required autoComplete={hasPassword ? 'current-password' : 'off'} value={password} onChange={(event) => setPassword(event.target.value)} /></div>
             <Button type="submit" variant="secondary" loading={busy === 'leave'} className="border-red-200 text-red-700">Delete my account</Button>

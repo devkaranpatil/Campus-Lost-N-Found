@@ -146,7 +146,7 @@ test('an emailed code signs in without the password, and an unknown address gets
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('a student can leave, and the login no longer opens their records', async ({ page }) => {
+test('a student can leave, and the login goes too', async ({ page }) => {
   await makeAccount('Leaver');
   await signIn(page, 'Leaver');
   await page.goto('/account?tab=privacy');
@@ -160,7 +160,9 @@ test('a student can leave, and the login no longer opens their records', async (
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect(profileCalls).toEqual([]);
-  expect(await sql`select 1 from campus.profiles where email = ${emailFor('Leaver')}`).toHaveLength(0);
+  expect(await sql`select 1 from auth.users where email = ${emailFor('Leaver')}`).toHaveLength(0);
+  await page.reload();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test('forgot password and an invalid verification link', async ({ page }) => {
@@ -193,24 +195,22 @@ test('sign-up questions a mistyped address and refuses a domain without email', 
   await expect(page).toHaveURL(/\/register$/);
 });
 
-test('both pages offer Google and Facebook, and one that is not set up says so', async ({ page }) => {
+test('both pages offer Google, and say so when it is not set up', async ({ page }) => {
   for (const path of ['/login', '/register']) {
     await page.goto(path);
-    await expect(page.getByRole('button', { name: /Continue with/ })).toHaveText(['Continue with Google', 'Continue with Facebook']);
-    await page.getByRole('button', { name: 'Continue with Facebook' }).click();
-    await expect(page.getByRole('alert')).toHaveText("Facebook sign-in isn't ready yet. Please use your email for now.");
+    await expect(page.getByRole('button', { name: /Continue with/ })).toHaveText(['Continue with Google']);
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    await expect(page.getByRole('alert')).toHaveText("Google sign-in isn't ready yet. Please use your email for now.");
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
-  await page.route('**/auth/v1/settings', (route) => route.fulfill({ json: { external: { google: true, facebook: true } } }));
-  for (const [name, id] of [['Google', 'google'], ['Facebook', 'facebook']]) {
-    await page.goto(name === 'Google' ? '/register' : '/login');
-    await page.route('**/auth/v1/authorize**', (route) => route.fulfill({ body: 'provider page' }));
-    await page.getByRole('button', { name: `Continue with ${name}` }).click();
-    await page.waitForURL(/authorize/);
-    const sent = new URL(page.url()).searchParams;
-    expect(sent.get('provider')).toBe(id);
-    expect(sent.get('redirect_to')).toMatch(/\/auth\/callback$/);
-  }
+  await page.route('**/auth/v1/settings', (route) => route.fulfill({ json: { external: { google: true } } }));
+  await page.goto('/register');
+  await page.route('**/auth/v1/authorize**', (route) => route.fulfill({ body: 'provider page' }));
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  await page.waitForURL(/authorize/);
+  const sent = new URL(page.url()).searchParams;
+  expect(sent.get('provider')).toBe('google');
+  expect(sent.get('redirect_to')).toMatch(/\/auth\/callback$/);
   await page.goto('/auth/callback#error=access_denied&error_description=User+denied');
   await expect(page.getByRole('alert')).toHaveText('Sign-in was cancelled.');
 });
@@ -235,5 +235,5 @@ test('someone without a password joins, sets one, and can leave', async ({ page 
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page).toHaveURL(/\/login$/);
-  expect(await sql`select 1 from campus.profiles where email = ${emailFor('Passwordless')}`).toHaveLength(0);
+  expect(await sql`select 1 from auth.users where email = ${emailFor('Passwordless')}`).toHaveLength(0);
 });

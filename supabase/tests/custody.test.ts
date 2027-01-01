@@ -287,6 +287,9 @@ test('a reviewer sees a case only after opening it, and opening is logged', asyn
   await call(admin2, 'open_case', { for_request: c.id });
 });
 
+/** Moves a student's requests far enough back that the weekly limit no longer counts them. */
+const aWeekLater = (who: { id: string }) => sql`update campus.requests set created_at = created_at - interval '8 days' where student_ref = ${who.id}`;
+
 test('ordinary item: admin approves, guard releases with tag, ID and code', async () => {
   const c = await approvedCase();
   assert.match(c.code, /^[A-Z2-9]{6}$/);
@@ -304,6 +307,8 @@ test('ordinary item: admin approves, guard releases with tag, ID and code', asyn
   assert.equal((await call(c.student, 'my_request', { for_request: c.id })).state, 'COLLECTED');
 
   // Leaving keeps the record of who received the item.
+  await refused(c.student, 'leave_campus', {}, /this week/);
+  await aWeekLater(c.student);
   await call(c.student, 'leave_campus');
   const [kept] = await sql`select collector_name, collector_roll from campus.desk_items where id = ${c.item.item_id}`;
   assert.deepEqual({ ...kept }, { collector_name: 'Student', collector_roll: '21CS042' });
@@ -544,13 +549,17 @@ test('leaving cannot clear a suspension, the limits or the evidence', async () =
   await call(admin, 'open_case', { for_request: c.id });
   await call(admin, 'admin_decide', { for_request: c.id, action: 'REJECT', for_item: null, ...because });
   for (let i = 0; i < 4; i += 1) await ask(c.student, newAxis());
+  // Signing up again would start a new weekly limit, so leaving waits for this one to pass.
+  assert.match((await submit(c.student, 1)).error!.message, /this week/);
+  await refused(c.student, 'leave_campus', {}, /this week/);
+  await aWeekLater(c.student);
+  await call(admin, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
+  await refused(c.student, 'leave_campus', {}, /suspended/);
+  await call(admin, 'set_user_suspension', { user_id: c.student.id, suspend: false, ...because });
   await call(c.student, 'leave_campus');
   assert.equal((await sql`select count(*)::int n from campus.request_messages where request_id = ${c.id}`)[0].n > 3, true);
   assert.equal((await sql`select count(*)::int n from campus.decisions where request_id = ${c.id}`)[0].n, 1);
-  assert.ifError((await c.student.client.from('profiles').insert({ id: c.student.id, name: 'Back', email: c.student.email })).error);
-  assert.match((await submit(c.student, 1)).error!.message, /this week/);
-  await call(admin, 'set_user_suspension', { user_id: c.student.id, suspend: true, ...because });
-  await refused(c.student, 'leave_campus', {}, /suspended/);
+  assert.equal((await sql`select 1 from auth.users where id = ${c.student.id}`).length, 0);
 });
 
 test('the principal cannot swap in an item no admin approved', async () => {

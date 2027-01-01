@@ -44,7 +44,8 @@ npx supabase db advisors --remote      # should report no errors
 
 ### Google and Facebook
 
-Both buttons always show. Until a provider is switched on in Supabase, pressing its
+The Facebook button is hidden until Meta approves the app for the public; add it back to
+`SOCIAL_PROVIDERS` in `frontend/src/api/social.ts` to show it. Until a provider is switched on in Supabase, pressing its
 button says it isn't ready yet. Every provider needs this callback address:
 
 `https://<project-ref>.supabase.co/auth/v1/callback`

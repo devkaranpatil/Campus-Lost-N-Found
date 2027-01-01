@@ -27,7 +27,7 @@ const MAIL = (
   </svg>
 );
 
-/** Google and Facebook, under an "or", and a code by email where the page offers one. A provider that isn't set up yet says so when pressed. */
+/** The sign-in providers, under an "or", and a code by email where the page offers one. A provider that isn't set up yet says so when pressed. */
 const SocialButtons = ({ from, onEmailCode }: { from?: { pathname: string; search?: string }; onEmailCode?: () => void }) => {
   const [error, setError] = useState('');
 

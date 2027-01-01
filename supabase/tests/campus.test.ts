@@ -120,7 +120,7 @@ test('a saved contact is readable only by the student, even for reviewers', asyn
 
 // --- leaving ---------------------------------------------------
 
-test('leaving CampusFind removes campus data but keeps the shared login', async () => {
+test('leaving removes campus data and the login', async () => {
   const kim = await signUp('Kim');
   // A report from the old app.
   const [mine] = await sql`insert into campus.items (reporter_id, type, title, description, category, building_code, floor_level, location, item_date, contact_info)
@@ -130,8 +130,9 @@ test('leaving CampusFind removes campus data but keeps the shared login', async 
 
   assert.ifError((await kim.client.rpc('leave_campus')).error);
   assert.equal((await sql`select 1 from campus.items where id = ${mine.id}`).length, 0);
-  const { data: authUser } = await admin.auth.admin.getUserById(kim.id);
-  assert.equal(authUser.user?.email, kim.email, 'the shared auth account still exists');
+  assert.equal((await sql`select 1 from auth.users where id = ${kim.id} or email = ${kim.email}`).length, 0, 'the email address is gone');
+  assert.ok((await kim.client.auth.refreshSession()).error, 'the old session is dead');
+  assert.ok((await kim.client.from('profiles').insert({ id: kim.id, name: 'Kim', email: kim.email })).error, 'an access token that is still valid cannot bring the profile back');
 });
 
 // --- campus places -----------------------------------------------------------------

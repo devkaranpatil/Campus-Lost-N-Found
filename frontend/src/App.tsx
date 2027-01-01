@@ -18,6 +18,7 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
 import Notifications from './pages/Notifications';
+import Privacy from './pages/Privacy';
 import Receipt from './pages/Receipt';
 import Receipts from './pages/Receipts';
 import Register from './pages/Register';
@@ -42,7 +43,7 @@ const AppRoutes = () => {
   const { user, loading } = useAuth();
   const authPage = pathname === '/login' || pathname === '/register';
   // The site's own pages keep the site header and footer, signed in or not.
-  const sitePage = !loading && !authPage && (!user || pathname === '/' || pathname === '/receipt');
+  const sitePage = !loading && !authPage && (!user || pathname === '/' || pathname === '/receipt' || pathname === '/privacy');
   // A new page or tab starts at the top and settles in; going back keeps the browser's place.
   const page = `${pathname}?${new URLSearchParams(search).get('tab') ?? ''}`;
   useEffect(() => {
@@ -61,6 +62,7 @@ const AppRoutes = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/receipt" element={<Receipt />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/forgot-password" element={<Navigate to="/login?reset" replace />} />

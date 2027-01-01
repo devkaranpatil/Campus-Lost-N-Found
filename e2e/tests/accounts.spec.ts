@@ -86,8 +86,8 @@ test('sign up, type the emailed code in the popup, and land on your requests', a
 test('signing in before confirming opens the same popup, and the emailed link still works', async ({ page }) => {
   await answerDns(page, { Status: 0, Answer: [{ type: 15, data: '10 mail.e2e.test.' }] });
   await page.goto('/register');
-  await page.locator('#name').fill('Hari Hasty');
-  await page.locator('#email').fill(emailFor('Hari'));
+  await page.locator('#name').fill('Falguni Hasty');
+  await page.locator('#email').fill(emailFor('Falguni'));
   await page.locator('#password').fill(PASSWORD);
   await page.locator('#confirmPassword').fill(PASSWORD);
   await page.getByRole('button', { name: /Create my account/ }).click();
@@ -95,11 +95,11 @@ test('signing in before confirming opens the same popup, and the emailed link st
   await popup.getByRole('button', { name: 'Close' }).click();
   await expect(popup).toHaveCount(0);
   await page.goto('/login');
-  await page.locator('#email').fill(emailFor('Hari'));
+  await page.locator('#email').fill(emailFor('Falguni'));
   await page.locator('#password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(popup).toBeVisible();
-  await page.goto(await confirmationLinkFor(emailFor('Hari')));
+  await page.goto(await confirmationLinkFor(emailFor('Falguni')));
   await expect(page.getByText(/Your email is confirmed/)).toBeVisible();
   await page.getByRole('link', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/requests$/);

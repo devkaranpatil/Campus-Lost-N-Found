@@ -36,7 +36,7 @@ const Footer = () => {
           </nav>
         ))}
       </div>
-      <p className="footer-end">Student prototype with sample data. Not an official college service.</p>
+      <p className="footer-end">Student prototype with sample data. Not an official college service. <Link to="/privacy" className="underline">Privacy</Link></p>
     </div>
   </footer>
   );

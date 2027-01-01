@@ -11,6 +11,11 @@ test('visitors see no items, can switch theme, and old links lead somewhere sens
   await page.getByRole('button', { name: `Use the ${next} theme` }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', next);
 
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole('heading', { name: 'What is stored' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /@/ })).toHaveAttribute('href', /^mailto:/);
+
   await page.goto('/browse');
   await expect(page.getByText("This page isn't on the map")).toBeVisible();
   await page.goto('/admin');

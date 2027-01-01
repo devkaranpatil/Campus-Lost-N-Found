@@ -119,6 +119,8 @@ const Register = () => {
           <Link to="/login">
             Log in
           </Link>
+          {' · '}
+          <Link to="/privacy">How your data is used</Link>
         </p>
       </section>
     </main>

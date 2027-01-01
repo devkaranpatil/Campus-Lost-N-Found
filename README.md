@@ -239,8 +239,9 @@ See [DEPLOY.md](DEPLOY.md).
 - Photos are in private buckets and shown through links that expire.
 - A student's saved roll and contact number are readable only by them. The college
   sees the copy sent with each request.
-- Suspending or leaving changes campus data only. The Supabase login itself stays,
-  so it no longer opens any campus records but is not deleted.
+- Deleting an account also deletes the Supabase login and its email address. It waits
+  until 7 days after the last request, so signing up again can't reset the weekly limit.
+  Suspending keeps the login, but it no longer opens any campus records.
 
 ## Licence
 

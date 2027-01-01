@@ -42,9 +42,8 @@ const SECTIONS: { title: string; points: string[] }[] = [
     title: 'How long it is kept',
     points: [
       'Records are kept until they are deleted. Nothing is removed automatically.',
-      'Students can delete their account under Settings, Privacy, once they have no open request. That removes the profile, alerts and saved contact details.',
+      'Students can delete their account under Settings, Privacy, once they have no open request and 7 days have passed since their last one. That removes the sign-in record with its email address, the profile, alerts and saved contact details.',
       'The college’s record of requests, decisions and handovers stays, with the name, roll number and contact number given in them.',
-      'The sign-in record, which holds your email address, also stays after you delete your account. Email the address below to have it removed.',
     ],
   },
 ];

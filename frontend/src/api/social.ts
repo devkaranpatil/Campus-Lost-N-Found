@@ -1,9 +1,9 @@
 import { ApiError, authSettings, supabase } from './supabase';
 
 export type SocialProvider = 'google' | 'facebook';
+/** The buttons shown. Facebook works, but stays out until Meta approves the app for the public; add it back here. */
 export const SOCIAL_PROVIDERS: { id: SocialProvider; label: string }[] = [
   { id: 'google', label: 'Google' },
-  { id: 'facebook', label: 'Facebook' },
 ];
 
 interface Place { pathname: string; search?: string }

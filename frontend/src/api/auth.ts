@@ -27,9 +27,8 @@ const toUser = (profile: ProfileRow): User => ({
 });
 
 /**
- * The campus profile of the signed-in Supabase user. Auth is shared with
- * another app, so someone with an existing login joins Refound the first
- * time they sign in here.
+ * The campus profile of the signed-in Supabase user. Someone who came through
+ * Google has none yet, and joins Refound the first time they sign in here.
  */
 export const loadCampusUser = async (): Promise<User | null> => {
   const { data: auth } = await supabase.auth.getUser();
@@ -239,9 +238,9 @@ export const downloadMyDataRequest = async (): Promise<void> => {
 };
 
 /**
- * Leaves Refound. The college keeps the records of requests and handovers;
- * the login itself is shared with another app, so it stays. `confirm` is the
- * password, or the word DELETE from someone who has none.
+ * Leaves Refound, and deletes the login with it. The college keeps the records
+ * of requests and handovers. `confirm` is the password, or the word DELETE from
+ * someone who has none.
  */
 export const deleteAccountRequest = async (confirm: string): Promise<void> => {
   const { data } = await supabase.auth.getUser();
